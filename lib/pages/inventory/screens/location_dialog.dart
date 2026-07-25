@@ -22,12 +22,8 @@ class _LocationDialogState extends State<LocationDialog> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
-  final _orderController = TextEditingController();
   final _locationService = WarehouseLocationService();
-  
-  WarehouseLocationType _selectedType = WarehouseLocationType.physical;
-  bool _isStorageLocation = false;
-  int? _selectedParentId;
+
   bool _isLoading = false;
 
   @override
@@ -36,10 +32,6 @@ class _LocationDialogState extends State<LocationDialog> {
     if (widget.location != null) {
       _codeController.text = widget.location!.code;
       _nameController.text = widget.location!.name;
-      _orderController.text = widget.location!.order.toString();
-      _selectedType = widget.location!.warehouseLocationType;
-      _isStorageLocation = widget.location!.isStorageLocation;
-      _selectedParentId = widget.location!.parentLocationId;
     }
   }
 
@@ -47,7 +39,6 @@ class _LocationDialogState extends State<LocationDialog> {
   void dispose() {
     _codeController.dispose();
     _nameController.dispose();
-    _orderController.dispose();
     super.dispose();
   }
 
@@ -60,12 +51,12 @@ class _LocationDialogState extends State<LocationDialog> {
       final data = {
         'code': _codeController.text.trim(),
         'name': _nameController.text.trim(),
-        'order': int.parse(_orderController.text),
-        'isStorageLocation': _isStorageLocation,
-        'warehouseLocationType': _selectedType.index,
+        'order': 1, // Valor por defecto
+        'isStorageLocation': false, // Valor por defecto
+        'warehouseLocationType': 0, // 0 = physical (Física)
         'warehouseId': widget.warehouseId,
         'categoryId': null,
-        'parentLocationId': _selectedParentId,
+        'parentLocationId': null, // Valor por defecto
       };
 
       if (widget.location == null) {
@@ -79,9 +70,9 @@ class _LocationDialogState extends State<LocationDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
       }
     } finally {
       if (mounted) {
@@ -132,77 +123,6 @@ class _LocationDialogState extends State<LocationDialog> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _orderController,
-                  decoration: const InputDecoration(
-                    labelText: 'Orden',
-                    border: OutlineInputBorder(),
-                  ),
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Por favor ingresa un orden';
-                    }
-                    if (int.tryParse(value) == null) {
-                      return 'Por favor ingresa un número válido';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<WarehouseLocationType>(
-                  value: _selectedType,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipo de Ubicación',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: WarehouseLocationType.values.map((type) {
-                    return DropdownMenuItem(
-                      value: type,
-                      child: Text(_getTypeLabel(type)),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _selectedType = value);
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<int?>(
-                  value: _selectedParentId,
-                  decoration: const InputDecoration(
-                    labelText: 'Ubicación Padre (Opcional)',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Ninguna'),
-                    ),
-                    ...widget.existingLocations
-                        .where((loc) => loc.id != widget.location?.id)
-                        .map((loc) {
-                      return DropdownMenuItem(
-                        value: loc.id,
-                        child: Text('${loc.code} - ${loc.name}'),
-                      );
-                    }),
-                  ],
-                  onChanged: (value) {
-                    setState(() => _selectedParentId = value);
-                  },
-                ),
-                const SizedBox(height: 16),
-                SwitchListTile(
-                  title: const Text('Es Ubicación de Almacenamiento'),
-                  value: _isStorageLocation,
-                  onChanged: (value) {
-                    setState(() => _isStorageLocation = value);
-                  },
-                  contentPadding: EdgeInsets.zero,
-                ),
               ],
             ),
           ),
@@ -225,20 +145,5 @@ class _LocationDialogState extends State<LocationDialog> {
         ),
       ],
     );
-  }
-
-  String _getTypeLabel(WarehouseLocationType type) {
-    switch (type) {
-      case WarehouseLocationType.physical:
-        return 'Física';
-      case WarehouseLocationType.virtual:
-        return 'Virtual';
-      case WarehouseLocationType.zone:
-        return 'Zona';
-      case WarehouseLocationType.shelf:
-        return 'Estante';
-      case WarehouseLocationType.bin:
-        return 'Compartimento';
-    }
   }
 }

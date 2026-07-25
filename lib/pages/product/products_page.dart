@@ -65,7 +65,7 @@ class _ProductsPageState extends State<ProductsPage> {
                 ),
                 const SizedBox(width: 12),
                 SizedBox(
-                  width: 240,
+                  width: 440,
                   child: DropdownButtonFormField<String>(
                     isDense: true,
                     decoration: const InputDecoration(labelText: 'Categoría'),

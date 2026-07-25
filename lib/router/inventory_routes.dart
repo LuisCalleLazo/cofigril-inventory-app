@@ -6,14 +6,14 @@ import 'package:go_router/go_router.dart';
 const String pathBase = "/inventory";
 final List<RouteBase> inventoryRoutes = [
   GoRoute(
-    path: '$pathBase/warehouses',
-    name: WarehousesPage.name,
-    builder: (context, state) => WarehousesPage(),
-  ),
-  GoRoute(
     path: '$pathBase/subsidiaries',
     name: SubsidiariesPage.name,
     builder: (context, state) => SubsidiariesPage(),
+  ),
+  GoRoute(
+    path: '$pathBase/warehouses',
+    name: WarehousesPage.name,
+    builder: (context, state) => WarehousesPage(),
   ),
   GoRoute(
     path: '$pathBase/movements',

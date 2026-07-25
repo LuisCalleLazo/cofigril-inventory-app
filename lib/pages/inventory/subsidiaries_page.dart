@@ -149,7 +149,9 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
               await _deleteSubsidiary(subsidiary.id);
               if (context.mounted) Navigator.pop(context);
             },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Eliminar'),
           ),
         ],
@@ -159,22 +161,35 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sucursales'),
-        backgroundColor: Theme.of(context).primaryColor,
-        foregroundColor: Colors.white,
+        actions: [
+          FilledButton.tonal(
+            onPressed: _showCreateDialog,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.add, size: 20),
+                SizedBox(width: 8),
+                Text('Nueva Sucursal'),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
       ),
       body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showCreateDialog,
-        backgroundColor: Theme.of(context).primaryColor,
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
     );
   }
 
   Widget _buildBody() {
+    final theme = Theme.of(context);
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -184,12 +199,12 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Colors.red.shade300),
+            Icon(Icons.error_outline, size: 64, color: theme.colorScheme.error),
             const SizedBox(height: 16),
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16),
+              style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),
             ElevatedButton(
@@ -206,17 +221,20 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.business_center, size: 64, color: Colors.grey.shade400),
+            Icon(Icons.business_center, size: 64, color: theme.disabledColor),
             const SizedBox(height: 16),
-            const Text(
-              'No hay subsidiarias registradas',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
+            Text(
+              'No hay sucursales registradas',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.disabledColor,
+              ),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: _showCreateDialog,
-              icon: const Icon(Icons.add),
-              label: const Text('Agregar Subsidiaria'),
+            const SizedBox(height: 8),
+            Text(
+              'Presiona el botón + para agregar una',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.disabledColor,
+              ),
             ),
           ],
         ),
@@ -234,7 +252,7 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
             margin: const EdgeInsets.symmetric(vertical: 4),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: Theme.of(context).primaryColor,
+                backgroundColor: theme.primaryColor,
                 child: Text(
                   subsidiary.city.isNotEmpty
                       ? subsidiary.city[0].toUpperCase()
@@ -244,7 +262,9 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
               ),
               title: Text(
                 subsidiary.city,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,9 +277,8 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                     Text(
                       '📍 ${subsidiary.latitude!.toStringAsFixed(4)}, '
                       '${subsidiary.longitude!.toStringAsFixed(4)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.disabledColor,
                       ),
                     ),
                 ],
@@ -269,12 +288,14 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.edit, color: Colors.blue),
+                    icon: const Icon(Icons.edit),
                     onPressed: () => _showEditDialog(subsidiary),
+                    color: theme.primaryColor,
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
+                    icon: const Icon(Icons.delete),
                     onPressed: () => _showDeleteDialog(subsidiary),
+                    color: theme.colorScheme.error,
                   ),
                 ],
               ),

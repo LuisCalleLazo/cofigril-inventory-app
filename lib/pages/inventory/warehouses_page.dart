@@ -237,11 +237,20 @@ class _WarehousesPageState extends State<WarehousesPage> {
       appBar: AppBar(
         title: const Text('Almacenes'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
+          FilledButton.tonal(
             onPressed: _showCreateWarehouseDialog,
-            tooltip: 'Nuevo Almacén',
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.add, size: 20),
+                SizedBox(width: 8),
+                Text('Nuevo Almacén'),
+              ],
+            ),
           ),
+          const SizedBox(width: 16),
         ],
       ),
       body: RefreshIndicator(
@@ -294,10 +303,25 @@ class _WarehousesPageState extends State<WarehousesPage> {
                                   style: theme.textTheme.titleMedium,
                                 ),
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.add, size: 20),
+                              FilledButton.tonal(
                                 onPressed: _showCreateWarehouseDialog,
-                                tooltip: 'Nuevo Almacén',
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.add, size: 18),
+                                    SizedBox(width: 6),
+                                    Text('Nuevo'),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -342,10 +366,25 @@ class _WarehousesPageState extends State<WarehousesPage> {
                                   style: theme.textTheme.titleMedium,
                                 ),
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.add, size: 20),
+                              FilledButton.tonal(
                                 onPressed: _showCreateLocationDialog,
-                                tooltip: 'Nueva Ubicación',
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.add, size: 18),
+                                    SizedBox(width: 6),
+                                    Text('Nuevo'),
+                                  ],
+                                ),
                               ),
                             ],
                           ),

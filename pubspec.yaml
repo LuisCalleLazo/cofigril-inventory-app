@@ -44,6 +44,10 @@ dependencies:
   riverpod_annotation: ^4.0.3
   google_fonts: ^8.2.0
   riverpod: ^3.3.2
+  dio: ^5.10.0
+  printing: ^5.15.0
+  syncfusion_flutter_pdfviewer: ^34.1.32
+  share_plus: ^13.3.0
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,14 @@
+// lib/pages/warehouses_mov_page.dart
+import 'package:cofigril_app/services/notes_service.dart';
 import 'package:flutter/material.dart';
-import 'package:cofigril_app/data/mock_data.dart';
+import 'package:cofigril_app/models/note_model.dart';
 import 'package:intl/intl.dart';
+import 'dart:typed_data';
+import 'package:printing/printing.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
+import 'package:share_plus/share_plus.dart';
 
 class WarehousesMovPage extends StatefulWidget {
   static String name = 'warehouses_mov_page';
@@ -11,18 +19,94 @@ class WarehousesMovPage extends StatefulWidget {
 }
 
 class _WarehousesMovPageState extends State<WarehousesMovPage> {
+  List<NoteModel> _notes = [];
+  bool _isLoading = true;
   String _search = '';
-  String? _filterLocation;
-  String? _filterDocType;
+  bool _isLoadingPdf = false;
 
-  List<MockLot> get _filtered {
-    return MockData.lots.where((lot) {
-      final name = MockData.getProductName(lot.productCode).toLowerCase();
-      final matchSearch = _search.isEmpty || name.contains(_search.toLowerCase()) || lot.id.contains(_search) || lot.productCode.contains(_search);
-      final matchLoc = _filterLocation == null || lot.locationCode == _filterLocation;
-      final matchDoc = _filterDocType == null || lot.documentType == _filterDocType;
-      return matchSearch && matchLoc && matchDoc;
+  @override
+  void initState() {
+    super.initState();
+    _loadNotes();
+  }
+
+  Future<void> _loadNotes() async {
+    setState(() => _isLoading = true);
+    try {
+      setState(() {
+        _notes = MockNoteData.getNotes();
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al cargar notas: $e')));
+      }
+    }
+  }
+
+  List<NoteModel> get _filteredNotes {
+    if (_search.isEmpty) return _notes;
+    return _notes.where((note) {
+      final searchLower = _search.toLowerCase();
+      return note.numero.toLowerCase().contains(searchLower) ||
+          note.cliente.toLowerCase().contains(searchLower) ||
+          note.tipo.toLowerCase().contains(searchLower);
     }).toList();
+  }
+
+  Color _getTipoColor(String tipo, ColorScheme cs) {
+    switch (tipo) {
+      case 'Venta':
+        return Colors.green;
+      case 'Compra':
+        return Colors.blue;
+      case 'Ingreso':
+        return Colors.orange;
+      case 'Salida':
+        return Colors.red;
+      case 'Traspaso':
+        return Colors.purple;
+      default:
+        return cs.primary;
+    }
+  }
+
+  IconData _getTipoIcon(String tipo) {
+    switch (tipo) {
+      case 'Venta':
+        return Icons.sell_outlined;
+      case 'Compra':
+        return Icons.shopping_cart_outlined;
+      case 'Ingreso':
+        return Icons.arrow_downward;
+      case 'Salida':
+        return Icons.arrow_upward;
+      case 'Traspaso':
+        return Icons.swap_horiz;
+      default:
+        return Icons.note;
+    }
+  }
+
+  // Obtener PDF del servicio según tipo
+  Future<Uint8List> _getPdfBytes(NoteModel note) async {
+    switch (note.tipo) {
+      case 'Venta':
+        return await NoteService.getNotaVenta();
+      case 'Compra':
+        return await NoteService.getNotaCompra();
+      case 'Ingreso':
+        return await NoteService.getNotaIngreso();
+      case 'Salida':
+        return await NoteService.getNotaSalida();
+      case 'Traspaso':
+        return await NoteService.getNotaTraspaso();
+      default:
+        throw Exception('Tipo de nota no soportado');
+    }
   }
 
   @override
@@ -45,74 +129,49 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Movimientos de Almacén', style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('Lotes, partidas y stock por ubicación', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                      Text(
+                        'Notas de Almacén',
+                        style: tt.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Listado de movimientos de almacén',
+                        style: tt.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.file_download_outlined, size: 18),
-                  label: const Text('Reporte'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () => _showMovDialog(context),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Nuevo Movimiento'),
+                  onPressed: () => _loadNotes(),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Actualizar'),
                 ),
               ],
             ),
             const SizedBox(height: 16),
 
-            // ── Resumen de tipos de documentos ────────────────────────
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: MockData.documentTypes.entries.take(6).map((e) =>
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(
-                      label: Text('${e.key}: ${e.value}', style: const TextStyle(fontSize: 11)),
-                      onPressed: () => setState(() => _filterDocType = _filterDocType == e.key ? null : e.key),
-                      backgroundColor: _filterDocType == e.key ? cs.primaryContainer : null,
-                    ),
-                  ),
-                ).toList(),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Filtros ───────────────────────────────────────────────
+            // ── Filtro de búsqueda ───────────────────────────────────
             Row(
               children: [
                 SizedBox(
-                  width: 280,
+                  width: 400,
                   child: TextField(
                     decoration: const InputDecoration(
-                      hintText: 'Buscar lote o producto...',
+                      hintText: 'Buscar por número, cliente o tipo...',
                       prefixIcon: Icon(Icons.search, size: 20),
                       isDense: true,
                     ),
                     onChanged: (v) => setState(() => _search = v),
                   ),
                 ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 260,
-                  child: DropdownButtonFormField<String>(
-                    isDense: true,
-                    decoration: const InputDecoration(labelText: 'Filtrar por locación'),
-                    value: _filterLocation,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('Todas las locaciones')),
-                      ...MockData.locations.map((l) => DropdownMenuItem(value: l.code, child: Text('${l.code} - ${l.name}', overflow: TextOverflow.ellipsis))),
-                    ],
-                    onChanged: (v) => setState(() => _filterLocation = v),
-                  ),
-                ),
                 const Spacer(),
-                Text('${_filtered.length} registros', style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                Text(
+                  '${_filteredNotes.length} notas',
+                  style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -122,95 +181,197 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
               child: Card(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        Container(
-                          color: cs.surfaceContainerLow,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          child: Row(
-                            children: [
-                              _Th('Lote / Partida', flex: 2),
-                              _Th('Producto', flex: 4),
-                              _Th('Categoría', flex: 2),
-                              _Th('Locación', flex: 3),
-                              _Th('Cantidad', flex: 2),
-                              _Th('Costo unit.', flex: 2),
-                              _Th('Tipo doc.', flex: 2),
-                              _Th('Fecha ingreso', flex: 2),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        ..._filtered.asMap().entries.map((entry) {
-                          final i = entry.key;
-                          final lot = entry.value;
-                          final product = MockData.products.firstWhere(
-                            (p) => p.code == lot.productCode,
-                            orElse: () => MockProduct(code: lot.productCode, name: lot.productCode, categoryCode: '', unit: 'UND', locationCode: ''),
-                          );
-                          final locName = MockData.getLocationName(lot.locationCode);
-                          final catName = MockData.getCategoryName(product.categoryCode);
-
-                          return Column(
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : SingleChildScrollView(
+                          child: Column(
                             children: [
                               Container(
-                                color: i.isOdd ? cs.surfaceContainerLowest : cs.surface,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                color: cs.surfaceContainerLow,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
                                 child: Row(
                                   children: [
-                                    Expanded(
-                                      flex: 2,
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(lot.id, style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.primary)),
-                                          Text(lot.productCode, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-                                        ],
-                                      ),
-                                    ),
-                                    Expanded(flex: 4, child: Text(product.name, style: tt.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                                    Expanded(flex: 2, child: Text(catName, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                                    Expanded(
-                                      flex: 3,
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(lot.locationCode, style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.primary)),
-                                          Text(locName, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                        ],
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        '${fmt.format(lot.quantity)} ${product.unit}',
-                                        style: tt.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                                      ),
-                                    ),
-                                    Expanded(flex: 2, child: Text('Bs ${fmt.format(lot.unitCost)}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: cs.secondaryContainer,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(lot.documentType, style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w700)),
-                                      ),
-                                    ),
-                                    Expanded(flex: 2, child: Text(lot.entryDate, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
+                                    const _Th('N° Nota', flex: 2),
+                                    const _Th('Tipo', flex: 2),
+                                    const _Th('Cliente / Referencia', flex: 4),
+                                    const _Th('Fecha', flex: 2),
+                                    const _Th('Total', flex: 2),
+                                    const _Th('Artículos', flex: 2),
+                                    const _Th('Acciones', flex: 2),
                                   ],
                                 ),
                               ),
                               const Divider(height: 1),
+                              ..._filteredNotes.asMap().entries.map((entry) {
+                                final i = entry.key;
+                                final note = entry.value;
+                                final tipoColor = _getTipoColor(note.tipo, cs);
+
+                                return Column(
+                                  children: [
+                                    Container(
+                                      color: i.isOdd
+                                          ? cs.surfaceContainerLowest
+                                          : cs.surface,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 2,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  note.numero,
+                                                  style: tt.labelMedium
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: cs.primary,
+                                                      ),
+                                                ),
+                                                Text(
+                                                  '${note.items.length} items',
+                                                  style: tt.labelSmall
+                                                      ?.copyWith(
+                                                        color:
+                                                            cs.onSurfaceVariant,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: tipoColor.withOpacity(
+                                                  0.15,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: tipoColor.withOpacity(
+                                                    0.3,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    _getTipoIcon(note.tipo),
+                                                    size: 14,
+                                                    color: tipoColor,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    note.tipo,
+                                                    style: tt.labelSmall
+                                                        ?.copyWith(
+                                                          color: tipoColor,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 4,
+                                            child: Text(
+                                              note.cliente,
+                                              style: tt.bodySmall,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              note.fecha,
+                                              style: tt.bodySmall?.copyWith(
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              'Bs ${fmt.format(note.total)}',
+                                              style: tt.bodySmall?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: tipoColor,
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              '${note.items.length}',
+                                              style: tt.bodySmall?.copyWith(
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              children: [
+                                                IconButton(
+                                                  onPressed: () => _verNotaPdf(
+                                                    context,
+                                                    note,
+                                                  ),
+                                                  icon: Icon(
+                                                    Icons.visibility,
+                                                    size: 20,
+                                                    color: cs.primary,
+                                                  ),
+                                                  tooltip: 'Ver PDF',
+                                                ),
+                                                IconButton(
+                                                  onPressed: () =>
+                                                      _imprimirNota(
+                                                        context,
+                                                        note,
+                                                      ),
+                                                  icon: Icon(
+                                                    Icons.print,
+                                                    size: 20,
+                                                    color: cs.onSurfaceVariant,
+                                                  ),
+                                                  tooltip: 'Imprimir',
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Divider(height: 1),
+                                  ],
+                                );
+                              }),
                             ],
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -220,53 +381,150 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     );
   }
 
-  void _showMovDialog(BuildContext ctx) {
+  // ── Ver PDF en diálogo ──────────────────────────────────────────
+  void _verNotaPdf(BuildContext context, NoteModel note) async {
     showDialog(
-      context: ctx,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Nuevo Movimiento de Almacén'),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Tipo de documento'),
-                items: MockData.documentTypes.entries.map((e) =>
-                  DropdownMenuItem(value: e.key, child: Text('${e.key} - ${e.value}'))).toList(),
-                onChanged: (_) {},
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: Row(
+              children: [
+                Icon(
+                  _getTipoIcon(note.tipo),
+                  color: _getTipoColor(
+                    note.tipo,
+                    Theme.of(context).colorScheme,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${note.tipo} - ${note.numero}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: MediaQuery.of(context).size.width * 0.8,
+              height: MediaQuery.of(context).size.height * 0.7,
+              child: FutureBuilder<Uint8List>(
+                future: _getPdfBytes(note),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: 16),
+                          Text('Cargando PDF...'),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: Colors.red,
+                          ),
+                          const SizedBox(height: 16),
+                          Text('Error al cargar el PDF'),
+                          Text(
+                            snapshot.error.toString(),
+                            style: const TextStyle(fontSize: 12),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (!snapshot.hasData) {
+                    return const Center(
+                      child: Text('No se pudo cargar el PDF'),
+                    );
+                  }
+
+                  // Mostrar el PDF real con SfPdfViewer
+                  return SfPdfViewer.memory(
+                    snapshot.data!,
+                    enableTextSelection: true,
+                    canShowScrollHead: true,
+                    canShowScrollStatus: true,
+                    pageLayoutMode: PdfPageLayoutMode.single,
+                  );
+                },
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Producto'),
-                items: MockData.products.map((p) =>
-                  DropdownMenuItem(value: p.code, child: Text('${p.code} - ${p.name}'))).toList(),
-                onChanged: (_) {},
+            ),
+            actions: [
+              TextButton.icon(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+                label: const Text('Cerrar'),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: TextField(decoration: const InputDecoration(labelText: 'Cantidad'))),
-                  const SizedBox(width: 12),
-                  Expanded(child: TextField(decoration: const InputDecoration(labelText: 'Costo unitario'))),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Locación destino'),
-                items: MockData.locations.map((l) =>
-                  DropdownMenuItem(value: l.code, child: Text('${l.code} - ${l.name}', overflow: TextOverflow.ellipsis))).toList(),
-                onChanged: (_) {},
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _imprimirNota(context, note);
+                },
+                icon: const Icon(Icons.print),
+                label: const Text('Imprimir'),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Registrar')),
-        ],
+          );
+        },
       ),
     );
+  }
+
+  void _imprimirNota(BuildContext context, NoteModel note) async {
+    try {
+      final pdfBytes = await _getPdfBytes(note);
+
+      await Printing.layoutPdf(
+        onLayout: (format) async => pdfBytes,
+        name: 'Nota ${note.tipo} ${note.numero}',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al imprimir: $e')));
+      }
+    }
+  }
+
+  void _compartirNota(BuildContext context, NoteModel note) async {
+    try {
+      final pdfBytes = await _getPdfBytes(note);
+
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/nota_${note.numero}.pdf');
+      await file.writeAsBytes(pdfBytes);
+
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: 'Nota ${note.tipo} - ${note.numero}');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al compartir: $e')));
+      }
+    }
   }
 }
 
