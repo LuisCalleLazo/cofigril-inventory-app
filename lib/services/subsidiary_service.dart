@@ -10,7 +10,7 @@ class SubsidiaryService {
 
   static Future<List<Subsidiary>> getAll() async {
     try {
-      final url = Uri.parse('$_baseUrl/Subsidiary');
+      final url = Uri.parse('$_baseUrl/subsidiary');
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
@@ -26,7 +26,7 @@ class SubsidiaryService {
 
   static Future<Subsidiary> getById(int id) async {
     try {
-      final url = Uri.parse('$_baseUrl/Subsidiary/$id');
+      final url = Uri.parse('$_baseUrl/subsidiary/$id');
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
@@ -43,7 +43,7 @@ class SubsidiaryService {
 
   static Future<Subsidiary> create(Subsidiary subsidiary) async {
     try {
-      final url = Uri.parse('$_baseUrl/Subsidiary');
+      final url = Uri.parse('$_baseUrl/subsidiary');
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
@@ -62,7 +62,7 @@ class SubsidiaryService {
 
   static Future<void> update(int id, Subsidiary subsidiary) async {
     try {
-      final url = Uri.parse('$_baseUrl/Subsidiary/$id');
+      final url = Uri.parse('$_baseUrl/subsidiary/$id');
       final response = await http.put(
         url,
         headers: {'Content-Type': 'application/json'},
@@ -81,7 +81,7 @@ class SubsidiaryService {
 
   static Future<void> delete(int id) async {
     try {
-      final url = Uri.parse('${_baseUrl}Subsidiary/$id');
+      final url = Uri.parse('$_baseUrl/subsidiary/$id');
       final response = await http.delete(url);
 
       if (response.statusCode != 204) {
