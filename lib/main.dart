@@ -1,0 +1,35 @@
+import 'package:cofigril_app/provider/theme_mode_provider.dart';
+import 'package:cofigril_app/router/app_router.dart';
+import 'package:cofigril_app/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (!const bool.fromEnvironment('dart.library.js')) {
+    await dotenv.load();
+  }
+
+  runApp(const ProviderScope(child: MyApp()));
+}
+
+const _seedColor = Color(0xFF1976D2);
+
+class MyApp extends ConsumerWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(seedColor: _seedColor),
+      darkTheme: AppTheme.dark(seedColor: _seedColor),
+      themeMode: themeMode,
+      title: "COFIGRIL",
+      routerConfig: appRouter,
+    );
+  }
+}
