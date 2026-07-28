@@ -14,7 +14,7 @@ class AuthService {
     required String userIp,
   }) async {
     try {
-      final url = Uri.parse('$_baseUrl/auth/login');
+      final url = Uri.parse('${_baseUrl}auth/login');
 
       final response = await http.post(
         url,

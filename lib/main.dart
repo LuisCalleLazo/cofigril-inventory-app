@@ -15,7 +15,7 @@ Future<void> main() async {
   runApp(const ProviderScope(child: MyApp()));
 }
 
-const _seedColor = Color(0xFF1976D2);
+const _seedColor = Color(0xFFEFB810);
 
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
