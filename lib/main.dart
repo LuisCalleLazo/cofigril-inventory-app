@@ -4,6 +4,7 @@ import 'package:cofigril_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:toastification/toastification.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,13 +24,18 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(seedColor: _seedColor),
-      darkTheme: AppTheme.dark(seedColor: _seedColor),
-      themeMode: themeMode,
-      title: "COFIGRIL",
-      routerConfig: appRouter,
+    return ToastificationWrapper(
+      config: ToastificationConfig(
+        alignment: Alignment.topRight,
+      ),
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(seedColor: _seedColor),
+        darkTheme: AppTheme.dark(seedColor: _seedColor),
+        themeMode: themeMode,
+        title: 'COFIGRIL',
+        routerConfig: appRouter,
+      ),
     );
   }
 }

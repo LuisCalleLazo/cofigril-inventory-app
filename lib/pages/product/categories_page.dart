@@ -115,12 +115,14 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 AsaTableColumn(
                   key: 'warehouses',
                   label: 'Almacenes',
+                  align: TextAlign.center,
                   valueGetter: (p) => p.warehouses,
                   sortValue: (p) => p.warehouses,
                 ),
                 AsaTableColumn(
                   key: 'products',
                   label: 'Productos en uso',
+                  align: TextAlign.center,
                   valueGetter: (p) => '${p.products} [Unds]',
                   sortValue: (p) => p.products,
                   numeric: true,
@@ -128,7 +130,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 AsaTableColumn(
                   key: 'category_father',
                   label: 'Categoría padre',
-                  align: TextAlign.right,
+                  align: TextAlign.center,
                   valueGetter: (p) => p.category?.name ?? "SIN PADRE",
                   sortValue: (p) => p.category?.name ?? "SIN PADRE",
                 ),

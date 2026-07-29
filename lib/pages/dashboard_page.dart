@@ -15,7 +15,6 @@ class DashboardPage extends StatelessWidget {
     // Métricas calculadas de los datos mock
     final totalSales = MockData.sales.fold(0.0, (s, v) => s + v.total);
     final totalPurchases = MockData.purchases.fold(0.0, (s, v) => s + v.total);
-    final totalStock = MockData.lots.fold(0.0, (s, l) => s + l.quantity);
     final activeCustomers = MockData.customers.length;
 
     return Scaffold(
@@ -32,13 +31,27 @@ class DashboardPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Dashboard', style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('Resumen general del sistema', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                      Text(
+                        'Dashboard',
+                        style: tt.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Resumen general del sistema',
+                        style: tt.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 Chip(
-                  avatar: Icon(Icons.store_outlined, size: 16, color: cs.primary),
+                  avatar: Icon(
+                    Icons.store_outlined,
+                    size: 16,
+                    color: cs.primary,
+                  ),
                   label: Text('Sucursal La Paz (LPZ)', style: tt.labelMedium),
                   backgroundColor: cs.primaryContainer,
                 ),
@@ -49,7 +62,11 @@ class DashboardPage extends StatelessWidget {
             // ── KPI Cards ─────────────────────────────────────────────
             LayoutBuilder(
               builder: (context, constraints) {
-                final cols = constraints.maxWidth > 900 ? 4 : constraints.maxWidth > 600 ? 2 : 1;
+                final cols = constraints.maxWidth > 900
+                    ? 4
+                    : constraints.maxWidth > 600
+                    ? 2
+                    : 1;
                 return _KpiGrid(
                   cols: cols,
                   cards: [
@@ -106,7 +123,6 @@ class DashboardPage extends StatelessWidget {
               },
             ),
             const SizedBox(height: 16),
-
           ],
         ),
       ),
@@ -126,12 +142,23 @@ class _KpiGrid extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < cards.length; i += cols) {
       final rowCards = cards.sublist(i, (i + cols).clamp(0, cards.length));
-      rows.add(Row(
-        children: rowCards.map((c) => Expanded(child: Padding(
-          padding: EdgeInsets.only(right: rowCards.last == c ? 0 : 12, bottom: 12),
-          child: _KpiCard(data: c),
-        ))).toList(),
-      ));
+      rows.add(
+        Row(
+          children: rowCards
+              .map(
+                (c) => Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: rowCards.last == c ? 0 : 12,
+                      bottom: 12,
+                    ),
+                    child: _KpiCard(data: c),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+      );
     }
     return Column(children: rows);
   }
@@ -145,8 +172,12 @@ class _KpiCardData {
   final Color color;
   final Color iconColor;
   const _KpiCardData({
-    required this.icon, required this.label, required this.value,
-    required this.sub, required this.color, required this.iconColor,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.sub,
+    required this.color,
+    required this.iconColor,
   });
 }
 
@@ -166,20 +197,41 @@ class _KpiCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(color: data.color, borderRadius: BorderRadius.circular(10)),
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: data.color,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Icon(data.icon, color: data.iconColor, size: 22),
                 ),
                 const Spacer(),
-                Icon(Icons.trending_up_rounded, size: 18, color: Colors.green.shade600),
+                Icon(
+                  Icons.trending_up_rounded,
+                  size: 18,
+                  color: Colors.green.shade600,
+                ),
               ],
             ),
             const SizedBox(height: 16),
-            Text(data.value, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              data.value,
+              style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 2),
-            Text(data.label, style: tt.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(
+              data.label,
+              style: tt.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(data.sub, style: tt.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(
+              data.sub,
+              style: tt.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),
@@ -205,48 +257,77 @@ class _RecentSalesCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text('Ventas recientes', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  'Ventas recientes',
+                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
                 const Spacer(),
                 TextButton(onPressed: () {}, child: const Text('Ver todo')),
               ],
             ),
             const SizedBox(height: 12),
-            ...recent.map((sale) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: sale.status == 'COBRADA' ? Colors.green.withValues(alpha: 0.1) : cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+            ...recent.map(
+              (sale) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: sale.status == 'COBRADA'
+                            ? Colors.green.withValues(alpha: 0.1)
+                            : cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        sale.status == 'COBRADA'
+                            ? Icons.check_circle_outline
+                            : Icons.receipt_outlined,
+                        size: 18,
+                        color: sale.status == 'COBRADA'
+                            ? Colors.green.shade600
+                            : cs.primary,
+                      ),
                     ),
-                    child: Icon(
-                      sale.status == 'COBRADA' ? Icons.check_circle_outline : Icons.receipt_outlined,
-                      size: 18,
-                      color: sale.status == 'COBRADA' ? Colors.green.shade600 : cs.primary,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sale.customerName,
+                            style: tt.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '${sale.invoiceNumber} · ${sale.date}',
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(sale.customerName, style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        Text('${sale.invoiceNumber} · ${sale.date}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        Text(
+                          'Bs ${fmt.format(sale.total)}',
+                          style: tt.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        _StatusChip(status: sale.status),
                       ],
                     ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('Bs ${fmt.format(sale.total)}', style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                      _StatusChip(status: sale.status),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            )),
+            ),
           ],
         ),
       ),
@@ -266,7 +347,8 @@ class _StockAlertCard extends StatelessWidget {
     // Top productos por stock
     final stockMap = <String, double>{};
     for (final lot in MockData.lots) {
-      stockMap[lot.productCode] = (stockMap[lot.productCode] ?? 0) + lot.quantity;
+      stockMap[lot.productCode] =
+          (stockMap[lot.productCode] ?? 0) + lot.quantity;
     }
     final topProducts = stockMap.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -279,7 +361,10 @@ class _StockAlertCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Stock por producto', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              'Stock por producto',
+              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 16),
             ...top5.map((e) {
               final pName = MockData.getProductName(e.key);
@@ -291,8 +376,22 @@ class _StockAlertCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(pName, style: tt.bodySmall?.copyWith(fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                        Text('${fmt.format(e.value)} kg', style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+                        Expanded(
+                          child: Text(
+                            pName,
+                            style: tt.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          '${fmt.format(e.value)} kg',
+                          style: tt.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -318,47 +417,6 @@ class _StockAlertCard extends StatelessWidget {
 
 // ── Accesos rápidos ───────────────────────────────────────────────────────────
 
-class _QuickAccessCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-
-    final items = [
-      (Icons.add_shopping_cart_rounded, 'Nueva Venta', '/sales/list'),
-      (Icons.shopping_bag_outlined, 'Nueva Compra', '/purchases/list'),
-      (Icons.warehouse_outlined, 'Almacenes', '/inventory/warehouses'),
-      (Icons.inventory_2_outlined, 'Productos', '/products/list'),
-      (Icons.people_outline, 'Clientes', '/organizations/customers'),
-      (Icons.local_shipping_outlined, 'Proveedores', '/organizations/suppliers'),
-    ];
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Accesos rápidos', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: items.map((item) => ActionChip(
-                avatar: Icon(item.$1, size: 16, color: cs.primary),
-                label: Text(item.$2),
-                onPressed: () {},
-              )).toList(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Status chip ───────────────────────────────────────────────────────────────
-
 class _StatusChip extends StatelessWidget {
   final String status;
   const _StatusChip({required this.status});
@@ -382,8 +440,14 @@ class _StatusChip extends StatelessWidget {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
-      child: Text(status, style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w600)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }

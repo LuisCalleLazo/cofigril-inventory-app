@@ -2,6 +2,8 @@
 import 'package:cofigril_app/services/api_client.dart';
 import 'package:cofigril_app/services/api_exception.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:toastification/toastification.dart';
 import '../models/api_response.dart';
 
 class BaseService {
@@ -15,7 +17,7 @@ class BaseService {
   }) async {
     try {
       final response = await _dio.get(endpoint, queryParameters: queryParams);
-      return _handleResponse(response, fromJson);
+      return _handleResponse(response, fromJson, false);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -29,7 +31,7 @@ class BaseService {
   }) async {
     try {
       final response = await _dio.post(endpoint, data: data);
-      return _handleResponse(response, fromJson);
+      return _handleResponse(response, fromJson, true);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -43,7 +45,7 @@ class BaseService {
   }) async {
     try {
       final response = await _dio.put(endpoint, data: data);
-      return _handleResponse(response, fromJson);
+      return _handleResponse(response, fromJson, true);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -57,14 +59,18 @@ class BaseService {
   }) async {
     try {
       final response = await _dio.delete(endpoint, data: data);
-      return _handleResponse(response, fromJson);
+      return _handleResponse(response, fromJson, true);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
   }
 
   /// Procesa la respuesta esperando el wrapper ApiResponse
-  T _handleResponse<T>(Response response, T Function(dynamic) fromJson) {
+  T _handleResponse<T>(
+    Response response,
+    T Function(dynamic) fromJson,
+    bool isAction,
+  ) {
     final json = response.data as Map<String, dynamic>;
 
     // Procesar ApiResponse wrapper
@@ -74,6 +80,15 @@ class BaseService {
       throw ApiException(
         message: apiResponse.message ?? 'Error en la solicitud',
         statusCode: response.statusCode,
+      );
+    }
+
+    if (isAction) {
+      toastification.show(
+        title: const Text('Guardado correctamente'),
+        description: Text(apiResponse.message ?? ""),
+        type: ToastificationType.success,
+        autoCloseDuration: const Duration(seconds: 5),
       );
     }
 

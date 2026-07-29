@@ -1,9 +1,12 @@
 import 'package:cofigril_app/models/inventory/product_model.dart';
+import 'package:cofigril_app/pages/product/dialogs/create_product_dialog.dart';
+import 'package:cofigril_app/pages/product/dialogs/update_product_dialog.dart';
 import 'package:cofigril_app/services/inventory/category_service.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
+import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
@@ -118,7 +121,12 @@ class _ProductsPageState extends State<ProductsPage> {
                   CofiActionButton(
                     icon: Icons.add,
                     text: "Agregar",
-                    onPressed: () {},
+                    onPressed: () async {
+                      await showDialog(
+                        context: context,
+                        builder: (_) => const CreateProductDialog(),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -139,7 +147,6 @@ class _ProductsPageState extends State<ProductsPage> {
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                   ),
-                  backgroundColorGetter: (p) => Colors.transparent,
                   valueGetter: (p) => p.code,
                   sortValue: (p) => p.code,
                   align: TextAlign.center,
@@ -157,7 +164,7 @@ class _ProductsPageState extends State<ProductsPage> {
                   valueGetter: (p) => p.color,
                   sortValue: (p) => p.color,
                   align: TextAlign.center,
-                  backgroundColorGetter: (p) => colorFromHex(p.color)
+                  backgroundColorGetter: (p) => colorFromHex(p.color),
                 ),
                 AsaTableColumn(
                   key: "unit_measure",
@@ -180,13 +187,35 @@ class _ProductsPageState extends State<ProductsPage> {
                 AsaTableAction(
                   label: 'Editar',
                   icon: Icons.edit,
-                  onPressed: (p) async {},
+                  onPressed: (p) async {
+                    await showDialog(
+                      context: context,
+                      builder: (_) => UpdateProductDialog(
+                        id: p.id,
+                        code: p.code,
+                        name: p.name,
+                        color: colorFromHex(p.color) ?? Color(0x00000064),
+                        description: p.description,
+                        categoryId: p.category.id,
+                        unitMeasureId: p.unitMeasure.id,
+                      ),
+                    );
+                  },
                 ),
                 AsaTableAction(
                   label: 'Eliminar',
                   icon: Icons.delete,
                   color: Colors.red,
-                  onPressed: (p) async {},
+                  onPressed: (p) async {
+                    final delete = await CofiDialog.confirm(
+                      context,
+                      subtitle: "Se eliminara el producto: ${p.code}-${p.name}",
+                    );
+
+                    if (delete) {
+                      await _productService.delete(p.id);
+                    }
+                  },
                 ),
               ],
             ),

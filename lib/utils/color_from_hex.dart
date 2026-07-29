@@ -12,3 +12,8 @@ Color? colorFromHex(String? hexColor) {
   if (value == null) return null;
   return Color(value);
 }
+
+String colorToHex(Color color, {bool includeAlpha = false}) {
+  final argb = color.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase();
+  return includeAlpha ? '#$argb' : '#${argb.substring(2)}';
+}

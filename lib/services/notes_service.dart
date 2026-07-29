@@ -1,7 +1,5 @@
 // lib/services/note_service.dart
 import 'dart:typed_data';
-
-import 'package:http/http.dart' as http;
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
@@ -9,12 +7,14 @@ class NoteService {
   static String get _baseUrl =>
       dotenv.env['API_URL'] ?? 'http://localhost:5023/api/';
 
-  static final Dio _dio = Dio(BaseOptions(
-    baseUrl: _baseUrl,
-    connectTimeout: const Duration(seconds: 30),
-    receiveTimeout: const Duration(seconds: 30),
-    responseType: ResponseType.bytes,
-  ));
+  static final Dio _dio = Dio(
+    BaseOptions(
+      baseUrl: _baseUrl,
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+      responseType: ResponseType.bytes,
+    ),
+  );
 
   /// Obtener nota de venta
   static Future<Uint8List> getNotaVenta() async {
