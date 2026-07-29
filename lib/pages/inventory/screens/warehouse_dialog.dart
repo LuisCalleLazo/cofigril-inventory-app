@@ -1,7 +1,7 @@
 import 'package:cofigril_app/models/subsidiary.dart';
 import 'package:cofigril_app/models/warehouse_model.dart';
-import 'package:cofigril_app/services/subsidiary_service.dart';
-import 'package:cofigril_app/services/warehouse_service.dart';
+import 'package:cofigril_app/services/inventory/subsidiary_service.dart';
+import 'package:cofigril_app/services/inventory/warehouse_service.dart';
 import 'package:flutter/material.dart';
 
 class WarehouseDialog extends StatefulWidget {
@@ -111,7 +111,6 @@ class _WarehouseDialogState extends State<WarehouseDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isEditing = widget.warehouse != null;
 
     return AlertDialog(

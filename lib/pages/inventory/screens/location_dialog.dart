@@ -1,5 +1,5 @@
 import 'package:cofigril_app/models/warehouse_location_model.dart';
-import 'package:cofigril_app/services/warehouse_location_service.dart';
+import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:flutter/material.dart';
 
 class LocationDialog extends StatefulWidget {
@@ -83,7 +83,6 @@ class _LocationDialogState extends State<LocationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isEditing = widget.location != null;
 
     return AlertDialog(

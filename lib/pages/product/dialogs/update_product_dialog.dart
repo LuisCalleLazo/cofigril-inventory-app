@@ -56,6 +56,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     _loadUnitMeasures();
     _selectedUnitMeasureId = widget.unitMeasureId;
     _selectedCategoryId = widget.categoryId;
+    _selectedColor = widget.color;
     _codeController.text = widget.code;
     _nameController.text = widget.name;
     _descController.text = widget.description;

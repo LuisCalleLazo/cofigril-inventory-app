@@ -6,9 +6,6 @@ import 'package:intl/intl.dart';
 import 'dart:typed_data';
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
-import 'package:share_plus/share_plus.dart';
 
 class WarehousesMovPage extends StatefulWidget {
   static String name = 'warehouses_mov_page';
@@ -22,7 +19,6 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   List<NoteModel> _notes = [];
   bool _isLoading = true;
   String _search = '';
-  bool _isLoadingPdf = false;
 
   @override
   void initState() {
@@ -257,14 +253,14 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                                                     vertical: 4,
                                                   ),
                                               decoration: BoxDecoration(
-                                                color: tipoColor.withOpacity(
-                                                  0.15,
+                                                color: tipoColor.withValues(
+                                                  alpha: 0.15,
                                                 ),
                                                 borderRadius:
                                                     BorderRadius.circular(6),
                                                 border: Border.all(
-                                                  color: tipoColor.withOpacity(
-                                                    0.3,
+                                                  color: tipoColor.withValues(
+                                                    alpha: 0.3,
                                                   ),
                                                 ),
                                               ),
@@ -503,26 +499,6 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error al imprimir: $e')));
-      }
-    }
-  }
-
-  void _compartirNota(BuildContext context, NoteModel note) async {
-    try {
-      final pdfBytes = await _getPdfBytes(note);
-
-      final tempDir = await getTemporaryDirectory();
-      final file = File('${tempDir.path}/nota_${note.numero}.pdf');
-      await file.writeAsBytes(pdfBytes);
-
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], text: 'Nota ${note.tipo} - ${note.numero}');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error al compartir: $e')));
       }
     }
   }

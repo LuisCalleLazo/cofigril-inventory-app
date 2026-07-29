@@ -1,7 +1,7 @@
 // lib/screens/subsidiaries_page.dart
 import 'package:cofigril_app/models/subsidiary.dart';
 import 'package:cofigril_app/pages/inventory/screens/subsidiary_form_dialog.dart';
-import 'package:cofigril_app/services/subsidiary_service.dart';
+import 'package:cofigril_app/services/inventory/subsidiary_service.dart';
 import 'package:flutter/material.dart';
 
 class SubsidiariesPage extends StatefulWidget {
@@ -161,7 +161,6 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
