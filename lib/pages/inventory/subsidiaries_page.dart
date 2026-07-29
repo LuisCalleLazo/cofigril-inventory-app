@@ -1,7 +1,12 @@
-// lib/screens/subsidiaries_page.dart
-import 'package:cofigril_app/models/subsidiary.dart';
-import 'package:cofigril_app/pages/inventory/screens/subsidiary_form_dialog.dart';
+import 'package:cofigril_app/models/inventory/subsidiary_model.dart';
+import 'package:cofigril_app/pages/inventory/dialog/create_subsidiary_dialog.dart';
+import 'package:cofigril_app/pages/inventory/dialog/update_subsidiary_dialog.dart';
 import 'package:cofigril_app/services/inventory/subsidiary_service.dart';
+import 'package:cofigril_app/utils/currency_helper.dart';
+import 'package:cofigril_app/utils/location_helper.dart';
+import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
 class SubsidiariesPage extends StatefulWidget {
@@ -13,7 +18,8 @@ class SubsidiariesPage extends StatefulWidget {
 }
 
 class _SubsidiariesPageState extends State<SubsidiariesPage> {
-  List<Subsidiary> _subsidiaries = [];
+  final _subsidiaryService = SubsidiaryService();
+  List<SubsidiaryModel> _subsidiaries = [];
   bool _isLoading = true;
   String? _error;
 
@@ -30,7 +36,7 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
     });
 
     try {
-      final data = await SubsidiaryService.getAll();
+      final data = await _subsidiaryService.getAll();
       setState(() {
         _subsidiaries = data;
         _isLoading = false;
@@ -43,265 +49,106 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
     }
   }
 
-  Future<void> _createSubsidiary(Subsidiary subsidiary) async {
-    try {
-      final newSubsidiary = await SubsidiaryService.create(subsidiary);
-      setState(() {
-        _subsidiaries.add(newSubsidiary);
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Subsidiaria creada exitosamente')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
-      }
-    }
-  }
-
-  Future<void> _updateSubsidiary(int id, Subsidiary subsidiary) async {
-    try {
-      await SubsidiaryService.update(id, subsidiary);
-      setState(() {
-        final index = _subsidiaries.indexWhere((s) => s.id == id);
-        if (index != -1) {
-          _subsidiaries[index] = subsidiary;
-        }
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Subsidiaria actualizada exitosamente')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
-      }
-    }
-  }
-
-  Future<void> _deleteSubsidiary(int id) async {
-    try {
-      await SubsidiaryService.delete(id);
-      setState(() {
-        _subsidiaries.removeWhere((s) => s.id == id);
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Subsidiaria eliminada exitosamente')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
-      }
-    }
-  }
-
-  void _showCreateDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => SubsidiaryFormDialog(
-        onSave: (subsidiary) async {
-          await _createSubsidiary(subsidiary);
-          if (context.mounted) Navigator.pop(context);
-        },
-      ),
-    );
-  }
-
-  void _showEditDialog(Subsidiary subsidiary) {
-    showDialog(
-      context: context,
-      builder: (context) => SubsidiaryFormDialog(
-        initialData: subsidiary,
-        onSave: (updatedSubsidiary) async {
-          await _updateSubsidiary(subsidiary.id, updatedSubsidiary);
-          if (context.mounted) Navigator.pop(context);
-        },
-      ),
-    );
-  }
-
-  void _showDeleteDialog(Subsidiary subsidiary) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirmar eliminación'),
-        content: Text(
-          '¿Estás seguro de eliminar la subsidiaria en ${subsidiary.city}, ${subsidiary.country}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () async {
-              await _deleteSubsidiary(subsidiary.id);
-              if (context.mounted) Navigator.pop(context);
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sucursales'),
-        actions: [
-          FilledButton.tonal(
-            onPressed: _showCreateDialog,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.add, size: 20),
-                SizedBox(width: 8),
-                Text('Nueva Sucursal'),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: _buildBody(),
-    );
-  }
-
-  Widget _buildBody() {
-    final theme = Theme.of(context);
-
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 64, color: theme.colorScheme.error),
-            const SizedBox(height: 16),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadSubsidiaries,
-              child: const Text('Reintentar'),
-            ),
-          ],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CofiActionButton(
+                text: "Agregar categoria",
+                icon: Icons.add,
+                onPressed: () async {
+                  await showDialog(
+                    context: context,
+                    builder: (_) => const CreateSubsidiaryDialog(),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
-      );
-    }
 
-    if (_subsidiaries.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.business_center, size: 64, color: theme.disabledColor),
-            const SizedBox(height: 16),
-            Text(
-              'No hay sucursales registradas',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.disabledColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Presiona el botón + para agregar una',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.disabledColor,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: _loadSubsidiaries,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(8),
-        itemCount: _subsidiaries.length,
-        itemBuilder: (context, index) {
-          final subsidiary = _subsidiaries[index];
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: theme.primaryColor,
-                child: Text(
-                  subsidiary.city.isNotEmpty
-                      ? subsidiary.city[0].toUpperCase()
-                      : '?',
-                  style: const TextStyle(color: Colors.white),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: AsaTable<SubsidiaryModel>(
+              data: _subsidiaries,
+              idGetter: (p) => p.id,
+              columns: [
+                AsaTableColumn(
+                  key: 'address',
+                  label: 'Direccion',
+                  align: TextAlign.center,
+                  valueGetter: (p) => p.address ?? "SIN DIRECCION",
+                  sortValue: (p) => p.address ?? "SIN DIRECCION",
                 ),
-              ),
-              title: Text(
-                subsidiary.city,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                AsaTableColumn(
+                  key: 'city',
+                  label: 'Ciudad',
+                  align: TextAlign.center,
+                  valueGetter: (p) => p.city,
+                  sortValue: (p) => p.city,
                 ),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('País: ${subsidiary.country}'),
-                  if (subsidiary.address != null)
-                    Text('Dirección: ${subsidiary.address}'),
-                  if (subsidiary.latitude != null &&
-                      subsidiary.longitude != null)
-                    Text(
-                      '📍 ${subsidiary.latitude!.toStringAsFixed(4)}, '
-                      '${subsidiary.longitude!.toStringAsFixed(4)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.disabledColor,
+                AsaTableColumn(
+                  key: 'country',
+                  label: 'Pais',
+                  align: TextAlign.center,
+                  valueGetter: (p) => CurrencyHelper.getCountryName(p.country),
+                  backgroundColorGetter: (p) =>
+                      CurrencyHelper.getCountryColor(p.country),
+                  sortValue: (p) => p.country,
+                ),
+              ],
+              actions: [
+                AsaTableAction(
+                  label: 'Editar',
+                  icon: Icons.edit,
+                  onPressed: (p) async {
+                    await showDialog(
+                      context: context,
+                      builder: (_) => UpdateSubsidiaryDialog(
+                        id: p.id,
+                        address: p.address ?? "",
+                        country: LocationHelper.getCountryId(p.country) ?? 1,
+                        city: LocationHelper.getDepartmentId(p.city) ?? 1,
                       ),
-                    ),
-                ],
-              ),
-              isThreeLine: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit),
-                    onPressed: () => _showEditDialog(subsidiary),
-                    color: theme.primaryColor,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: () => _showDeleteDialog(subsidiary),
-                    color: theme.colorScheme.error,
-                  ),
-                ],
-              ),
+                    );
+                  },
+                ),
+                AsaTableAction(
+                  label: 'Eliminar',
+                  icon: Icons.delete,
+                  color: Colors.red,
+                  onPressed: (p) async {
+                    final delete = await CofiDialog.confirm(
+                      context,
+                      subtitle: "Se eliminara la sucursal: ${p.address}",
+                    );
+
+                    if (delete) {
+                      await _subsidiaryService.delete(p.id);
+                    }
+                  },
+                ),
+                // AsaTableAction(
+                //   label: 'Relaciones',
+                //   icon: Icons.account_tree,
+                //   color: Colors.green,
+                //   onPressed: (p) => print('ver ${p.id}'),
+                // ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -69,15 +69,19 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        // Cabecera
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 768;
+
+              final filters = Wrap(
+                spacing: 20,
+                runSpacing: 10,
                 children: [
                   SizedBox(
-                    width: 300,
+                    width: isNarrow ? double.infinity : 300,
                     child: TextField(
                       decoration: const InputDecoration(
                         hintText: 'Buscar producto...',
@@ -87,9 +91,8 @@ class _ProductsPageState extends State<ProductsPage> {
                       onChanged: (v) {},
                     ),
                   ),
-                  const SizedBox(width: 20),
                   SizedBox(
-                    width: 250,
+                    width: isNarrow ? double.infinity : 250,
                     child: CofiDropdownInput(
                       items: _categories,
                       prefixIcon: Icons.category,
@@ -103,21 +106,23 @@ class _ProductsPageState extends State<ProductsPage> {
                     ),
                   ),
                 ],
-              ),
-              Row(
+              );
+
+              final actions = Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 20,
+                runSpacing: 10,
                 children: [
                   CofiActionOutlineButton(
                     icon: Icons.download,
                     text: "Reporte",
                     onPressed: () {},
                   ),
-                  const SizedBox(width: 20),
                   CofiActionButton(
                     icon: Icons.build,
                     text: "Unidades de medida",
                     onPressed: () {},
                   ),
-                  const SizedBox(width: 20),
                   CofiActionButton(
                     icon: Icons.add,
                     text: "Agregar",
@@ -129,10 +134,26 @@ class _ProductsPageState extends State<ProductsPage> {
                     },
                   ),
                 ],
-              ),
-            ],
+              );
+
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [filters, const SizedBox(height: 10), actions],
+                );
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(child: filters),
+                  actions,
+                ],
+              );
+            },
           ),
         ),
+        // Datos de productos
         Expanded(
           child: Padding(
             padding: EdgeInsets.all(10),

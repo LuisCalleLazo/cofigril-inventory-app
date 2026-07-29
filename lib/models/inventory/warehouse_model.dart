@@ -2,13 +2,13 @@ class Warehouse {
   final int id;
   final String name;
   final String description;
-  final int subsidiaryId;
+  final int SubsidiaryModelId;
 
   Warehouse({
     required this.id,
     required this.name,
     required this.description,
-    required this.subsidiaryId,
+    required this.SubsidiaryModelId,
   });
 
   factory Warehouse.fromJson(Map<String, dynamic> json) {
@@ -16,7 +16,7 @@ class Warehouse {
       id: json['id'] ?? 0,
       name: json['name'] ?? '',
       description: json['description'] ?? '',
-      subsidiaryId: json['subsidiaryId'] ?? 0,
+      SubsidiaryModelId: json['SubsidiaryModelId'] ?? 0,
     );
   }
 
@@ -25,7 +25,7 @@ class Warehouse {
       'id': id,
       'name': name,
       'description': description,
-      'subsidiaryId': subsidiaryId,
+      'SubsidiaryModelId': SubsidiaryModelId,
     };
   }
 
@@ -33,13 +33,13 @@ class Warehouse {
     int? id,
     String? name,
     String? description,
-    int? subsidiaryId,
+    int? SubsidiaryModelId,
   }) {
     return Warehouse(
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
-      subsidiaryId: subsidiaryId ?? this.subsidiaryId,
+      SubsidiaryModelId: SubsidiaryModelId ?? this.SubsidiaryModelId,
     );
   }
 }

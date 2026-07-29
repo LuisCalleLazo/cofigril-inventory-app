@@ -1,5 +1,5 @@
-// lib/models/subsidiary.dart
-class Subsidiary {
+// lib/models/SubsidiaryModel.dart
+class SubsidiaryModel {
   final int id;
   final double? latitude;
   final double? longitude;
@@ -7,7 +7,7 @@ class Subsidiary {
   final String city;
   final String? address;
 
-  Subsidiary({
+  SubsidiaryModel({
     required this.id,
     this.latitude,
     this.longitude,
@@ -16,7 +16,7 @@ class Subsidiary {
     this.address,
   });
 
-  factory Subsidiary.fromJson(Map<String, dynamic> json) {
+  factory SubsidiaryModel.fromJson(Map<String, dynamic> json) {
     // Manejar el Point de NetTopologySuite
     dynamic location = json['location'];
     double? lat;
@@ -36,7 +36,7 @@ class Subsidiary {
       }
     }
 
-    return Subsidiary(
+    return SubsidiaryModel(
       id: json['id'] as int,
       latitude: lat,
       longitude: lng,
