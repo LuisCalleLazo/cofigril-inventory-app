@@ -1,22 +1,29 @@
-class Warehouse {
+import 'package:cofigril_app/models/inventory/warehouse_location_model.dart';
+
+class WarehouseModel {
   final int id;
   final String name;
   final String description;
-  final int SubsidiaryModelId;
+  final int subsidiaryId;
+  final List<WarehouseLocation>? warehouseLocations;
 
-  Warehouse({
+  WarehouseModel({
     required this.id,
     required this.name,
     required this.description,
-    required this.SubsidiaryModelId,
+    required this.subsidiaryId,
+    this.warehouseLocations,
   });
 
-  factory Warehouse.fromJson(Map<String, dynamic> json) {
-    return Warehouse(
+  factory WarehouseModel.fromJson(Map<String, dynamic> json) {
+    return WarehouseModel(
       id: json['id'] ?? 0,
       name: json['name'] ?? '',
       description: json['description'] ?? '',
-      SubsidiaryModelId: json['SubsidiaryModelId'] ?? 0,
+      subsidiaryId: json['subsidiaryId'] ?? 0,
+      warehouseLocations: (json['warehouseLocations'] as List<dynamic>?)
+          ?.map((e) => WarehouseLocation.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 
@@ -25,21 +32,23 @@ class Warehouse {
       'id': id,
       'name': name,
       'description': description,
-      'SubsidiaryModelId': SubsidiaryModelId,
+      'subsidiaryId': subsidiaryId,
     };
   }
 
-  Warehouse copyWith({
+  WarehouseModel copyWith({
     int? id,
     String? name,
     String? description,
-    int? SubsidiaryModelId,
+    int? subsidiaryId,
+    List<WarehouseLocation>? warehouseLocations,
   }) {
-    return Warehouse(
+    return WarehouseModel(
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
-      SubsidiaryModelId: SubsidiaryModelId ?? this.SubsidiaryModelId,
+      subsidiaryId: subsidiaryId ?? this.subsidiaryId,
+      warehouseLocations: warehouseLocations ?? this.warehouseLocations,
     );
   }
 }
