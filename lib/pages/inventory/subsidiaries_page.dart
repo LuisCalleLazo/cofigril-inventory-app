@@ -63,13 +63,15 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               CofiActionButton(
-                text: "Agregar categoria",
+                text: "Agregar sucursal",
                 icon: Icons.add,
                 onPressed: () async {
                   await showDialog(
                     context: context,
                     builder: (_) => const CreateSubsidiaryDialog(),
                   );
+
+                  await _loadSubsidiaries();
                 },
               ),
             ],
@@ -121,6 +123,7 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                         city: LocationHelper.getDepartmentId(p.city) ?? 1,
                       ),
                     );
+                    await _loadSubsidiaries();
                   },
                 ),
                 AsaTableAction(
@@ -136,6 +139,7 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                     if (delete) {
                       await _subsidiaryService.delete(p.id);
                     }
+                    await _loadSubsidiaries();
                   },
                 ),
                 // AsaTableAction(

@@ -17,10 +17,19 @@ class CategoryService {
       },
     );
   }
+  Future<CategoryModel> getById(int id) {
+    return _baseService.get<CategoryModel>(
+      endpoint: 'product/categories/$id',
+      fromJson: (json) {
+        return CategoryModel.fromJson(json);
+      },
+    );
+  }
 
-  Future<List<CofiDropdownItem>> getList() {
+  Future<List<CofiDropdownItem>> getList(bool? hasChildren, int? categoryId) {
     return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'product/category/list',
+      queryParams: {'hasChildren': ?hasChildren, 'categoryId': ?categoryId},
       fromJson: (json) {
         return CofiDropdownItem.fromJsonList(
           json as List,
@@ -30,7 +39,6 @@ class CategoryService {
       },
     );
   }
-
 
   /// Crea una categoría
   Future<CategoryModel> create({required String name, int? parentCategoryId}) {

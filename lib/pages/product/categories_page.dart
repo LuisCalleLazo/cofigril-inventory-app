@@ -4,6 +4,7 @@ import 'package:cofigril_app/pages/product/dialogs/update_category_dialog.dart';
 import 'package:cofigril_app/services/inventory/category_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/table/asa_accordion.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -22,16 +23,6 @@ class _CategoriesPageState extends State<CategoriesPage> {
   List<CategoryModel> _categories = [];
   String _search = "";
   bool _loading = true;
-
-  List<CategoryModel> get _filteredCategories {
-    if (_search.isEmpty) return _categories;
-
-    final search = _search.toLowerCase();
-
-    return _categories.where((c) {
-      return c.name.toLowerCase().contains(search);
-    }).toList();
-  }
 
   @override
   void initState() {
@@ -80,97 +71,97 @@ class _CategoriesPageState extends State<CategoriesPage> {
                   },
                 ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  // Acciones generales
-                  CofiActionButton(
-                    text: "Agregar categoria",
-                    icon: Icons.add,
-                    onPressed: () async {
-                      await showDialog(
-                        context: context,
-                        builder: (_) => const CreateCategoryDialog(),
-                      );
-                    },
-                  ),
-                ],
+              CofiActionButton(
+                text: "Agregar categoría",
+                icon: Icons.add,
+                onPressed: () async {
+                  await showDialog(
+                    context: context,
+                    builder: (_) => const CreateCategoryDialog(),
+                  );
+                  await _loadCategories();
+                },
               ),
             ],
           ),
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: AsaTable<CategoryModel>(
-              data: _filteredCategories,
-              idGetter: (p) => p.id,
+            padding: const EdgeInsets.all(20),
+            child: AsaAccordion<CategoryModel>(
+              data: _categories,
+              idGetter: (c) => c.id,
+              childrenGetter: (c) => c.children,
+              searchQuery: _search,
+              inlineActionsThreshold: 3,
               columns: [
                 AsaTableColumn(
                   key: 'name',
                   label: 'Nombre',
-                  valueGetter: (p) => p.name,
-                  sortValue: (p) => p.name,
+                  valueGetter: (c) => c.name,
+                  sortValue: (c) => c.name,
                 ),
                 AsaTableColumn(
                   key: 'warehouses',
                   label: 'Almacenes',
                   align: TextAlign.center,
-                  valueGetter: (p) => p.warehouses,
-                  sortValue: (p) => p.warehouses,
+                  valueGetter: (c) => c.warehouses.isNotEmpty ? c.warehouses : '—',
+                  sortValue: (c) => c.warehouses,
                 ),
                 AsaTableColumn(
                   key: 'products',
-                  label: 'Productos en uso',
+                  label: 'Productos',
                   align: TextAlign.center,
-                  valueGetter: (p) => '${p.products} [Unds]',
-                  sortValue: (p) => p.products,
+                  valueGetter: (c) => '${c.products} [Unds]',
+                  sortValue: (c) => c.products,
                   numeric: true,
-                ),
-                AsaTableColumn(
-                  key: 'category_father',
-                  label: 'Categoría padre',
-                  align: TextAlign.center,
-                  valueGetter: (p) => p.category?.name ?? "SIN PADRE",
-                  sortValue: (p) => p.category?.name ?? "SIN PADRE",
                 ),
               ],
               actions: [
                 AsaTableAction(
+                  label: 'Agregar subcategoría',
+                  icon: Icons.add,
+                  onPressed: (c) async {
+                    await showDialog(
+                      context: context,
+                      builder: (_) => CreateCategoryDialog(
+                        parentCategoryId: c.id,
+                        parentCategoryName: c.name,
+                      ),
+                    );
+                    await _loadCategories();
+                  },
+                ),
+                AsaTableAction(
                   label: 'Editar',
                   icon: Icons.edit,
-                  onPressed: (p) async {
+                  onPressed: (c) async {
                     await showDialog(
                       context: context,
                       builder: (_) => UpdateCategoryDialog(
-                        id: p.id,
-                        name: p.name,
-                        parentCategoryId: p.category?.id ?? 0,
+                        id: c.id,
+                        name: c.name,
                       ),
                     );
+                    await _loadCategories();
                   },
                 ),
                 AsaTableAction(
                   label: 'Eliminar',
                   icon: Icons.delete,
-                  color: Colors.red,
-                  onPressed: (p) async {
+                  color: Theme.of(context).colorScheme.error,
+                  onPressed: (c) async {
                     final delete = await CofiDialog.confirm(
                       context,
-                      subtitle: "Se eliminara la categoria: ${p.name}",
+                      subtitle: "Se eliminará la categoría: ${c.name}",
                     );
 
                     if (delete) {
-                      await _categoryService.delete(p.id);
+                      await _categoryService.delete(c.id);
+                      await _loadCategories();
                     }
                   },
                 ),
-                // AsaTableAction(
-                //   label: 'Relaciones',
-                //   icon: Icons.account_tree,
-                //   color: Colors.green,
-                //   onPressed: (p) => print('ver ${p.id}'),
-                // ),
               ],
             ),
           ),

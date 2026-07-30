@@ -25,12 +25,15 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   final _descController = TextEditingController();
 
   int? _selectedCategoryId;
+  int? _selectedLineId;
   int? _selectedUnitMeasureId;
   Color? _selectedColor;
 
   List<CofiDropdownItem> _categories = [];
+  List<CofiDropdownItem> _lines = [];
   List<CofiDropdownItem> _unitMeasures = [];
   bool _loadingCategories = true;
+  bool _loadingLines = true;
   bool _loadingUnitMeasures = true;
 
   @override
@@ -40,11 +43,30 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
     _loadUnitMeasures();
   }
 
+  Future<void> _loadLines() async {
+    if (!mounted) return;
+
+    try {
+      final lines = await _categoryService.getList(null, _selectedCategoryId);
+
+      if (mounted) {
+        setState(() {
+          _lines = lines;
+          _loadingLines = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingLines = false);
+      }
+    }
+  }
+
   Future<void> _loadUnitMeasures() async {
     if (!mounted) return;
 
     try {
-      final categories = await _categoryService.getList();
+      final categories = await _categoryService.getList(false, null);
 
       if (mounted) {
         setState(() {
@@ -89,7 +111,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
           description: _descController.text.trim(),
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
-          categoryId: _selectedCategoryId!,
+          categoryId: _selectedLineId!,
         );
       }
     }
@@ -137,6 +159,20 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
               onChanged: (id) => {
                 setState(() {
                   _selectedCategoryId = id;
+                }),
+                _loadLines(),
+              },
+            ),
+            const SizedBox(height: 16),
+            CofiDropdownInput(
+              items: _lines,
+              prefixIcon: Icons.category,
+              isLoading: _loadingLines,
+              label: 'Selecciona una linea',
+              validator: (v) => v == null ? 'Campo requerido' : null,
+              onChanged: (id) => {
+                setState(() {
+                  _selectedLineId = id;
                 }),
               },
             ),

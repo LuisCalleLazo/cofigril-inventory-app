@@ -1,19 +1,25 @@
 import 'package:cofigril_app/services/inventory/category_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
 class UpdateCategoryDialog extends StatefulWidget {
   final int id;
   final String name;
-  final int parentCategoryId;
+
+  /// Id de la categoría padre actual (se mantiene, no se muestra ni cambia).
+  final int? parentCategoryId;
+
+  /// Nombre del padre para mostrar como contexto (solo informativo).
+  final String? parentCategoryName;
+
   const UpdateCategoryDialog({
     super.key,
     required this.id,
     required this.name,
-    required this.parentCategoryId,
+    this.parentCategoryId,
+    this.parentCategoryName,
   });
 
   @override
@@ -24,44 +30,17 @@ class _UpdateCategoryDialogState extends State<UpdateCategoryDialog> {
   final CategoryService _categoryService = CategoryService();
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  int? _selectedCategoryId;
-
-  List<CofiDropdownItem> _categories = [];
-  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadCategories();
     _nameController.value = TextEditingValue(text: widget.name);
-    _selectedCategoryId = widget.parentCategoryId;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadCategories() async {
-    if (!mounted) return;
-
-    try {
-      final categories = await _categoryService.getList();
-
-      if (mounted) {
-        setState(() {
-          _categories = categories;
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
-
-      debugPrint(e.toString());
-    }
   }
 
   Future<void> _submit() async {
@@ -71,16 +50,21 @@ class _UpdateCategoryDialogState extends State<UpdateCategoryDialog> {
       await _categoryService.update(
         id: widget.id,
         name: name,
-        parentCategoryId: _selectedCategoryId,
+        parentCategoryId: widget.parentCategoryId,
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final hasParent = widget.parentCategoryId != null;
+
     return CofiDialog(
-      title: 'Nueva categoría',
-      subtitle: 'Ingresa los datos de la categoría que deseas crear.',
+      title: 'Editar categoría',
+      subtitle: 'Modifica el nombre de la categoría.',
       showCloseButton: true,
       onCancel: () => Navigator.pop(context),
       onConfirm: () {
@@ -93,31 +77,53 @@ class _UpdateCategoryDialogState extends State<UpdateCategoryDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Contexto de jerarquía (solo informativo, no editable)
+            if (hasParent) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.secondaryContainer.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: colorScheme.secondary.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.account_tree_outlined,
+                      size: 16,
+                      color: colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Subcategoría de: ${widget.parentCategoryName ?? 'categoría padre'}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             CofiTextInput(
               labelText: 'Nombre',
               hintText: 'Ej: Bebidas, Postres, Entradas...',
               prefixIcon: Icons.label_outline,
               controller: _nameController,
-              textInputAction: TextInputAction.next,
+              textInputAction: TextInputAction.done,
               validator: (v) => CofiValidators.compose(v, [
                 (v) => CofiValidators.required(v),
                 (v) => CofiValidators.minLength(v, 2),
                 (v) => CofiValidators.maxLength(v, 50),
               ]),
-            ),
-            const SizedBox(height: 16),
-            CofiDropdownInput(
-              items: _categories,
-              prefixIcon: Icons.category,
-              isLoading: _loading,
-              initialValue: widget.parentCategoryId,
-              label: 'Selecciona una categoria',
-              validator: (v) => v == null ? 'Campo requerido' : null,
-              onChanged: (id) => {
-                setState(() {
-                  _selectedCategoryId = id;
-                }),
-              },
             ),
           ],
         ),

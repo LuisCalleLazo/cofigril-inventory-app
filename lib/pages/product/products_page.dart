@@ -31,7 +31,7 @@ class _ProductsPageState extends State<ProductsPage> {
     if (!mounted) return;
 
     try {
-      final categories = await _categoryService.getList();
+      final categories = await _categoryService.getList(true, null);
 
       if (mounted) {
         setState(() {
@@ -131,6 +131,7 @@ class _ProductsPageState extends State<ProductsPage> {
                         context: context,
                         builder: (_) => const CreateProductDialog(),
                       );
+                      _loadProducts();
                     },
                   ),
                 ],
@@ -221,6 +222,8 @@ class _ProductsPageState extends State<ProductsPage> {
                         unitMeasureId: p.unitMeasure.id,
                       ),
                     );
+
+                    _loadProducts();
                   },
                 ),
                 AsaTableAction(
@@ -236,6 +239,8 @@ class _ProductsPageState extends State<ProductsPage> {
                     if (delete) {
                       await _productService.delete(p.id);
                     }
+
+                    _loadProducts();
                   },
                 ),
               ],

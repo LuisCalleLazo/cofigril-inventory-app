@@ -77,6 +77,12 @@ class BaseService {
     final apiResponse = ApiResponse.fromJson(json);
 
     if (!apiResponse.success) {
+      toastification.show(
+        title: const Text('Ocurrio un error'),
+        description: Text(apiResponse.message ?? ""),
+        type: ToastificationType.error,
+        autoCloseDuration: const Duration(seconds: 5),
+      );
       throw ApiException(
         message: apiResponse.message ?? 'Error en la solicitud',
         statusCode: response.statusCode,

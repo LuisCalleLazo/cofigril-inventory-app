@@ -3,14 +3,16 @@ class CategoryModel {
   final String name;
   final int products;
   final String warehouses;
-  final CategoryModel? category;
+  final int? parentCategoryId;
+  final List<CategoryModel> children;
 
   CategoryModel({
     required this.id,
     required this.name,
     required this.products,
     required this.warehouses,
-    this.category,
+    this.parentCategoryId,
+    this.children = const [],
   });
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
@@ -19,9 +21,12 @@ class CategoryModel {
       name: json['name'] as String,
       products: json['products'] as int,
       warehouses: json['warehouses'] as String? ?? '',
-      category: json['category'] != null
-          ? CategoryModel.fromJson(json['category'] as Map<String, dynamic>)
-          : null,
+      parentCategoryId: json['parentCategoryId'],
+      children: json['children'] != null
+          ? (json['children'] as List)
+                .map((e) => CategoryModel.fromJson(e as Map<String, dynamic>))
+                .toList()
+          : [],
     );
   }
 }

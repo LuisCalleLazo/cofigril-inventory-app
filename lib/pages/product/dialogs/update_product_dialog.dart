@@ -41,47 +41,79 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
   final _descController = TextEditingController();
 
   int? _selectedCategoryId;
+  int? _selectedLineId;
   int? _selectedUnitMeasureId;
   Color? _selectedColor;
 
   List<CofiDropdownItem> _categories = [];
+  List<CofiDropdownItem> _lines = [];
   List<CofiDropdownItem> _unitMeasures = [];
   bool _loadingCategories = true;
+  bool _loadingLines = true;
   bool _loadingUnitMeasures = true;
 
   @override
   void initState() {
     super.initState();
-    _loadCategories();
-    _loadUnitMeasures();
     _selectedUnitMeasureId = widget.unitMeasureId;
-    _selectedCategoryId = widget.categoryId;
     _selectedColor = widget.color;
     _codeController.text = widget.code;
     _nameController.text = widget.name;
     _descController.text = widget.description;
+    _loadCategories();
+    _loadUnitMeasures();
   }
 
-  Future<void> _loadUnitMeasures() async {
-    if (!mounted) return;
-
+  Future<void> _loadLines() async {
     try {
-      final categories = await _categoryService.getList();
+      final lines = await _categoryService.getList(null, _selectedCategoryId);
 
-      if (mounted) {
-        setState(() {
-          _categories = categories;
-          _loadingCategories = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingCategories = false);
-      }
+      if (!mounted) return;
+
+      setState(() {
+        _lines = lines;
+        _loadingLines = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingLines = false;
+      });
     }
   }
 
   Future<void> _loadCategories() async {
+    try {
+      final line = await _categoryService.getById(widget.categoryId);
+
+      final categories = await _categoryService.getList(false, null);
+
+      _selectedCategoryId = line.parentCategoryId;
+      _selectedLineId = widget.categoryId;
+
+      final lines = await _categoryService.getList(null, _selectedCategoryId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _categories = categories;
+        _lines = lines;
+
+        _loadingCategories = false;
+        _loadingLines = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingCategories = false;
+        _loadingLines = false;
+      });
+    }
+  }
+
+  Future<void> _loadUnitMeasures() async {
     if (!mounted) return;
 
     try {
@@ -112,7 +144,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
           description: _descController.text.trim(),
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
-          categoryId: _selectedCategoryId!,
+          categoryId: _selectedLineId!,
         );
       }
     }
@@ -161,6 +193,21 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
               onChanged: (id) => {
                 setState(() {
                   _selectedCategoryId = id;
+                }),
+                _loadLines(),
+              },
+            ),
+            const SizedBox(height: 16),
+            CofiDropdownInput(
+              items: _lines,
+              prefixIcon: Icons.category,
+              initialValue: _selectedLineId,
+              isLoading: _loadingLines,
+              label: 'Selecciona una linea',
+              validator: (v) => v == null ? 'Campo requerido' : null,
+              onChanged: (id) => {
+                setState(() {
+                  _selectedLineId = id;
                 }),
               },
             ),
