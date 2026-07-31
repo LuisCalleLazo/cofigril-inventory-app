@@ -1,4 +1,3 @@
-import 'package:cofigril_app/services/inventory/category_service.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
@@ -15,7 +14,6 @@ class UpdateProductDialog extends StatefulWidget {
   final String description;
   final Color color;
   final int unitMeasureId;
-  final int categoryId;
   const UpdateProductDialog({
     super.key,
     required this.id,
@@ -23,8 +21,7 @@ class UpdateProductDialog extends StatefulWidget {
     required this.name,
     required this.description,
     required this.color,
-    required this.unitMeasureId,
-    required this.categoryId,
+    required this.unitMeasureId
   });
 
   @override
@@ -33,23 +30,16 @@ class UpdateProductDialog extends StatefulWidget {
 
 class _UpdateProductDialogState extends State<UpdateProductDialog> {
   final _formKey = GlobalKey<FormState>();
-  final CategoryService _categoryService = CategoryService();
   final UnitMeasureService _unitMeasureService = UnitMeasureService();
   final ProductService _productService = ProductService();
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
 
-  int? _selectedCategoryId;
-  int? _selectedLineId;
   int? _selectedUnitMeasureId;
   Color? _selectedColor;
 
-  List<CofiDropdownItem> _categories = [];
-  List<CofiDropdownItem> _lines = [];
   List<CofiDropdownItem> _unitMeasures = [];
-  bool _loadingCategories = true;
-  bool _loadingLines = true;
   bool _loadingUnitMeasures = true;
 
   @override
@@ -60,57 +50,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     _codeController.text = widget.code;
     _nameController.text = widget.name;
     _descController.text = widget.description;
-    _loadCategories();
     _loadUnitMeasures();
-  }
-
-  Future<void> _loadLines() async {
-    try {
-      final lines = await _categoryService.getList(null, _selectedCategoryId);
-
-      if (!mounted) return;
-
-      setState(() {
-        _lines = lines;
-        _loadingLines = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-
-      setState(() {
-        _loadingLines = false;
-      });
-    }
-  }
-
-  Future<void> _loadCategories() async {
-    try {
-      final line = await _categoryService.getById(widget.categoryId);
-
-      final categories = await _categoryService.getList(false, null);
-
-      _selectedCategoryId = line.parentCategoryId;
-      _selectedLineId = widget.categoryId;
-
-      final lines = await _categoryService.getList(null, _selectedCategoryId);
-
-      if (!mounted) return;
-
-      setState(() {
-        _categories = categories;
-        _lines = lines;
-
-        _loadingCategories = false;
-        _loadingLines = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _loadingCategories = false;
-        _loadingLines = false;
-      });
-    }
   }
 
   Future<void> _loadUnitMeasures() async {
@@ -135,7 +75,6 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
   void _submit() async {
     if (_formKey.currentState?.validate() ?? false) {
       if (_selectedColor != null &&
-          _selectedCategoryId != null &&
           _selectedUnitMeasureId != null) {
         await _productService.update(
           id: widget.id,
@@ -144,7 +83,6 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
           description: _descController.text.trim(),
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
-          categoryId: _selectedLineId!,
         );
       }
     }
@@ -181,35 +119,6 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
               labelText: "Descripcion (Opcional)",
               prefixIcon: Icons.description,
               controller: _descController,
-            ),
-            const SizedBox(height: 16),
-            CofiDropdownInput(
-              items: _categories,
-              prefixIcon: Icons.category,
-              initialValue: widget.categoryId,
-              isLoading: _loadingCategories,
-              label: 'Selecciona una categoria',
-              validator: (v) => v == null ? 'Campo requerido' : null,
-              onChanged: (id) => {
-                setState(() {
-                  _selectedCategoryId = id;
-                }),
-                _loadLines(),
-              },
-            ),
-            const SizedBox(height: 16),
-            CofiDropdownInput(
-              items: _lines,
-              prefixIcon: Icons.category,
-              initialValue: _selectedLineId,
-              isLoading: _loadingLines,
-              label: 'Selecciona una linea',
-              validator: (v) => v == null ? 'Campo requerido' : null,
-              onChanged: (id) => {
-                setState(() {
-                  _selectedLineId = id;
-                }),
-              },
             ),
             const SizedBox(height: 16),
             CofiDropdownInput(

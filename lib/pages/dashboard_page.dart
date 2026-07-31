@@ -32,7 +32,7 @@ class DashboardPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Dashboard',
+                        'Resumen',
                         style: tt.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),

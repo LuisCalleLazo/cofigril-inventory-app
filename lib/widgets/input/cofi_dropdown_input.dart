@@ -105,8 +105,12 @@ class CofiDropdownInput extends FormField<int> {
 class _CofiDropdownInputState extends FormFieldState<int> {
   final LayerLink _layerLink = LayerLink();
   final FocusNode _focusNode = FocusNode();
-  late final TextEditingController _searchController;
+  final FocusNode _keyboardFocusNode = FocusNode(skipTraversal: true);
+  final ScrollController _scrollController = ScrollController();
+  final Map<int, GlobalKey> _itemKeys = {};
+
   OverlayEntry? _overlayEntry;
+  OverlayEntry? _barrierEntry; // Barrera para detectar taps fuera
   bool _isOpen = false;
   List<CofiDropdownItem> _filtered = [];
   int _highlightedIndex = -1;
@@ -118,7 +122,6 @@ class _CofiDropdownInputState extends FormFieldState<int> {
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
     _filtered = widget.items;
     _updateTextField();
 
@@ -137,6 +140,7 @@ class _CofiDropdownInputState extends FormFieldState<int> {
     super.didUpdateWidget(oldWidget);
     if (widget.items != oldWidget.items) {
       _filtered = widget.items;
+      _itemKeys.clear();
       _updateTextField();
     }
   }
@@ -176,7 +180,6 @@ class _CofiDropdownInputState extends FormFieldState<int> {
   void _handleSearchChanged(String query) {
     widget.onSearchChanged?.call(query);
 
-    // Si el texto cambia y no coincide con el item seleccionado, limpiamos selección
     final selected = _findSelected();
     if (selected != null && query != _getLabel(selected)) {
       _isSelecting = false;
@@ -192,6 +195,7 @@ class _CofiDropdownInputState extends FormFieldState<int> {
                   (i.subtitle?.toLowerCase().contains(q) ?? false);
             }).toList();
       _highlightedIndex = -1;
+      _itemKeys.clear();
     });
 
     _overlayEntry?.markNeedsBuild();
@@ -213,6 +217,7 @@ class _CofiDropdownInputState extends FormFieldState<int> {
     setState(() {
       _filtered = widget.items;
       _highlightedIndex = -1;
+      _itemKeys.clear();
     });
     _isSelecting = false;
     _overlayEntry?.markNeedsBuild();
@@ -222,8 +227,14 @@ class _CofiDropdownInputState extends FormFieldState<int> {
     if (_isOpen || widget.isLoading) return;
     _isOpen = true;
     _highlightedIndex = -1;
+
+    // Crear primero la barrera (se inserta debajo)
+    _barrierEntry = _createBarrierEntry();
     _overlayEntry = _createOverlayEntry();
-    Overlay.of(context).insert(_overlayEntry!);
+
+    final overlay = Overlay.of(context);
+    overlay.insert(_barrierEntry!);
+    overlay.insert(_overlayEntry!);
   }
 
   void _closeOverlay() {
@@ -231,6 +242,8 @@ class _CofiDropdownInputState extends FormFieldState<int> {
     _isOpen = false;
     _overlayEntry?.remove();
     _overlayEntry = null;
+    _barrierEntry?.remove();
+    _barrierEntry = null;
     _highlightedIndex = -1;
   }
 
@@ -243,11 +256,13 @@ class _CofiDropdownInputState extends FormFieldState<int> {
       if (key == LogicalKeyboardKey.arrowDown) {
         _highlightedIndex = (_highlightedIndex + 1) % _filtered.length;
         _overlayEntry?.markNeedsBuild();
+        _scrollToHighlighted();
       } else if (key == LogicalKeyboardKey.arrowUp) {
         _highlightedIndex = _highlightedIndex <= 0
             ? _filtered.length - 1
             : _highlightedIndex - 1;
         _overlayEntry?.markNeedsBuild();
+        _scrollToHighlighted();
       } else if (key == LogicalKeyboardKey.enter) {
         if (_highlightedIndex >= 0 && _highlightedIndex < _filtered.length) {
           _selectItem(_filtered[_highlightedIndex]);
@@ -258,12 +273,44 @@ class _CofiDropdownInputState extends FormFieldState<int> {
     }
   }
 
+  void _scrollToHighlighted() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _highlightedIndex < 0) return;
+      final key = _itemKeys[_highlightedIndex];
+      final itemContext = key?.currentContext;
+      if (itemContext != null) {
+        Scrollable.ensureVisible(
+          itemContext,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
   @override
   void dispose() {
     _closeOverlay();
     _focusNode.dispose();
+    _keyboardFocusNode.dispose();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  // Barrera táctil que captura taps fuera del dropdown
+  OverlayEntry _createBarrierEntry() {
+    return OverlayEntry(
+      builder: (context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          // Cierra el dropdown cuando se toca fuera
+          _focusNode.unfocus();
+        },
+        child: const SizedBox.expand(),
+      ),
+    );
   }
 
   OverlayEntry _createOverlayEntry() {
@@ -279,125 +326,122 @@ class _CofiDropdownInputState extends FormFieldState<int> {
             link: _layerLink,
             showWhenUnlinked: false,
             offset: Offset(0, renderBox.size.height + 4),
-            child: KeyboardListener(
-              focusNode: FocusNode(),
-              onKeyEvent: _handleKeyEvent,
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(12),
-                color: theme.colorScheme.surface,
-                child: Container(
-                  constraints: BoxConstraints(
-                    maxHeight: widget.maxOverlayHeight,
+            child: Material(
+              elevation: 4,
+              borderRadius: BorderRadius.circular(12),
+              color: theme.colorScheme.surface,
+              child: Container(
+                constraints: BoxConstraints(maxHeight: widget.maxOverlayHeight),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: theme.colorScheme.outline.withValues(alpha: 0.3),
                   ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: theme.colorScheme.outline.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: _filtered.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            'Sin resultados',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.5,
-                              ),
+                ),
+                child: _filtered.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          'Sin resultados',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.5,
                             ),
                           ),
-                        )
-                      : ListView.builder(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: _filtered.length,
-                          itemBuilder: (_, index) {
-                            final item = _filtered[index];
-                            final isSelected = item.id == value;
-                            final isHighlighted = index == _highlightedIndex;
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _scrollController,
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        itemCount: _filtered.length,
+                        itemBuilder: (_, index) {
+                          final item = _filtered[index];
+                          final isSelected = item.id == value;
+                          final isHighlighted = index == _highlightedIndex;
+                          final itemKey = _itemKeys.putIfAbsent(
+                            index,
+                            () => GlobalKey(),
+                          );
 
-                            return MouseRegion(
-                              onEnter: (_) {
-                                setState(() {
-                                  _highlightedIndex = index;
-                                });
-                              },
-                              child: InkWell(
-                                onTap: () => _selectItem(item),
-                                child: Container(
-                                  color: isSelected
-                                      ? theme.colorScheme.primary.withValues(
-                                          alpha: 0.08,
-                                        )
-                                      : isHighlighted
-                                      ? theme.colorScheme.primary.withValues(
-                                          alpha: 0.04,
-                                        )
-                                      : Colors.transparent,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      if (item.icon != null) ...[
-                                        Icon(
-                                          item.icon,
-                                          size: 20,
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 12),
-                                      ],
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
+                          return MouseRegion(
+                            key: itemKey,
+                            onEnter: (_) {
+                              setState(() {
+                                _highlightedIndex = index;
+                              });
+                            },
+                            child: InkWell(
+                              onTap: () => _selectItem(item),
+                              child: Container(
+                                color: isSelected
+                                    ? theme.colorScheme.primary.withValues(
+                                        alpha: 0.08,
+                                      )
+                                    : isHighlighted
+                                    ? theme.colorScheme.primary.withValues(
+                                        alpha: 0.04,
+                                      )
+                                    : Colors.transparent,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    if (item.icon != null) ...[
+                                      Icon(
+                                        item.icon,
+                                        size: 20,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 12),
+                                    ],
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _getLabel(item),
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurface,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.normal,
+                                                ),
+                                          ),
+                                          if (item.subtitle != null)
                                             Text(
-                                              _getLabel(item),
-                                              style: theme.textTheme.bodyMedium
+                                              item.subtitle!,
+                                              style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                     color: theme
                                                         .colorScheme
-                                                        .onSurface,
-                                                    fontWeight: isSelected
-                                                        ? FontWeight.w600
-                                                        : FontWeight.normal,
+                                                        .onSurface
+                                                        .withValues(alpha: 0.6),
                                                   ),
                                             ),
-                                            if (item.subtitle != null)
-                                              Text(
-                                                item.subtitle!,
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurface
-                                                          .withValues(
-                                                            alpha: 0.6,
-                                                          ),
-                                                    ),
-                                              ),
-                                          ],
-                                        ),
+                                        ],
                                       ),
-                                      if (isSelected)
-                                        Icon(
-                                          Icons.check,
-                                          size: 18,
-                                          color: theme.colorScheme.primary,
-                                        ),
-                                    ],
-                                  ),
+                                    ),
+                                    if (isSelected)
+                                      Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                  ],
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                ),
+                            ),
+                          );
+                        },
+                      ),
               ),
             ),
           ),
@@ -406,13 +450,15 @@ class _CofiDropdownInputState extends FormFieldState<int> {
     );
   }
 
+  final TextEditingController _searchController = TextEditingController();
+
   Widget _build() {
     final theme = Theme.of(context);
 
     return CompositedTransformTarget(
       link: _layerLink,
       child: KeyboardListener(
-        focusNode: FocusNode(),
+        focusNode: _keyboardFocusNode,
         onKeyEvent: _handleKeyEvent,
         child: TextField(
           controller: _searchController,
@@ -420,6 +466,13 @@ class _CofiDropdownInputState extends FormFieldState<int> {
           enabled: widget.enabled && !widget.isLoading,
           onChanged: _handleSearchChanged,
           style: theme.textTheme.bodyMedium,
+          // ═══════════════════════════════════════════════════════════════
+          //  FIX: Desactivamos el auto-unfocus para que no interfiera
+          //  con la selección por mouse.
+          // ═══════════════════════════════════════════════════════════════
+          onTapOutside: (_) {
+            // No hacemos nada - el control de cierre lo maneja la barrera
+          },
           decoration: InputDecoration(
             labelText: widget.label,
             hintText: widget.isLoading ? widget.loadingHint : widget.hint,

@@ -69,7 +69,8 @@ class _WarehouseLocationListScreenState
   Future<void> _deleteLocation(WarehouseLocation location) async {
     final confirm = await CofiDialog.confirm(
       context,
-      subtitle: 'Se eliminará la ubicación: ${location.code} - ${location.name}',
+      subtitle:
+          'Se eliminará la ubicación: ${location.code} - ${location.name}',
     );
     if (!confirm) return;
     await _locationService.delete(location.id);
@@ -96,7 +97,7 @@ class _WarehouseLocationListScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ubicaciones',
+                      'Sub Almacenes',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
@@ -133,9 +134,7 @@ class _WarehouseLocationListScreenState
         ),
 
         // ── Body ────────────────────────────────────────────────
-        Expanded(
-          child: _buildBody(theme, colorScheme),
-        ),
+        Expanded(child: _buildBody(theme, colorScheme)),
       ],
     );
   }
@@ -146,8 +145,11 @@ class _WarehouseLocationListScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.touch_app_outlined,
-                size: 48, color: colorScheme.onSurfaceVariant.withAlpha(100)),
+            Icon(
+              Icons.touch_app_outlined,
+              size: 48,
+              color: colorScheme.onSurfaceVariant.withAlpha(100),
+            ),
             const SizedBox(height: 12),
             Text(
               'Selecciona un almacén',
@@ -180,8 +182,9 @@ class _WarehouseLocationListScreenState
             const SizedBox(height: 8),
             Text(
               'Error al cargar ubicaciones',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: colorScheme.error),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.error,
+              ),
             ),
             const SizedBox(height: 4),
             TextButton(
@@ -198,8 +201,11 @@ class _WarehouseLocationListScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.place_outlined,
-                size: 48, color: colorScheme.onSurfaceVariant.withAlpha(100)),
+            Icon(
+              Icons.place_outlined,
+              size: 48,
+              color: colorScheme.onSurfaceVariant.withAlpha(100),
+            ),
             const SizedBox(height: 12),
             Text(
               'Sin ubicaciones',
@@ -255,11 +261,7 @@ class _LocationCard extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
-  const _LocationCard({
-    required this.location,
-    this.onEdit,
-    this.onDelete,
-  });
+  const _LocationCard({required this.location, this.onEdit, this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -270,10 +272,7 @@ class _LocationCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: colorScheme.outline.withAlpha(40),
-          width: 1,
-        ),
+        side: BorderSide(color: colorScheme.outline.withAlpha(40), width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -308,7 +307,6 @@ class _LocationCard extends StatelessWidget {
               ),
             ),
 
-            // Acciones
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -1,13 +1,11 @@
 import 'package:cofigril_app/models/inventory/product_model.dart';
 import 'package:cofigril_app/pages/product/dialogs/create_product_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/update_product_dialog.dart';
-import 'package:cofigril_app/services/inventory/category_service.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -20,31 +18,8 @@ class ProductsPage extends StatefulWidget {
 }
 
 class _ProductsPageState extends State<ProductsPage> {
-  final CategoryService _categoryService = CategoryService();
   final ProductService _productService = ProductService();
-  List<CofiDropdownItem> _categories = [];
   List<ProductModel> _products = [];
-  bool _loadingCategories = true;
-  int? _selectedCategoryId;
-
-  Future<void> _loadCategories() async {
-    if (!mounted) return;
-
-    try {
-      final categories = await _categoryService.getList(true, null);
-
-      if (mounted) {
-        setState(() {
-          _categories = categories;
-          _loadingCategories = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingCategories = false);
-      }
-    }
-  }
 
   Future<void> _loadProducts() async {
     if (!mounted) return;
@@ -61,7 +36,6 @@ class _ProductsPageState extends State<ProductsPage> {
   @override
   void initState() {
     super.initState();
-    _loadCategories();
     _loadProducts();
   }
 
@@ -69,7 +43,6 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Cabecera
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
           child: LayoutBuilder(
@@ -89,20 +62,6 @@ class _ProductsPageState extends State<ProductsPage> {
                         isDense: true,
                       ),
                       onChanged: (v) {},
-                    ),
-                  ),
-                  SizedBox(
-                    width: isNarrow ? double.infinity : 250,
-                    child: CofiDropdownInput(
-                      items: _categories,
-                      prefixIcon: Icons.category,
-                      isLoading: _loadingCategories,
-                      label: 'Busca por categoria',
-                      onChanged: (id) => {
-                        setState(() {
-                          _selectedCategoryId = id;
-                        }),
-                      },
                     ),
                   ),
                 ],
@@ -145,9 +104,9 @@ class _ProductsPageState extends State<ProductsPage> {
               }
 
               return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Flexible(child: filters),
+                  // Flexible(child: filters),
                   actions,
                 ],
               );
@@ -189,19 +148,19 @@ class _ProductsPageState extends State<ProductsPage> {
                   backgroundColorGetter: (p) => colorFromHex(p.color),
                 ),
                 AsaTableColumn(
+                  key: "stock",
+                  label: "Stock",
+                  valueGetter: (p) => p.stock.toString(),
+                  sortValue: (p) => p.stock,
+                  align: TextAlign.center,
+                ),
+                AsaTableColumn(
                   key: "unit_measure",
                   label: "Unidad de medida",
                   valueGetter: (p) => p.unitMeasure.abbreviation,
                   sortValue: (p) => p.unitMeasure.abbreviation,
                   align: TextAlign.center,
                   backgroundColorGetter: (p) => Colors.purple,
-                ),
-                AsaTableColumn(
-                  key: "category",
-                  label: "Categoria",
-                  valueGetter: (p) => p.category.name,
-                  sortValue: (p) => p.category.name,
-                  align: TextAlign.center,
                 ),
               ],
 
@@ -218,7 +177,6 @@ class _ProductsPageState extends State<ProductsPage> {
                         name: p.name,
                         color: colorFromHex(p.color) ?? Color(0x00000064),
                         description: p.description,
-                        categoryId: p.category.id,
                         unitMeasureId: p.unitMeasure.id,
                       ),
                     );

@@ -55,12 +55,6 @@ final List<SidebarItem> sidebarMenu = [
       //   icon: Icons.price_change_outlined,
       //   route: '/products/prices',
       // ),
-      SidebarItem(
-        id: 'categories',
-        label: 'Categorías',
-        icon: Icons.category_outlined,
-        route: '/products/categories',
-      ),
     ],
   ),
 

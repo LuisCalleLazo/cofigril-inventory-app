@@ -1,4 +1,3 @@
-import 'package:cofigril_app/models/inventory/category_model.dart';
 import 'package:cofigril_app/models/inventory/unit_measure_model.dart';
 
 class ProductModel {
@@ -7,8 +6,8 @@ class ProductModel {
   final String name;
   final String description;
   final String color;
-  final CategoryListModel category;
   final UnitMeasureModel unitMeasure;
+  final double stock;
 
   ProductModel({
     required this.id,
@@ -16,8 +15,8 @@ class ProductModel {
     required this.name,
     required this.description,
     required this.color,
-    required this.category,
     required this.unitMeasure,
+    required this.stock,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -27,12 +26,10 @@ class ProductModel {
       name: json['name'] as String,
       description: json['description'] as String,
       color: json['color'] as String,
-      category: CategoryListModel.fromJson(
-        json['category'] as Map<String, dynamic>,
-      ),
       unitMeasure: UnitMeasureModel.fromJson(
         json['unitMeasure'] as Map<String, dynamic>,
       ),
+      stock: (json['stock'] as num).toDouble(),
     );
   }
 }

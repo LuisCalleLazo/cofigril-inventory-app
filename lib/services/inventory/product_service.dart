@@ -23,7 +23,6 @@ class ProductService {
     String? description,
     required String color,
     required int baseUnitId,
-    required int categoryId,
   }) {
     return _baseService.post<ProductModel>(
       endpoint: 'product',
@@ -32,7 +31,6 @@ class ProductService {
         'name': name,
         'description': description,
         'color': color,
-        'categoryId': categoryId,
         'baseUnitId': baseUnitId,
       },
       fromJson: (json) {
@@ -48,7 +46,6 @@ class ProductService {
     String? description,
     required String color,
     required int baseUnitId,
-    required int categoryId,
   }) {
     return _baseService.put<bool>(
       endpoint: 'product/$id',
@@ -57,7 +54,6 @@ class ProductService {
         'name': name,
         'description': description,
         'color': color,
-        'categoryId': categoryId,
         'baseUnitId': baseUnitId,
       },
       fromJson: (_) => true,
