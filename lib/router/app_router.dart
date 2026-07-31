@@ -1,4 +1,3 @@
-
 import 'package:cofigril_app/menu/sidebar_menu.dart';
 import 'package:cofigril_app/pages/dashboard_page.dart';
 import 'package:cofigril_app/pages/login_page.dart';
@@ -35,7 +34,7 @@ final appRouter = GoRouter(
               builder: (context, snapshot) {
                 return DesktopLayout(
                   menuItems: sidebarMenu,
-                  logoUrl: '/assets/logo.png',
+                  logoUrl: 'logo.png',
                   activeRoute: state.uri.toString(),
                   titleLayout: 'Cofigril .Ltda',
                   userDisplayName: snapshot.data ?? 'Usuario',

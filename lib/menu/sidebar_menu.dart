@@ -44,17 +44,17 @@ final List<SidebarItem> sidebarMenu = [
     activeIcon: Icons.inventory_2,
     children: [
       SidebarItem(
+        id: 'unit-measures',
+        label: 'Unidades de medida',
+        icon: Icons.straighten,
+        route: '/products/unit-measures',
+      ),
+      SidebarItem(
         id: 'products-list',
         label: 'Productos',
         icon: Icons.inventory_2_outlined,
         route: '/products/list',
       ),
-      // SidebarItem(
-      //   id: 'price-lists',
-      //   label: 'Lista de precios',
-      //   icon: Icons.price_change_outlined,
-      //   route: '/products/prices',
-      // ),
     ],
   ),
 

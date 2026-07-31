@@ -1,11 +1,20 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'local_storage_service.dart';
 
 class AuthService {
-  static String get _baseUrl =>
-      dotenv.env['API_URL'] ?? 'http://localhost:5023/api/';
+  static String get _baseUrl {
+    if (kIsWeb) {
+      return const String.fromEnvironment(
+        'API_URL',
+        defaultValue: 'https://cofigril.duckdns.org/api/',
+      );
+    }
+
+    return dotenv.env['API_URL']!;
+  }
 
   /// Login con la API real
   static Future<AuthResult> login({
@@ -63,6 +72,7 @@ class AuthService {
         return AuthResult.failure(errorMessage);
       }
     } catch (e) {
+      debugPrint(e.toString());
       return AuthResult.failure('Error de conexión. Verifica tu internet.');
     }
   }
@@ -137,7 +147,7 @@ class AuthService {
 
       if (accessToken == null || refreshToken == null) return false;
 
-      final url = Uri.parse('$_baseUrl/auth/refresh');
+      final url = Uri.parse('${_baseUrl}auth/refresh');
 
       final response = await http.post(
         url,
@@ -180,7 +190,7 @@ class AuthService {
 
       if (accessToken != null) {
         // Intentar cerrar sesión en el servidor
-        final url = Uri.parse('$_baseUrl/auth/logout');
+        final url = Uri.parse('${_baseUrl}auth/logout');
         await http.post(
           url,
           headers: {

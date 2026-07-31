@@ -1,6 +1,7 @@
 import 'package:cofigril_app/provider/theme_mode_provider.dart';
 import 'package:cofigril_app/router/app_router.dart';
 import 'package:cofigril_app/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,10 @@ Future<void> main() async {
     await dotenv.load();
   }
 
+  if (!kIsWeb) {
+    await dotenv.load(fileName: ".env");
+  }
+  
   runApp(const ProviderScope(child: MyApp()));
 }
 

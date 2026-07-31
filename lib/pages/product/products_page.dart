@@ -20,8 +20,13 @@ class ProductsPage extends StatefulWidget {
 class _ProductsPageState extends State<ProductsPage> {
   final ProductService _productService = ProductService();
   List<ProductModel> _products = [];
+  bool _isLoading = true;
 
   Future<void> _loadProducts() async {
+    setState(() {
+      _isLoading = true;
+    });
+
     if (!mounted) return;
 
     final products = await _productService.getAll();
@@ -29,6 +34,7 @@ class _ProductsPageState extends State<ProductsPage> {
     if (mounted) {
       setState(() {
         _products = products;
+        _isLoading = false;
       });
     }
   }
@@ -41,6 +47,9 @@ class _ProductsPageState extends State<ProductsPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return Column(
       children: [
         Padding(
@@ -104,9 +113,9 @@ class _ProductsPageState extends State<ProductsPage> {
               }
 
               return Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Flexible(child: filters),
+                  Flexible(child: filters),
                   actions,
                 ],
               );
@@ -146,6 +155,12 @@ class _ProductsPageState extends State<ProductsPage> {
                   sortValue: (p) => p.color,
                   align: TextAlign.center,
                   backgroundColorGetter: (p) => colorFromHex(p.color),
+                ),
+                AsaTableColumn(
+                  key: "title",
+                  label: "Titulo",
+                  valueGetter: (p) => p.feature ?? "Sin caracteristica",
+                  sortValue: (p) => p.feature ?? "Sin Caracteristica",
                 ),
                 AsaTableColumn(
                   key: "stock",

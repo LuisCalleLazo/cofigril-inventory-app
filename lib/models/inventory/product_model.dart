@@ -6,6 +6,7 @@ class ProductModel {
   final String name;
   final String description;
   final String color;
+  final String? feature;
   final UnitMeasureModel unitMeasure;
   final double stock;
 
@@ -17,6 +18,7 @@ class ProductModel {
     required this.color,
     required this.unitMeasure,
     required this.stock,
+    this.feature,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -25,6 +27,7 @@ class ProductModel {
       code: json['code'] as String,
       name: json['name'] as String,
       description: json['description'] as String,
+      feature: json['feature'] as String?,
       color: json['color'] as String,
       unitMeasure: UnitMeasureModel.fromJson(
         json['unitMeasure'] as Map<String, dynamic>,

@@ -21,7 +21,6 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
   final _subsidiaryService = SubsidiaryService();
   List<SubsidiaryModel> _subsidiaries = [];
   bool _isLoading = true;
-  String? _error;
 
   @override
   void initState() {
@@ -32,7 +31,6 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
   Future<void> _loadSubsidiaries() async {
     setState(() {
       _isLoading = true;
-      _error = null;
     });
 
     try {
@@ -43,7 +41,6 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
       });
     } catch (e) {
       setState(() {
-        _error = e.toString();
         _isLoading = false;
       });
     }
