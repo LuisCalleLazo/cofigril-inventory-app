@@ -1,5 +1,6 @@
 import 'package:cofigril_app/models/inventory/warehouse_location_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 class WarehouseLocationService {
   WarehouseLocationService();
@@ -55,11 +56,7 @@ class WarehouseLocationService {
   }) {
     return _baseService.put<bool>(
       endpoint: 'warehouse/locations/$id',
-      data: {
-        'code': code,
-        'name': name,
-        'order': 0,
-      },
+      data: {'code': code, 'name': name, 'order': 0},
       fromJson: (_) => true,
     );
   }
@@ -68,6 +65,19 @@ class WarehouseLocationService {
     await _baseService.delete<bool>(
       endpoint: 'warehouse/locations/$id',
       fromJson: (_) => true,
+    );
+  }
+
+  Future<List<CofiDropdownItem>> getList() {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'warehouse/locations/list',
+      fromJson: (json) {
+        return CofiDropdownItem.fromJsonList(
+          json as List,
+          idKey: 'id',
+          labelKey: 'name',
+        );
+      },
     );
   }
 }

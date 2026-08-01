@@ -1,4 +1,4 @@
-import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 List<CofiDropdownItem> cities = [
   CofiDropdownItem(id: 1, label: "La Paz"),

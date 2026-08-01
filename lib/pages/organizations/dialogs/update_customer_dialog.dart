@@ -4,6 +4,7 @@ import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
@@ -53,23 +54,47 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
   @override
   void initState() {
     super.initState();
-    _customerCodeController = TextEditingController(text: widget.customer.customerCode);
+    _customerCodeController = TextEditingController(
+      text: widget.customer.customerCode,
+    );
     _nameController = TextEditingController(text: widget.customer.name);
-    _taxNumberController = TextEditingController(text: widget.customer.taxNumber);
-    _descriptionController = TextEditingController(text: widget.customer.description);
-    _observationController = TextEditingController(text: widget.customer.observation);
-    
+    _taxNumberController = TextEditingController(
+      text: widget.customer.taxNumber,
+    );
+    _descriptionController = TextEditingController(
+      text: widget.customer.description,
+    );
+    _observationController = TextEditingController(
+      text: widget.customer.observation,
+    );
+
     _selectedSalesPersonId = widget.customer.salesPerson?.id;
 
-    _firstNameDadController = TextEditingController(text: widget.customer.person.firstNameDad);
-    _firstNameMomController = TextEditingController(text: widget.customer.person.firstNameMom);
-    _lastNameDadController = TextEditingController(text: widget.customer.person.lastNameDad);
-    _lastNameMomController = TextEditingController(text: widget.customer.person.lastNameMom);
+    _firstNameDadController = TextEditingController(
+      text: widget.customer.person.firstNameDad,
+    );
+    _firstNameMomController = TextEditingController(
+      text: widget.customer.person.firstNameMom,
+    );
+    _lastNameDadController = TextEditingController(
+      text: widget.customer.person.lastNameDad,
+    );
+    _lastNameMomController = TextEditingController(
+      text: widget.customer.person.lastNameMom,
+    );
     _ciController = TextEditingController(text: widget.customer.person.ci);
-    _phoneController = TextEditingController(text: widget.customer.person.phone.toString());
-    _telephoneController = TextEditingController(text: widget.customer.person.telephone?.toString());
-    _emailController = TextEditingController(text: widget.customer.person.email);
-    _addressController = TextEditingController(text: widget.customer.person.address);
+    _phoneController = TextEditingController(
+      text: widget.customer.person.phone.toString(),
+    );
+    _telephoneController = TextEditingController(
+      text: widget.customer.person.telephone?.toString(),
+    );
+    _emailController = TextEditingController(
+      text: widget.customer.person.email,
+    );
+    _addressController = TextEditingController(
+      text: widget.customer.person.address,
+    );
 
     _loadEmployees();
   }
@@ -120,8 +145,12 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
         'ci': _ciController.text.trim(),
         'phone': int.tryParse(_phoneController.text.trim()) ?? 0,
         'telephone': int.tryParse(_telephoneController.text.trim()),
-        'email': _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-        'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+        'email': _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        'address': _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
         'country': widget.customer.person.country,
         'city': widget.customer.person.city,
       };
@@ -131,8 +160,12 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
         customerCode: _customerCodeController.text.trim(),
         name: _nameController.text.trim(),
         taxNumber: _taxNumberController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
-        observation: _observationController.text.trim().isEmpty ? null : _observationController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        observation: _observationController.text.trim().isEmpty
+            ? null
+            : _observationController.text.trim(),
         salesPersonId: _selectedSalesPersonId!,
         organizationId: null,
         person: personMap,
@@ -163,7 +196,10 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos del Cliente', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Datos del Cliente',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
                   CofiTextInput(
                     labelText: 'Nombre Comercial / Razón Social',
@@ -206,7 +242,8 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
                         .map((e) => CofiDropdownItem(id: e.id, label: e.name))
                         .toList(),
                     validator: (val) => val == null ? 'Requerido' : null,
-                    onChanged: (val) => setState(() => _selectedSalesPersonId = val),
+                    onChanged: (val) =>
+                        setState(() => _selectedSalesPersonId = val),
                   ),
                 ],
               ),
@@ -216,7 +253,10 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos de Contacto (Persona)', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Datos de Contacto (Persona)',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -297,7 +337,9 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    validator: (val) => val != null && val.isNotEmpty ? CofiValidators.email(val) : null,
+                    validator: (val) => val != null && val.isNotEmpty
+                        ? CofiValidators.email(val)
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   CofiTextInput(

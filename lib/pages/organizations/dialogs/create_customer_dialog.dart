@@ -3,6 +3,7 @@ import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
@@ -10,10 +11,7 @@ import 'package:flutter/material.dart';
 class CreateCustomerDialog extends StatefulWidget {
   final VoidCallback? onCreated;
 
-  const CreateCustomerDialog({
-    super.key,
-    this.onCreated,
-  });
+  const CreateCustomerDialog({super.key, this.onCreated});
 
   @override
   State<CreateCustomerDialog> createState() => _CreateCustomerDialogState();
@@ -99,18 +97,28 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
         'ci': _ciController.text.trim(),
         'phone': int.tryParse(_phoneController.text.trim()) ?? 0,
         'telephone': int.tryParse(_telephoneController.text.trim()),
-        'email': _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-        'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+        'email': _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        'address': _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
         'country': 'BOL',
         'city': 'LPZ',
       };
 
       await _customerService.create(
-        customerCode: _customerCodeController.text.trim().isEmpty ? null : _customerCodeController.text.trim(),
+        customerCode: _customerCodeController.text.trim().isEmpty
+            ? null
+            : _customerCodeController.text.trim(),
         name: _nameController.text.trim(),
         taxNumber: _taxNumberController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
-        observation: _observationController.text.trim().isEmpty ? null : _observationController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        observation: _observationController.text.trim().isEmpty
+            ? null
+            : _observationController.text.trim(),
         salesPersonId: _selectedSalesPersonId!,
         organizationId: null,
         person: personMap,
@@ -142,7 +150,10 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos del Cliente', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Datos del Cliente',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
                   CofiTextInput(
                     labelText: 'Nombre Comercial / Razón Social',
@@ -184,7 +195,8 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
                         .map((e) => CofiDropdownItem(id: e.id, label: e.name))
                         .toList(),
                     validator: (val) => val == null ? 'Requerido' : null,
-                    onChanged: (val) => setState(() => _selectedSalesPersonId = val),
+                    onChanged: (val) =>
+                        setState(() => _selectedSalesPersonId = val),
                   ),
                 ],
               ),
@@ -195,7 +207,10 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos de Contacto (Persona)', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Datos de Contacto (Persona)',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -276,7 +291,9 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    validator: (val) => val != null && val.isNotEmpty ? CofiValidators.email(val) : null,
+                    validator: (val) => val != null && val.isNotEmpty
+                        ? CofiValidators.email(val)
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   CofiTextInput(

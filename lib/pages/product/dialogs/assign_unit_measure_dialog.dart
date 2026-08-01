@@ -2,7 +2,8 @@ import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:flutter/material.dart';
 
 class AssignUnitMeasureDialog extends StatefulWidget {
-  const AssignUnitMeasureDialog({super.key});
+  final int? productId;
+  const AssignUnitMeasureDialog({super.key, this.productId});
 
   @override
   State<AssignUnitMeasureDialog> createState() =>

@@ -1,6 +1,6 @@
 import 'package:cofigril_app/models/inventory/unit_measure_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 class UnitMeasureService {
   UnitMeasureService();
@@ -24,16 +24,13 @@ class UnitMeasureService {
   }) {
     return _baseService.post<UnitMeasureModel>(
       endpoint: 'product/unit-measure',
-      data: {
-        'name': name,
-        'abbreviation': abbreviation,
-      },
+      data: {'name': name, 'abbreviation': abbreviation},
       fromJson: (json) {
         return UnitMeasureModel.fromJson(json as Map<String, dynamic>);
       },
     );
   }
-  
+
   Future<bool> update({
     required int id,
     required String name,
@@ -41,10 +38,7 @@ class UnitMeasureService {
   }) {
     return _baseService.put<bool>(
       endpoint: 'product/unit-measure/$id',
-      data: {
-        'name': name,
-        'abbreviation': abbreviation,
-      },
+      data: {'name': name, 'abbreviation': abbreviation},
       fromJson: (_) => true,
     );
   }
@@ -61,7 +55,7 @@ class UnitMeasureService {
       },
     );
   }
-  
+
   Future<void> delete(int id) async {
     await _baseService.delete<bool>(
       endpoint: 'product/unit-measure/$id',

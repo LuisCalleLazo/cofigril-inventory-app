@@ -3,6 +3,7 @@ import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
@@ -108,6 +109,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
           description: _descController.text.trim(),
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
+          feature: _selectedFeature,
         );
       }
     }

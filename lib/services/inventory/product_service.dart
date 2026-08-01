@@ -6,9 +6,15 @@ class ProductService {
 
   final BaseService _baseService = BaseService();
 
-  Future<List<ProductModel>> getAll() {
+  Future<List<ProductModel>> getAll(
+    int? warehouseLocationId,
+    String? codeOrName,
+  ) {
     return _baseService.get<List<ProductModel>>(
       endpoint: 'product',
+      queryParams: codeOrName != null && codeOrName.isNotEmpty
+          ? {'codeOrName': codeOrName}
+          : null,
       fromJson: (json) {
         return (json as List)
             .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
@@ -33,7 +39,7 @@ class ProductService {
         'description': description,
         'color': color,
         'baseUnitId': baseUnitId,
-        'feature': feature
+        'feature': feature,
       },
       fromJson: (json) {
         return ProductModel.fromJson(json as Map<String, dynamic>);
@@ -48,6 +54,7 @@ class ProductService {
     String? description,
     required String color,
     required int baseUnitId,
+    String? feature
   }) {
     return _baseService.put<bool>(
       endpoint: 'product/$id',
@@ -57,6 +64,7 @@ class ProductService {
         'description': description,
         'color': color,
         'baseUnitId': baseUnitId,
+        'feature': feature
       },
       fromJson: (_) => true,
     );

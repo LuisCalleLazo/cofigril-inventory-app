@@ -3,8 +3,10 @@ import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -97,6 +99,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
       title: "Crear producto",
       subtitle: "Nuevo producto para el inventario",
       showCloseButton: true,
+      maxWidth: 700,
       onCancel: () => Navigator.pop(context),
       onConfirm: () {
         _submit();
@@ -104,57 +107,72 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
       },
       child: Form(
         key: _formKey,
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CofiTextInput(
-              labelText: "Codigo de producto",
-              prefixIcon: Icons.code,
-              controller: _codeController,
+            Expanded(
+              child: Column(
+                children: [
+                  CofiTextInput(
+                    labelText: "Codigo de producto",
+                    prefixIcon: Icons.code,
+                    controller: _codeController,
+                  ),
+                  const SizedBox(height: 16),
+                  CofiTextInput(
+                    labelText: "Nombre de producto",
+                    prefixIcon: Icons.description_sharp,
+                    controller: _nameController,
+                  ),
+                  const SizedBox(height: 16),
+                  CofiTextInput(
+                    labelText: "Descripcion (Opcional)",
+                    prefixIcon: Icons.description,
+                    controller: _descController,
+                  ),
+                  const SizedBox(height: 16),
+                  CofiDropdownTextInput(
+                    suggestions: _features,
+                    label: 'Titulo',
+                    isLoading: _loadingFeatures,
+                    prefixIcon: Icons.featured_play_list,
+                    hint: 'Escribe o selecciona...',
+                    onChanged: (value) {
+                      setState(() => _selectedFeature = value);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  CofiDropdownInput(
+                    items: _unitMeasures,
+                    prefixIcon: Icons.build,
+                    isLoading: _loadingUnitMeasures,
+                    label: 'Selecciona una unidad de medida',
+                    validator: (v) => v == null ? 'Campo requerido' : null,
+                    onChanged: (id) {
+                      setState(() => _selectedUnitMeasureId = id);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  CofiColorInput(
+                    labelText: 'Color principal',
+                    validator: (color) =>
+                        color == null ? 'Selecciona un color' : null,
+                    onChanged: (color) => _selectedColor = color,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            CofiTextInput(
-              labelText: "Nombre de producto",
-              prefixIcon: Icons.description_sharp,
-              controller: _nameController,
-            ),
-            const SizedBox(height: 16),
-            CofiTextInput(
-              labelText: "Descripcion (Opcional)",
-              prefixIcon: Icons.description,
-              controller: _descController,
-            ),
-            const SizedBox(height: 16),
-            CofiDropdownTextInput(
-              suggestions: _features,
-              label: 'Titulo',
-              isLoading: _loadingFeatures,
-              prefixIcon: Icons.featured_play_list,
-              hint: 'Escribe o selecciona...',
-              onChanged: (value) {
-                setState(() {
-                  _selectedFeature = value;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-            CofiDropdownInput(
-              items: _unitMeasures,
-              prefixIcon: Icons.build,
-              isLoading: _loadingUnitMeasures,
-              label: 'Selecciona una unidad de medida',
-              validator: (v) => v == null ? 'Campo requerido' : null,
-              onChanged: (id) => {
-                setState(() {
-                  _selectedUnitMeasureId = id;
-                }),
-              },
-            ),
-            const SizedBox(height: 16),
-            CofiColorInput(
-              labelText: 'Color principal',
-              validator: (color) =>
-                  color == null ? 'Selecciona un color' : null,
-              onChanged: (color) => _selectedColor = color,
+            const SizedBox(width: 24),
+            Expanded(
+              child: CofiMultiDropdownInput(
+                items: _unitMeasures,
+                label: 'Almacenes',
+                initialValue: {2, 5, 7},
+                selectedListHeight: 300,
+                onChanged: (seleccionados) {
+                  print(seleccionados); // Set<int>
+                },
+              ),
             ),
           ],
         ),
