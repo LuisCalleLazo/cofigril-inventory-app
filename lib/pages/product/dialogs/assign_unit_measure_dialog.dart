@@ -1,9 +1,16 @@
+import 'package:cofigril_app/models/inventory/product_unit_model.dart';
+import 'package:cofigril_app/services/inventory/product_unit_service.dart';
+import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
+import 'package:cofigril_app/widgets/card/product_unit_card.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
 class AssignUnitMeasureDialog extends StatefulWidget {
-  final int? productId;
-  const AssignUnitMeasureDialog({super.key, this.productId});
+  final int productId;
+  const AssignUnitMeasureDialog({super.key, required this.productId});
 
   @override
   State<AssignUnitMeasureDialog> createState() =>
@@ -12,20 +19,95 @@ class AssignUnitMeasureDialog extends StatefulWidget {
 
 class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
   final _formKey = GlobalKey<FormState>();
+  final UnitMeasureService _unitMeasureService = UnitMeasureService();
+  final ProductUnitService _productUnitService = ProductUnitService();
+  final _factorController = TextEditingController();
+
+  int? _selectedUnitMeasureId;
+
+  List<CofiDropdownItem> _unitMeasures = [];
+  bool _loadingUnitMeasures = true;
+  List<ProductUnitModel> _productUnits = [];
+  bool _loadingProductUnits = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUnitMeasures();
+    _loadProductUnits();
+  }
+
+  Future<void> _loadProductUnits() async {
+    if (!mounted) return;
+
+    try {
+      final productUnits = await _productUnitService.getByProduct(
+        widget.productId,
+      );
+
+      if (mounted) {
+        setState(() {
+          _productUnits = productUnits;
+          _loadingProductUnits = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingProductUnits = false);
+      }
+    }
+  }
+
+  Future<void> _loadUnitMeasures() async {
+    if (!mounted) return;
+
+    try {
+      final unitMeasures = await _unitMeasureService.getList();
+
+      if (mounted) {
+        setState(() {
+          _unitMeasures = unitMeasures;
+          _loadingUnitMeasures = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingUnitMeasures = false);
+      }
+    }
+  }
+
+  Future<void> _deleteProductUnit(ProductUnitModel unit) async {
+    try {
+      await _productUnitService.delete(unit.id);
+      if (mounted) {
+        setState(() {
+          _productUnits.removeWhere((u) => u.id == unit.id);
+        });
+      }
+    } catch (e) {
+      // TODO: mostrar snackbar/error
+    }
+  }
 
   void _submit() async {
     if (_formKey.currentState?.validate() ?? false) {
-      // if (_selectedColor != null &&
-      //     _selectedUnitMeasureId != null) {
-      //   await _productService.create(
-      //     code: _codeController.text.trim(),
-      //     name: _nameController.text.trim(),
-      //     description: _descController.text.trim(),
-      //     color: colorToHex(_selectedColor!),
-      //     baseUnitId: _selectedUnitMeasureId!,
-      //   );
-      // }
+      final created = await _productUnitService.create(
+        productId: widget.productId,
+        unitMeasureId: _selectedUnitMeasureId!,
+        factorToBase: double.parse(_factorController.text),
+      );
+      if (mounted) {
+        setState(() => _productUnits.add(created));
+      }
     }
+  }
+
+  void _clearForm() {
+    setState(() {
+      _selectedUnitMeasureId = null;
+      _factorController.clear();
+    });
   }
 
   @override
@@ -36,12 +118,75 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
       maxWidth: 700,
 
       showCloseButton: true,
-      onCancel: () => Navigator.pop(context),
-      onConfirm: () {
-        _submit();
+      onCancel: () {
+        _clearForm();
         Navigator.pop(context);
       },
-      child: Form(key: _formKey, child: Column()),
+      onConfirm: () {
+        if (_formKey.currentState?.validate() ?? false) {
+          _submit();
+          _clearForm();
+          Navigator.pop(context);
+        }
+      },
+      child: Form(
+        key: _formKey,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                children: [
+                  CofiDropdownInput(
+                    items: _unitMeasures,
+                    prefixIcon: Icons.build,
+                    isLoading: _loadingUnitMeasures,
+                    label: 'Selecciona una unidad de medida',
+                    validator: (v) => v == null ? 'Campo requerido' : null,
+                    onChanged: (id) {
+                      setState(() => _selectedUnitMeasureId = id);
+                    },
+                  ),
+                  const SizedBox(height: 25),
+                  CofiTextInput(
+                    prefixIcon: Icons.straighten,
+                    keyboardType: TextInputType.number,
+                    labelText: "Valor convertido",
+                    controller: _factorController,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Campo requerido';
+                      }
+                      if (double.tryParse(value) == null) {
+                        return 'Ingresa un número válido';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 25),
+            Expanded(
+              child: _loadingProductUnits
+                  ? const Center(child: CircularProgressIndicator())
+                  : _productUnits.isEmpty
+                  ? const Center(child: Text('Sin unidades asignadas'))
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _productUnits.length,
+                      itemBuilder: (context, index) {
+                        final unit = _productUnits[index];
+                        return ProductUnitCard(
+                          productUnit: unit,
+                          onDelete: () => _deleteProductUnit(unit),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cofigril_app/models/inventory/product_model.dart';
+import 'package:cofigril_app/pages/product/dialogs/assign_global_unit_measure_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/assign_unit_measure_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/create_product_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/update_product_dialog.dart';
@@ -153,7 +154,7 @@ class _ProductsPageState extends State<ProductsPage> {
                     onPressed: () async {
                       await showDialog(
                         context: context,
-                        builder: (_) => const AssignUnitMeasureDialog(),
+                        builder: (_) => const AssignGlobalUnitMeasureDialog(),
                       );
                     },
                   ),
