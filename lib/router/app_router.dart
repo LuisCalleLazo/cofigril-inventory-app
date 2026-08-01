@@ -35,6 +35,7 @@ final appRouter = GoRouter(
                 return DesktopLayout(
                   menuItems: sidebarMenu,
                   logoUrl: 'logo.png',
+                  sidebarCollapsible: false,
                   activeRoute: state.uri.toString(),
                   titleLayout: 'Cofigril .Ltda',
                   userDisplayName: snapshot.data ?? 'Usuario',

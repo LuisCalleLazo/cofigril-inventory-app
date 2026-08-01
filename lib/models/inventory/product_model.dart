@@ -1,4 +1,5 @@
 import 'package:cofigril_app/models/inventory/unit_measure_model.dart';
+import 'package:cofigril_app/models/inventory/warehouse_location_model.dart';
 
 class ProductModel {
   final int id;
@@ -9,6 +10,7 @@ class ProductModel {
   final String? feature;
   final UnitMeasureModel unitMeasure;
   final double stock;
+  final List<WarehouseLocation> warehouses;
 
   ProductModel({
     required this.id,
@@ -19,6 +21,7 @@ class ProductModel {
     required this.unitMeasure,
     required this.stock,
     this.feature,
+    this.warehouses = const [],
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -33,6 +36,13 @@ class ProductModel {
         json['unitMeasure'] as Map<String, dynamic>,
       ),
       stock: (json['stock'] as num).toDouble(),
+      warehouses:
+          (json['warehouses'] as List<dynamic>?)
+              ?.map(
+                (e) => WarehouseLocation.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const [],
     );
   }
 }

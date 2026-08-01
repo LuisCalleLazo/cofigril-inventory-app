@@ -198,6 +198,7 @@ class _ProductsPageState extends State<ProductsPage> {
                   padding: EdgeInsets.all(10),
                   child: AsaPaginatedTable<ProductModel>(
                     data: _products,
+                    maxHeight: 800,
                     idGetter: (p) => p.id,
                     columns: [
                       AsaTableColumn(
@@ -264,6 +265,9 @@ class _ProductsPageState extends State<ProductsPage> {
                               description: p.description,
                               unitMeasureId: p.unitMeasure.id,
                               feature: p.feature,
+                              warehouses: p.warehouses
+                                  .map((w) => w.id)
+                                  .toList(),
                             ),
                           );
                         },

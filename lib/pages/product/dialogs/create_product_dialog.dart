@@ -1,5 +1,6 @@
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
+import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
@@ -21,6 +22,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   final _formKey = GlobalKey<FormState>();
   final UnitMeasureService _unitMeasureService = UnitMeasureService();
   final ProductService _productService = ProductService();
+  final WarehouseLocationService _warehouseService = WarehouseLocationService();
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
@@ -28,17 +30,39 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
   Color? _selectedColor;
+  Set<int>? _selectedWarehouses;
 
   List<CofiDropdownItem> _unitMeasures = [];
-  List<String> _features = [];
   bool _loadingFeatures = true;
+  List<String> _features = [];
   bool _loadingUnitMeasures = true;
+  List<CofiDropdownItem> _warehouses = [];
+  bool _loadingWarehouses = true;
 
   @override
   void initState() {
     super.initState();
     _loadUnitMeasures();
     _loadFeatures();
+    _loadWarehouses();
+  }
+
+  Future<void> _loadWarehouses() async {
+    if (!mounted) return;
+
+    try {
+      final warehouses = await _warehouseService.getList();
+      if (mounted) {
+        setState(() {
+          _warehouses = warehouses;
+          _loadingWarehouses = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingWarehouses = false);
+      }
+    }
   }
 
   Future<void> _loadFeatures() async {
@@ -81,6 +105,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   void _submit() async {
     if (_formKey.currentState?.validate() ?? false) {
       if (_selectedColor != null && _selectedUnitMeasureId != null) {
+        List<int> warehouseIds = _selectedWarehouses?.toList() ?? [];
         await _productService.create(
           code: _codeController.text.trim(),
           name: _nameController.text.trim(),
@@ -88,6 +113,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
           feature: _selectedFeature,
+          warehouses: warehouseIds,
         );
       }
     }
@@ -165,12 +191,12 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
             const SizedBox(width: 24),
             Expanded(
               child: CofiMultiDropdownInput(
-                items: _unitMeasures,
+                items: _warehouses,
                 label: 'Almacenes',
-                initialValue: {2, 5, 7},
+                isLoading: _loadingWarehouses,
                 selectedListHeight: 300,
-                onChanged: (seleccionados) {
-                  print(seleccionados); // Set<int>
+                onChanged: (selecteds) {
+                  _selectedWarehouses = selecteds;
                 },
               ),
             ),
