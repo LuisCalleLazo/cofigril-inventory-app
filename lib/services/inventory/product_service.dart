@@ -21,6 +21,7 @@ class ProductService {
     required String code,
     required String name,
     String? description,
+    String? feature,
     required String color,
     required int baseUnitId,
   }) {
@@ -32,6 +33,7 @@ class ProductService {
         'description': description,
         'color': color,
         'baseUnitId': baseUnitId,
+        'feature': feature
       },
       fromJson: (json) {
         return ProductModel.fromJson(json as Map<String, dynamic>);
@@ -64,6 +66,15 @@ class ProductService {
     await _baseService.delete<bool>(
       endpoint: 'product/$id',
       fromJson: (_) => true,
+    );
+  }
+
+  Future<List<String>> getFeatures() {
+    return _baseService.get<List<String>>(
+      endpoint: 'product/features',
+      fromJson: (json) {
+        return (json as List).map((e) => e.toString()).toList();
+      },
     );
   }
 }

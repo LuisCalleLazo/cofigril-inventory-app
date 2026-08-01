@@ -4,6 +4,7 @@ import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -23,15 +24,37 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   final _descController = TextEditingController();
 
   int? _selectedUnitMeasureId;
+  String? _selectedFeature;
   Color? _selectedColor;
 
   List<CofiDropdownItem> _unitMeasures = [];
+  List<String> _features = [];
+  bool _loadingFeatures = true;
   bool _loadingUnitMeasures = true;
 
   @override
   void initState() {
     super.initState();
     _loadUnitMeasures();
+    _loadFeatures();
+  }
+
+  Future<void> _loadFeatures() async {
+    if (!mounted) return;
+
+    try {
+      final features = await _productService.getFeatures();
+      if (mounted) {
+        setState(() {
+          _features = features;
+          _loadingFeatures = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingFeatures = false);
+      }
+    }
   }
 
   Future<void> _loadUnitMeasures() async {
@@ -55,14 +78,14 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
 
   void _submit() async {
     if (_formKey.currentState?.validate() ?? false) {
-      if (_selectedColor != null &&
-          _selectedUnitMeasureId != null) {
+      if (_selectedColor != null && _selectedUnitMeasureId != null) {
         await _productService.create(
           code: _codeController.text.trim(),
           name: _nameController.text.trim(),
           description: _descController.text.trim(),
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
+          feature: _selectedFeature,
         );
       }
     }
@@ -99,6 +122,19 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
               labelText: "Descripcion (Opcional)",
               prefixIcon: Icons.description,
               controller: _descController,
+            ),
+            const SizedBox(height: 16),
+            CofiDropdownTextInput(
+              suggestions: _features,
+              label: 'Titulo',
+              isLoading: _loadingFeatures,
+              prefixIcon: Icons.featured_play_list,
+              hint: 'Escribe o selecciona...',
+              onChanged: (value) {
+                setState(() {
+                  _selectedFeature = value;
+                });
+              },
             ),
             const SizedBox(height: 16),
             CofiDropdownInput(

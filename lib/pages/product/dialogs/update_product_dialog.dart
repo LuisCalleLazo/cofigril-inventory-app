@@ -4,6 +4,7 @@ import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +15,7 @@ class UpdateProductDialog extends StatefulWidget {
   final String description;
   final Color color;
   final int unitMeasureId;
+  final String? feature;
   const UpdateProductDialog({
     super.key,
     required this.id,
@@ -21,7 +23,8 @@ class UpdateProductDialog extends StatefulWidget {
     required this.name,
     required this.description,
     required this.color,
-    required this.unitMeasureId
+    required this.unitMeasureId,
+    this.feature,
   });
 
   @override
@@ -37,10 +40,13 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
   final _descController = TextEditingController();
 
   int? _selectedUnitMeasureId;
+  String? _selectedFeature;
   Color? _selectedColor;
 
   List<CofiDropdownItem> _unitMeasures = [];
   bool _loadingUnitMeasures = true;
+  List<String> _features = [];
+  bool _loadingFeatures = true;
 
   @override
   void initState() {
@@ -50,7 +56,27 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     _codeController.text = widget.code;
     _nameController.text = widget.name;
     _descController.text = widget.description;
+    _selectedFeature = widget.feature;
     _loadUnitMeasures();
+    _loadFeatures();
+  }
+
+  Future<void> _loadFeatures() async {
+    if (!mounted) return;
+
+    try {
+      final features = await _productService.getFeatures();
+      if (mounted) {
+        setState(() {
+          _features = features;
+          _loadingFeatures = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingFeatures = false);
+      }
+    }
   }
 
   Future<void> _loadUnitMeasures() async {
@@ -74,8 +100,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
 
   void _submit() async {
     if (_formKey.currentState?.validate() ?? false) {
-      if (_selectedColor != null &&
-          _selectedUnitMeasureId != null) {
+      if (_selectedColor != null && _selectedUnitMeasureId != null) {
         await _productService.update(
           id: widget.id,
           code: _codeController.text.trim(),
@@ -119,6 +144,20 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
               labelText: "Descripcion (Opcional)",
               prefixIcon: Icons.description,
               controller: _descController,
+            ),
+            const SizedBox(height: 16),
+            CofiDropdownTextInput(
+              suggestions: _features,
+              initialValue: _selectedFeature,
+              label: 'Titulo',
+              isLoading: _loadingFeatures,
+              prefixIcon: Icons.featured_play_list,
+              hint: 'Escribe o selecciona...',
+              onChanged: (value) {
+                setState(() {
+                  _selectedFeature = value;
+                });
+              },
             ),
             const SizedBox(height: 16),
             CofiDropdownInput(

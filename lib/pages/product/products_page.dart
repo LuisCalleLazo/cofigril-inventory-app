@@ -1,10 +1,11 @@
 import 'package:cofigril_app/models/inventory/product_model.dart';
+import 'package:cofigril_app/pages/product/dialogs/assign_unit_measure_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/create_product_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/update_product_dialog.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
-import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
+// import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
@@ -81,15 +82,20 @@ class _ProductsPageState extends State<ProductsPage> {
                 spacing: 20,
                 runSpacing: 10,
                 children: [
-                  CofiActionOutlineButton(
-                    icon: Icons.download,
-                    text: "Reporte",
-                    onPressed: () {},
-                  ),
+                  // CofiActionOutlineButton(
+                  //   icon: Icons.download,
+                  //   text: "Reporte",
+                  //   onPressed: () {},
+                  // ),
                   CofiActionButton(
                     icon: Icons.build,
                     text: "Unidades de medida",
-                    onPressed: () {},
+                    onPressed: () async {
+                      await showDialog(
+                        context: context,
+                        builder: (_) => const AssignUnitMeasureDialog(),
+                      );
+                    },
                   ),
                   CofiActionButton(
                     icon: Icons.add,
@@ -99,7 +105,6 @@ class _ProductsPageState extends State<ProductsPage> {
                         context: context,
                         builder: (_) => const CreateProductDialog(),
                       );
-                      _loadProducts();
                     },
                   ),
                 ],
@@ -193,10 +198,10 @@ class _ProductsPageState extends State<ProductsPage> {
                         color: colorFromHex(p.color) ?? Color(0x00000064),
                         description: p.description,
                         unitMeasureId: p.unitMeasure.id,
+                        feature: p.feature,
                       ),
                     );
 
-                    _loadProducts();
                   },
                 ),
                 AsaTableAction(
@@ -212,8 +217,6 @@ class _ProductsPageState extends State<ProductsPage> {
                     if (delete) {
                       await _productService.delete(p.id);
                     }
-
-                    _loadProducts();
                   },
                 ),
               ],
