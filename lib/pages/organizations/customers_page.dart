@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cofigril_app/models/business/customer_model.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/create_customer_dialog.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/update_customer_dialog.dart';
@@ -17,9 +19,11 @@ class CustomersPage extends StatefulWidget {
 
 class _CustomersPageState extends State<CustomersPage> {
   final CustomerService _customerService = CustomerService();
+  final _codeOrNameController = TextEditingController();
   List<CustomerModel> _customers = [];
   bool _isLoading = true;
   String? _error;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -34,7 +38,9 @@ class _CustomersPageState extends State<CustomersPage> {
     });
 
     try {
-      final data = await _customerService.getAll();
+      final data = await _customerService.getAll(
+        name: _codeOrNameController.text,
+      );
       setState(() {
         _customers = data;
         _isLoading = false;
@@ -61,11 +67,14 @@ class _CustomersPageState extends State<CustomersPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+  void dispose() {
+    _debounce?.cancel();
+    _codeOrNameController.dispose();
+    super.dispose();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     if (_error != null) {
       return Center(
         child: Column(
@@ -86,103 +95,150 @@ class _CustomersPageState extends State<CustomersPage> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Clientes (${_customers.length})',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              CofiActionButton(
-                text: "Nuevo Cliente",
-                icon: Icons.add,
-                onPressed: () async {
-                  await showDialog(
-                    context: context,
-                    builder: (_) =>
-                        CreateCustomerDialog(onCreated: _loadCustomers),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: AsaTable<CustomerModel>(
-              data: _customers,
-              idGetter: (c) => c.id,
-              striped: false,
-              columns: [
-                AsaTableColumn(
-                  key: 'customerCode',
-                  label: 'Código',
-                  align: TextAlign.center,
-                  textStyle: TextStyle(fontWeight: FontWeight.bold),
-                  valueGetter: (c) => c.customerCode,
-                  sortValue: (c) => c.customerCode,
-                ),
-                AsaTableColumn(
-                  key: 'name',
-                  label: 'Nombre Comercial',
-                  align: TextAlign.center,
-                  valueGetter: (c) => c.name,
-                  sortValue: (c) => c.name,
-                ),
-                AsaTableColumn(
-                  key: 'personName',
-                  label: 'Contacto (Persona)',
-                  align: TextAlign.center,
-                  valueGetter: (c) => c.fullName,
-                  sortValue: (c) => c.fullName,
-                ),
-                AsaTableColumn(
-                  key: 'taxNumber',
-                  label: 'NIT / Nro. Impuesto',
-                  align: TextAlign.center,
-                  valueGetter: (c) => c.taxNumber,
-                  sortValue: (c) => c.taxNumber,
-                ),
-                AsaTableColumn(
-                  key: 'phone',
-                  label: 'Celular',
-                  align: TextAlign.center,
-                  valueGetter: (c) => c.person.phone.toString(),
-                ),
-              ],
-              actions: [
-                AsaTableAction(
-                  label: 'Editar',
-                  icon: Icons.edit,
-                  onPressed: (c) async {
-                    await showDialog(
-                      context: context,
-                      builder: (_) => UpdateCustomerDialog(
-                        customer: c,
-                        onUpdated: _loadCustomers,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 768;
+
+              final filters = Wrap(
+                spacing: 20,
+                runSpacing: 10,
+                children: [
+                  SizedBox(
+                    width: isNarrow ? double.infinity : 300,
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Buscar clientes...',
+                        prefixIcon: Icon(Icons.search, size: 20),
+                        isDense: true,
                       ),
-                    );
-                  },
-                ),
-                AsaTableAction(
-                  label: 'Eliminar',
-                  icon: Icons.delete,
-                  color: Colors.red,
-                  onPressed: _deleteCustomer,
-                ),
-                AsaTableAction(
-                  label: 'Ver cuenta',
-                  icon: Icons.account_balance,
-                  color: Colors.greenAccent,
-                  onPressed: _deleteCustomer,
-                ),
-              ],
-            ),
+                      onChanged: (v) {
+                        _codeOrNameController.text = v;
+                        if (_debounce?.isActive ?? false) _debounce!.cancel();
+                        _debounce = Timer(
+                          const Duration(milliseconds: 400),
+                          () {
+                            _loadCustomers();
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+
+              final actions = Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 20,
+                runSpacing: 10,
+                children: [
+                  CofiActionButton(
+                    text: "Nuevo Cliente",
+                    icon: Icons.add,
+                    onPressed: () async {
+                      await showDialog(
+                        context: context,
+                        builder: (_) =>
+                            CreateCustomerDialog(onCreated: _loadCustomers),
+                      );
+                    },
+                  ),
+                ],
+              );
+
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [filters, const SizedBox(height: 10), actions],
+                );
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(child: filters),
+                  actions,
+                ],
+              );
+            },
           ),
         ),
+
+        _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: AsaTable<CustomerModel>(
+                    data: _customers,
+                    idGetter: (c) => c.id,
+                    striped: false,
+                    columns: [
+                      AsaTableColumn(
+                        key: 'customerCode',
+                        label: 'Código',
+                        align: TextAlign.center,
+                        textStyle: TextStyle(fontWeight: FontWeight.bold),
+                        valueGetter: (c) => c.customerCode,
+                        sortValue: (c) => c.customerCode,
+                      ),
+                      AsaTableColumn(
+                        key: 'name',
+                        label: 'Nombre Comercial',
+                        align: TextAlign.center,
+                        valueGetter: (c) => c.name,
+                        sortValue: (c) => c.name,
+                      ),
+                      AsaTableColumn(
+                        key: 'personName',
+                        label: 'Contacto (Persona)',
+                        align: TextAlign.center,
+                        valueGetter: (c) => c.fullName,
+                        sortValue: (c) => c.fullName,
+                      ),
+                      AsaTableColumn(
+                        key: 'taxNumber',
+                        label: 'NIT / Nro. Impuesto',
+                        align: TextAlign.center,
+                        valueGetter: (c) => c.taxNumber,
+                        sortValue: (c) => c.taxNumber,
+                      ),
+                      AsaTableColumn(
+                        key: 'phone',
+                        label: 'Celular',
+                        align: TextAlign.center,
+                        valueGetter: (c) => c.person.phone.toString(),
+                      ),
+                    ],
+                    actions: [
+                      AsaTableAction(
+                        label: 'Editar',
+                        icon: Icons.edit,
+                        onPressed: (c) async {
+                          await showDialog(
+                            context: context,
+                            builder: (_) => UpdateCustomerDialog(
+                              customer: c,
+                              onUpdated: _loadCustomers,
+                            ),
+                          );
+                        },
+                      ),
+                      AsaTableAction(
+                        label: 'Eliminar',
+                        icon: Icons.delete,
+                        color: Colors.red,
+                        onPressed: _deleteCustomer,
+                      ),
+                      AsaTableAction(
+                        label: 'Ver cuenta',
+                        icon: Icons.account_balance,
+                        color: Colors.greenAccent,
+                        onPressed: _deleteCustomer,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ],
     );
   }

@@ -7,9 +7,10 @@ class EmployeeService {
 
   final BaseService _baseService = BaseService();
 
-  Future<List<EmployeeModel>> getAll() {
+  Future<List<EmployeeModel>> getAll(String? name) {
     return _baseService.get<List<EmployeeModel>>(
       endpoint: 'employee',
+      queryParams: {'name': name},
       fromJson: (json) {
         return (json as List)
             .map((e) => EmployeeModel.fromJson(e as Map<String, dynamic>))
@@ -47,7 +48,7 @@ class EmployeeService {
 
   Future<EmployeeModel> create({
     required String position,
-    required DateTime hireDate,
+    required String hireDate,
     required String departament,
     required Map<String, dynamic> person,
   }) {
@@ -55,7 +56,7 @@ class EmployeeService {
       endpoint: 'employee',
       data: {
         'position': position,
-        'hireDate': hireDate.toIso8601String(),
+        'hireDate': hireDate,
         'departament': departament,
         'person': person,
       },

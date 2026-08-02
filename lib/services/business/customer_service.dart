@@ -10,7 +10,9 @@ class CustomerService {
   Future<List<CustomerModel>> getAll({String? name}) {
     return _baseService.get<List<CustomerModel>>(
       endpoint: 'customer',
-      queryParams: name != null && name.isNotEmpty ? {'name': name} : null,
+      queryParams: name != null && name.isNotEmpty
+          ? {'codeOrName': name}
+          : null,
       fromJson: (json) {
         return (json as List)
             .map((e) => CustomerModel.fromJson(e as Map<String, dynamic>))

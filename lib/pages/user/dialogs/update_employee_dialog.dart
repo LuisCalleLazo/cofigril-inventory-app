@@ -2,6 +2,7 @@ import 'package:cofigril_app/models/business/employee_model.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -41,22 +42,65 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
 
   bool _loading = false;
 
+  List<String> _positions = [];
+  List<String> _departaments = [];
+  bool _loadingFeaturesEmployee = true;
+
   @override
   void initState() {
     super.initState();
     _positionController = TextEditingController(text: widget.employee.position);
-    _departmentController = TextEditingController(text: widget.employee.departament);
+    _departmentController = TextEditingController(
+      text: widget.employee.departament,
+    );
     _hireDate = widget.employee.hireDate;
 
-    _firstNameDadController = TextEditingController(text: widget.employee.person.firstNameDad);
-    _firstNameMomController = TextEditingController(text: widget.employee.person.firstNameMom);
-    _lastNameDadController = TextEditingController(text: widget.employee.person.lastNameDad);
-    _lastNameMomController = TextEditingController(text: widget.employee.person.lastNameMom);
+    _firstNameDadController = TextEditingController(
+      text: widget.employee.person.firstNameDad,
+    );
+    _firstNameMomController = TextEditingController(
+      text: widget.employee.person.firstNameMom,
+    );
+    _lastNameDadController = TextEditingController(
+      text: widget.employee.person.lastNameDad,
+    );
+    _lastNameMomController = TextEditingController(
+      text: widget.employee.person.lastNameMom,
+    );
     _ciController = TextEditingController(text: widget.employee.person.ci);
-    _phoneController = TextEditingController(text: widget.employee.person.phone.toString());
-    _telephoneController = TextEditingController(text: widget.employee.person.telephone?.toString());
-    _emailController = TextEditingController(text: widget.employee.person.email);
-    _addressController = TextEditingController(text: widget.employee.person.address);
+    _phoneController = TextEditingController(
+      text: widget.employee.person.phone.toString(),
+    );
+    _telephoneController = TextEditingController(
+      text: widget.employee.person.telephone?.toString(),
+    );
+    _emailController = TextEditingController(
+      text: widget.employee.person.email,
+    );
+    _addressController = TextEditingController(
+      text: widget.employee.person.address,
+    );
+    _loadFeaturesEmployee();
+  }
+
+  Future<void> _loadFeaturesEmployee() async {
+    if (!mounted) return;
+
+    try {
+      final departaments = await _employeeService.getDepartments();
+      final positions = await _employeeService.getPositions();
+      if (mounted) {
+        setState(() {
+          _positions = positions;
+          _departaments = departaments;
+          _loadingFeaturesEmployee = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingFeaturesEmployee = false);
+      }
+    }
   }
 
   @override
@@ -103,8 +147,12 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
         'ci': _ciController.text.trim(),
         'phone': int.tryParse(_phoneController.text.trim()) ?? 0,
         'telephone': int.tryParse(_telephoneController.text.trim()),
-        'email': _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-        'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+        'email': _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        'address': _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
         'country': widget.employee.person.country,
         'city': widget.employee.person.city,
       };
@@ -112,7 +160,7 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
       await _employeeService.update(
         id: widget.employee.id,
         position: _positionController.text.trim(),
-        hireDate: _hireDate,
+        hireDate: _hireDate.toUtc(),
         departament: _departmentController.text.trim(),
         person: personMap,
       );
@@ -143,20 +191,35 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos del Empleado', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: 'Cargo / Posición',
-                    controller: _positionController,
-                    textInputAction: TextInputAction.next,
-                    validator: CofiValidators.required,
+                  const Text(
+                    'Datos del Empleado',
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: 'Departamento',
-                    controller: _departmentController,
-                    textInputAction: TextInputAction.next,
+                  CofiDropdownTextInput(
+                    suggestions: _positions,
+                    label: 'Cargo / Posición',
+                    initialValue: _positionController.text,
+                    isLoading: _loadingFeaturesEmployee,
+                    prefixIcon: Icons.charging_station,
+                    hint: 'Escribe o selecciona...',
                     validator: CofiValidators.required,
+                    onChanged: (value) {
+                      setState(() => _positionController.text = value ?? "");
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  CofiDropdownTextInput(
+                    suggestions: _departaments,
+                    label: 'Departamento',
+                    initialValue: _departmentController.text,
+                    isLoading: _loadingFeaturesEmployee,
+                    prefixIcon: Icons.charging_station,
+                    hint: 'Escribe o selecciona...',
+                    validator: CofiValidators.required,
+                    onChanged: (value) {
+                      setState(() => _departmentController.text = value ?? "");
+                    },
                   ),
                   const SizedBox(height: 16),
                   InkWell(
@@ -181,7 +244,10 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos Personales', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Datos Personales',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -199,7 +265,6 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
                           labelText: 'Segundo Nombre',
                           controller: _firstNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],
@@ -221,7 +286,6 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
                           labelText: 'Apellido Materno',
                           controller: _lastNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],
@@ -262,7 +326,9 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    validator: (val) => val != null && val.isNotEmpty ? CofiValidators.email(val) : null,
+                    validator: (val) => val != null && val.isNotEmpty
+                        ? CofiValidators.email(val)
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   CofiTextInput(

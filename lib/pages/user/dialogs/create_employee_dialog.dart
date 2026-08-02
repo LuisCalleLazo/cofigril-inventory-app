@@ -1,16 +1,14 @@
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
 class CreateEmployeeDialog extends StatefulWidget {
   final VoidCallback? onCreated;
 
-  const CreateEmployeeDialog({
-    super.key,
-    this.onCreated,
-  });
+  const CreateEmployeeDialog({super.key, this.onCreated});
 
   @override
   State<CreateEmployeeDialog> createState() => _CreateEmployeeDialogState();
@@ -38,6 +36,10 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
 
   bool _loading = false;
 
+  List<String> _positions = [];
+  List<String> _departaments = [];
+  bool _loadingFeaturesEmployee = true;
+
   @override
   void dispose() {
     _positionController.dispose();
@@ -53,6 +55,32 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
     _emailController.dispose();
     _addressController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFeaturesEmployee();
+  }
+
+  Future<void> _loadFeaturesEmployee() async {
+    if (!mounted) return;
+
+    try {
+      final departaments = await _employeeService.getDepartments();
+      final positions = await _employeeService.getPositions();
+      if (mounted) {
+        setState(() {
+          _positions = positions;
+          _departaments = departaments;
+          _loadingFeaturesEmployee = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingFeaturesEmployee = false);
+      }
+    }
   }
 
   Future<void> _selectDate(BuildContext context) async {
@@ -82,15 +110,19 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
         'ci': _ciController.text.trim(),
         'phone': int.tryParse(_phoneController.text.trim()) ?? 0,
         'telephone': int.tryParse(_telephoneController.text.trim()),
-        'email': _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-        'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+        'email': _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        'address': _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
         'country': 'BOL',
         'city': 'LPZ',
       };
 
       await _employeeService.create(
         position: _positionController.text.trim(),
-        hireDate: _hireDate,
+        hireDate: _hireDate.toUtc().toIso8601String(),
         departament: _departmentController.text.trim(),
         person: personMap,
       );
@@ -121,20 +153,33 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos del Empleado', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: 'Cargo / Posición',
-                    controller: _positionController,
-                    textInputAction: TextInputAction.next,
-                    validator: CofiValidators.required,
+                  const Text(
+                    'Datos del Empleado',
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: 'Departamento',
-                    controller: _departmentController,
-                    textInputAction: TextInputAction.next,
+                  CofiDropdownTextInput(
+                    suggestions: _positions,
+                    label: 'Cargo / Posición',
+                    isLoading: _loadingFeaturesEmployee,
+                    prefixIcon: Icons.charging_station,
+                    hint: 'Escribe o selecciona...',
                     validator: CofiValidators.required,
+                    onChanged: (value) {
+                      setState(() => _positionController.text = value ?? "");
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  CofiDropdownTextInput(
+                    suggestions: _departaments,
+                    label: 'Departamento',
+                    isLoading: _loadingFeaturesEmployee,
+                    prefixIcon: Icons.charging_station,
+                    hint: 'Escribe o selecciona...',
+                    validator: CofiValidators.required,
+                    onChanged: (value) {
+                      setState(() => _departmentController.text = value ?? "");
+                    },
                   ),
                   const SizedBox(height: 16),
                   InkWell(
@@ -159,7 +204,10 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Datos Personales', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Datos Personales',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -177,7 +225,6 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
                           labelText: 'Segundo Nombre',
                           controller: _firstNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],
@@ -199,7 +246,6 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
                           labelText: 'Apellido Materno',
                           controller: _lastNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],
@@ -240,7 +286,9 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    validator: (val) => val != null && val.isNotEmpty ? CofiValidators.email(val) : null,
+                    validator: (val) => val != null && val.isNotEmpty
+                        ? CofiValidators.email(val)
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   CofiTextInput(
