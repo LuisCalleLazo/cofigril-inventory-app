@@ -1,5 +1,4 @@
 import 'package:cofigril_app/models/business/customer_model.dart';
-import 'package:cofigril_app/models/dropdown_option_model.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
@@ -47,7 +46,7 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
   late final TextEditingController _emailController;
   late final TextEditingController _addressController;
 
-  List<DropdownOptionModel> _employees = [];
+  List<CofiDropdownItem> _employees = [];
   bool _isLoadingEmployees = true;
   bool _loading = false;
 
@@ -238,9 +237,7 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
                     hint: 'Seleccione un empleado',
                     initialValue: _selectedSalesPersonId,
                     isLoading: _isLoadingEmployees,
-                    items: _employees
-                        .map((e) => CofiDropdownItem(id: e.id, label: e.name))
-                        .toList(),
+                    items: _employees,
                     validator: (val) => val == null ? 'Requerido' : null,
                     onChanged: (val) =>
                         setState(() => _selectedSalesPersonId = val),

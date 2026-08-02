@@ -41,6 +41,7 @@ class _CustomersPageState extends State<CustomersPage> {
       });
     } catch (e) {
       setState(() {
+        debugPrint(e.toString());
         _error = e.toString();
         _isLoading = false;
       });
@@ -90,9 +91,9 @@ class _CustomersPageState extends State<CustomersPage> {
             children: [
               Text(
                 'Clientes (${_customers.length})',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
               CofiActionButton(
                 text: "Nuevo Cliente",
@@ -100,9 +101,8 @@ class _CustomersPageState extends State<CustomersPage> {
                 onPressed: () async {
                   await showDialog(
                     context: context,
-                    builder: (_) => CreateCustomerDialog(
-                      onCreated: _loadCustomers,
-                    ),
+                    builder: (_) =>
+                        CreateCustomerDialog(onCreated: _loadCustomers),
                   );
                 },
               ),
@@ -115,25 +115,27 @@ class _CustomersPageState extends State<CustomersPage> {
             child: AsaTable<CustomerModel>(
               data: _customers,
               idGetter: (c) => c.id,
+              striped: false,
               columns: [
                 AsaTableColumn(
                   key: 'customerCode',
                   label: 'Código',
                   align: TextAlign.center,
+                  textStyle: TextStyle(fontWeight: FontWeight.bold),
                   valueGetter: (c) => c.customerCode,
                   sortValue: (c) => c.customerCode,
                 ),
                 AsaTableColumn(
                   key: 'name',
                   label: 'Nombre Comercial',
-                  align: TextAlign.left,
+                  align: TextAlign.center,
                   valueGetter: (c) => c.name,
                   sortValue: (c) => c.name,
                 ),
                 AsaTableColumn(
                   key: 'personName',
                   label: 'Contacto (Persona)',
-                  align: TextAlign.left,
+                  align: TextAlign.center,
                   valueGetter: (c) => c.fullName,
                   sortValue: (c) => c.fullName,
                 ),
@@ -149,12 +151,6 @@ class _CustomersPageState extends State<CustomersPage> {
                   label: 'Celular',
                   align: TextAlign.center,
                   valueGetter: (c) => c.person.phone.toString(),
-                ),
-                AsaTableColumn(
-                  key: 'salesPerson',
-                  label: 'Vendedor',
-                  align: TextAlign.left,
-                  valueGetter: (c) => c.salesPerson?.fullName ?? 'N/A',
                 ),
               ],
               actions: [
@@ -175,6 +171,12 @@ class _CustomersPageState extends State<CustomersPage> {
                   label: 'Eliminar',
                   icon: Icons.delete,
                   color: Colors.red,
+                  onPressed: _deleteCustomer,
+                ),
+                AsaTableAction(
+                  label: 'Ver cuenta',
+                  icon: Icons.account_balance,
+                  color: Colors.greenAccent,
                   onPressed: _deleteCustomer,
                 ),
               ],

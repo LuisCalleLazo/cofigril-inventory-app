@@ -29,5 +29,31 @@ class EmployeeModel {
 
   /// Nombre completo del empleado
   String get fullName =>
-      '${person.firstNameDad} ${person.lastNameDad}'.trim();
+      '${person.firstNameDad} ${person.firstNameMom} ${person.lastNameDad} ${person.lastNameMom}'
+          .trim();
+}
+
+class EmployeeSingleModel {
+  final int id;
+  final String position;
+  final String departament;
+  final DateTime hireDate;
+
+  EmployeeSingleModel({
+    required this.id,
+    required this.position,
+    required this.departament,
+    required this.hireDate,
+  });
+
+  factory EmployeeSingleModel.fromJson(Map<String, dynamic> json) {
+    return EmployeeSingleModel(
+      id: json['id'] as int,
+      position: json['position'] ?? '',
+      departament: json['departament'] ?? '',
+      hireDate: json['hireDate'] != null
+          ? DateTime.tryParse(json['hireDate'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
 }

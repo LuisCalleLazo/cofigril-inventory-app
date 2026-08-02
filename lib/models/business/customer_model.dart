@@ -9,7 +9,7 @@ class CustomerModel {
   final String? description;
   final String? observation;
   final PersonModel person;
-  final EmployeeModel? salesPerson;
+  final EmployeeSingleModel? salesPerson;
 
   CustomerModel({
     required this.id,
@@ -32,7 +32,7 @@ class CustomerModel {
       observation: json['observation'] as String?,
       person: PersonModel.fromJson(json['person'] as Map<String, dynamic>),
       salesPerson: json['salesPerson'] != null
-          ? EmployeeModel.fromJson(json['salesPerson'] as Map<String, dynamic>)
+          ? EmployeeSingleModel.fromJson(json['salesPerson'] as Map<String, dynamic>)
           : null,
     );
   }

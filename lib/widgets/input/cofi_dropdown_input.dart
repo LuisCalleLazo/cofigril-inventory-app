@@ -46,14 +46,16 @@ class _CofiDropdownInputState extends CofiDropdownStateBase<int> {
   @override
   void didUpdateWidget(CofiDropdownInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Verificar si el initialValue cambió y el valor actual es diferente
+
     if (widget.initialValue != oldWidget.initialValue) {
-      _isUpdatingFromOutside = true;
-      // Actualizar el valor interno
-      didChange(widget.initialValue);
-      // Sincronizar el searchController
-      _syncSearchTextFromValue();
-      _isUpdatingFromOutside = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        _isUpdatingFromOutside = true;
+        didChange(widget.initialValue);
+        _syncSearchTextFromValue();
+        _isUpdatingFromOutside = false;
+      });
     }
   }
 

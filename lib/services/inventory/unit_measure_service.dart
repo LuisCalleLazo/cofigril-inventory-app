@@ -46,12 +46,12 @@ class UnitMeasureService {
   Future<List<CofiDropdownItem>> getList() {
     return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'product/unit-measure/list',
-      fromJson: (json) {
-        return CofiDropdownItem.fromJsonList(
-          json as List,
-          idKey: 'id',
-          labelKey: 'name',
-        );
+        fromJson: (json) {
+          return CofiDropdownItem.fromJsonList(
+            json as List,
+            idKey: 'id',
+            labelKey: 'name',
+          );
       },
     );
   }

@@ -1,6 +1,6 @@
 import 'package:cofigril_app/models/business/employee_model.dart';
-import 'package:cofigril_app/models/dropdown_option_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 class EmployeeService {
   EmployeeService();
@@ -18,13 +18,15 @@ class EmployeeService {
     );
   }
 
-  Future<List<DropdownOptionModel>> getList() {
-    return _baseService.get<List<DropdownOptionModel>>(
+  Future<List<CofiDropdownItem>> getList() {
+    return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'employee/list',
       fromJson: (json) {
-        return (json as List)
-            .map((e) => DropdownOptionModel.fromJson(e as Map<String, dynamic>))
-            .toList();
+        return CofiDropdownItem.fromJsonList(
+          json as List,
+          idKey: 'id',
+          labelKey: 'name',
+        );
       },
     );
   }

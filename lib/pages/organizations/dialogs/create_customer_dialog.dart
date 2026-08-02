@@ -1,4 +1,3 @@
-import 'package:cofigril_app/models/dropdown_option_model.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
@@ -41,7 +40,7 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
   final _emailController = TextEditingController();
   final _addressController = TextEditingController();
 
-  List<DropdownOptionModel> _employees = [];
+  List<CofiDropdownItem> _employees = [];
   bool _isLoadingEmployees = true;
   bool _loading = false;
 
@@ -139,7 +138,7 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
       onCancel: () => Navigator.pop(context),
       onConfirm: _loading ? null : _submit,
       confirmText: _loading ? 'Guardando...' : 'Crear',
-      maxWidth: 800, // Hacerlo más ancho para dos columnas
+      maxWidth: 800,
       child: Form(
         key: _formKey,
         child: Row(
@@ -191,9 +190,7 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
                     label: 'Vendedor Asignado',
                     hint: 'Seleccione un empleado',
                     isLoading: _isLoadingEmployees,
-                    items: _employees
-                        .map((e) => CofiDropdownItem(id: e.id, label: e.name))
-                        .toList(),
+                    items: _employees,
                     validator: (val) => val == null ? 'Requerido' : null,
                     onChanged: (val) =>
                         setState(() => _selectedSalesPersonId = val),

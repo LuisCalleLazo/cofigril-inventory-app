@@ -28,12 +28,12 @@ final List<SidebarItem> sidebarMenu = [
         icon: Icons.warehouse_outlined,
         route: '/inventory/warehouses',
       ),
-      // SidebarItem(
-      //   id: 'stock-movements',
-      //   label: 'Movimientos de almacén',
-      //   icon: Icons.swap_horiz,
-      //   route: '/inventory/movements',
-      // ),
+      SidebarItem(
+        id: 'stock-movements',
+        label: 'Movimientos de almacén',
+        icon: Icons.swap_horiz,
+        route: '/inventory/movements',
+      ),
     ],
   ),
 
@@ -105,52 +105,51 @@ final List<SidebarItem> sidebarMenu = [
   //     ),
   //   ],
   // ),
+  SidebarItem(
+    id: 'organizations',  
+    label: 'Organizaciones',
+    icon: Icons.business_outlined,
+    activeIcon: Icons.business,
+    children: [
+      SidebarItem(
+        id: 'customers',
+        label: 'Clientes',
+        icon: Icons.people_outline,
+        route: '/organizations/customers',
+      ),
+      SidebarItem(
+        id: 'suppliers',
+        label: 'Proveedores',
+        icon: Icons.local_shipping_outlined,
+        route: '/organizations/suppliers',
+      ),
+    ],
+  ),
 
-  // SidebarItem(
-  //   id: 'organizations',
-  //   label: 'Organizaciones',
-  //   icon: Icons.business_outlined,
-  //   activeIcon: Icons.business,
-  //   children: [
-  //     SidebarItem(
-  //       id: 'customers',
-  //       label: 'Clientes',
-  //       icon: Icons.people_outline,
-  //       route: '/organizations/customers',
-  //     ),
-  //     SidebarItem(
-  //       id: 'suppliers',
-  //       label: 'Proveedores',
-  //       icon: Icons.local_shipping_outlined,
-  //       route: '/organizations/suppliers',
-  //     ),
-  //   ],
-  // ),
-
-  // SidebarItem(
-  //   id: 'users',
-  //   label: 'Usuarios',
-  //   icon: Icons.admin_panel_settings_outlined,
-  //   activeIcon: Icons.admin_panel_settings,
-  //   children: [
-  //     SidebarItem(
-  //       id: 'users-list',
-  //       label: 'Usuarios',
-  //       icon: Icons.person_outline,
-  //       route: '/users/list',
-  //     ),
-  //     SidebarItem(
-  //       id: 'employees',
-  //       label: 'Empleados',
-  //       icon: Icons.badge_outlined,
-  //       route: '/users/employees',
-  //     ),
-  //     SidebarItem(
-  //       id: 'roles',
-  //       label: 'Roles',
-  //       icon: Icons.security_outlined,
-  //       route: '/users/roles',
-  //     ),
-  //   ],
-  // ),
+  SidebarItem(
+    id: 'users',
+    label: 'Usuarios',
+    icon: Icons.admin_panel_settings_outlined,
+    activeIcon: Icons.admin_panel_settings,
+    children: [
+      SidebarItem(
+        id: 'users-list',
+        label: 'Usuarios',
+        icon: Icons.person_outline,
+        route: '/users/list',
+      ),
+      SidebarItem(
+        id: 'employees',
+        label: 'Empleados',
+        icon: Icons.badge_outlined,
+        route: '/users/employees',
+      ),
+      SidebarItem(
+        id: 'roles',
+        label: 'Roles',
+        icon: Icons.security_outlined,
+        route: '/users/roles',
+      ),
+    ],
+  ),
 ];
