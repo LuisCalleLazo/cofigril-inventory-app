@@ -19,9 +19,23 @@ class EmployeeService {
     );
   }
 
-  Future<List<CofiDropdownItem>> getList() {
+  Future<List<CofiDropdownItem>> getList(bool? isUser) {
     return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'employee/list',
+      queryParams: {'isUser': isUser},
+      fromJson: (json) {
+        return CofiDropdownItem.fromJsonList(
+          json as List,
+          idKey: 'id',
+          labelKey: 'name',
+        );
+      },
+    );
+  }
+
+  Future<List<CofiDropdownItem>> getByPersonList() {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'employee/by-person/list',
       fromJson: (json) {
         return CofiDropdownItem.fromJsonList(
           json as List,

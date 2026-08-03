@@ -1,5 +1,6 @@
 import 'package:cofigril_app/services/inventory/product_unit_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
+import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
@@ -19,18 +20,42 @@ class _AssignGlobalUnitMeasureDialogState
   final _formKey = GlobalKey<FormState>();
   final UnitMeasureService _unitMeasureService = UnitMeasureService();
   final ProductUnitService _productUnitService = ProductUnitService();
+  final WarehouseLocationService _warehouseService = WarehouseLocationService();
   final _factorController = TextEditingController();
 
   int? _selectedFromUnitMeasureId;
   int? _selectedToUnitMeasureId;
+  int? _selectedWarehouseId;
 
   List<CofiDropdownItem> _unitMeasures = [];
   bool _loadingUnitMeasures = true;
+
+  List<CofiDropdownItem> _warehouses = [];
+  bool _loadingWarehouses = true;
 
   @override
   void initState() {
     super.initState();
     _loadUnitMeasures();
+    _loadWarehouses();
+  }
+
+  Future<void> _loadWarehouses() async {
+    if (!mounted) return;
+
+    try {
+      final warehouses = await _warehouseService.getList();
+      if (mounted) {
+        setState(() {
+          _warehouses = warehouses;
+          _loadingWarehouses = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingWarehouses = false);
+      }
+    }
   }
 
   Future<void> _loadUnitMeasures() async {
@@ -60,6 +85,7 @@ class _AssignGlobalUnitMeasureDialogState
         fromUnitMeasureId: _selectedFromUnitMeasureId ?? 0,
         toUnitMeasureId: _selectedToUnitMeasureId ?? 0,
         factorToBase: double.parse(_factorController.text),
+        warehouseId: _selectedWarehouseId
       );
     }
   }
@@ -79,6 +105,16 @@ class _AssignGlobalUnitMeasureDialogState
         key: _formKey,
         child: Column(
           children: [
+            CofiDropdownInput(
+              items: _warehouses,
+              prefixIcon: Icons.warehouse,
+              isLoading: _loadingWarehouses,
+              label: 'Selecciona un almacen (Opcional)',
+              onChanged: (id) {
+                setState(() => _selectedWarehouseId = id);
+              },
+            ),
+            const SizedBox(height: 25),
             CofiDropdownInput(
               items: _unitMeasures,
               prefixIcon: Icons.build,

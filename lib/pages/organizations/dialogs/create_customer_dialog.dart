@@ -52,7 +52,7 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
 
   Future<void> _loadEmployees() async {
     try {
-      final data = await _employeeService.getList();
+      final data = await _employeeService.getList(null);
       setState(() {
         _employees = data;
         _isLoadingEmployees = false;

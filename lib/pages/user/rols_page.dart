@@ -1,178 +1,130 @@
+import 'package:cofigril_app/models/security/rol_model.dart';
+import 'package:cofigril_app/pages/user/dialogs/create_rol_dialog.dart';
+import 'package:cofigril_app/services/security/rol_permission_service.dart';
+import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/security/rol_accordion_tile.dart';
 import 'package:flutter/material.dart';
 
-class RolsPage extends StatelessWidget {
+class RolsPage extends StatefulWidget {
   static String name = 'rols_page';
   const RolsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-
-    final roles = [
-      {'name': 'Administrador', 'users': 2, 'desc': 'Acceso total a todos los módulos del sistema.'},
-      {'name': 'Ventas', 'users': 5, 'desc': 'Creación de facturas, pedidos y consultas de stock.'},
-      {'name': 'Encargado Almacén', 'users': 3, 'desc': 'Gestión de inventario, ingresos y despachos.'},
-      {'name': 'Cajero', 'users': 4, 'desc': 'Gestión de cobranzas y pagos a proveedores.'},
-    ];
-
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Roles y Permisos', style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('Configuración de perfiles de acceso', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.file_download_outlined, size: 18),
-                  label: const Text('Reporte'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () => _showRoleDialog(context),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Nuevo Rol'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Expanded(
-              child: Card(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        Container(
-                          color: cs.surfaceContainerLow,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          child: Row(
-                            children: [
-                              _Th('Nombre del Rol', flex: 3),
-                              _Th('Descripción', flex: 4),
-                              _Th('Usuarios Asignados', flex: 2, center: true),
-                              _Th('Acciones', flex: 1, center: true),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        ...roles.asMap().entries.map((entry) {
-                          final i = entry.key;
-                          final r = entry.value;
-
-                          return Column(
-                            children: [
-                              Container(
-                                color: i.isOdd ? cs.surfaceContainerLowest : cs.surface,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 3,
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.shield_outlined, size: 18, color: cs.primary),
-                                          const SizedBox(width: 8),
-                                          Text(r['name'] as String, style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
-                                        ],
-                                      ),
-                                    ),
-                                    Expanded(flex: 4, child: Text(r['desc'] as String, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant))),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Center(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                          decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(12)),
-                                          child: Text('${r['users']} usuarios', style: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w600)),
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 1,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          IconButton(icon: const Icon(Icons.settings_outlined, size: 18), onPressed: () {}, tooltip: 'Permisos'),
-                                          IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () {}),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Divider(height: 1),
-                            ],
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRoleDialog(BuildContext ctx) {
-    showDialog(
-      context: ctx,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Nuevo Rol'),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              TextField(decoration: InputDecoration(labelText: 'Nombre del Rol')),
-              SizedBox(height: 12),
-              TextField(
-                decoration: InputDecoration(labelText: 'Descripción'),
-                maxLines: 3,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Guardar')),
-        ],
-      ),
-    );
-  }
+  State<RolsPage> createState() => _RolsPageState();
 }
 
-class _Th extends StatelessWidget {
-  final String text;
-  final int flex;
-  final bool center;
-  const _Th(this.text, {required this.flex, this.center = false});
+class _RolsPageState extends State<RolsPage> {
+  final RolPermissionService _service = RolPermissionService();
+  List<RolModel> _roles = [];
+  bool _loading = true;
+  String? _error;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    flex: flex,
-    child: Text(
-      text,
-      textAlign: center ? TextAlign.center : TextAlign.left,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+  void initState() {
+    super.initState();
+    _loadRoles();
+  }
+
+  Future<void> _loadRoles() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final roles = await _service.getRoles();
+      if (!mounted) return;
+      setState(() => _roles = roles);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'No se pudieron cargar los roles');
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _openCreateDialog() async {
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (_) => const CreateRolDialog(),
+    );
+
+    if (created == true) {
+      _loadRoles();
+    }
+  }
+
+  Future<void> _deleteRol(int id) async {
+    await _service.deleteRol(id);
+    _loadRoles();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: CofiActionButton(
+                text: "Nuevo Rol",
+                icon: Icons.add,
+                onPressed: _openCreateDialog,
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+      body: RefreshIndicator(onRefresh: _loadRoles, child: _buildBody()),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return ListView(
+        children: [
+          const SizedBox(height: 80),
+          Center(child: Text(_error!)),
+          const SizedBox(height: 16),
+          Center(
+            child: OutlinedButton(
+              onPressed: _loadRoles,
+              child: const Text('Reintentar'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_roles.isEmpty) {
+      return ListView(
+        children: const [
+          SizedBox(height: 80),
+          Center(child: Text('No hay roles registrados')),
+        ],
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _roles.length,
+      itemBuilder: (context, index) {
+        final rol = _roles[index];
+
+        return RolAccordionTile(
+          key: ValueKey(rol.id),
+          rol: rol,
+          onUpdated: _loadRoles,
+          onDeleted: _deleteRol,
+        );
+      },
+    );
+  }
 }
