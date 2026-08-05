@@ -13,6 +13,7 @@ import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -28,26 +29,30 @@ class _ProductsPageState extends State<ProductsPage> {
   final ProductService _productService = ProductService();
   final WarehouseLocationService _warehouseService = WarehouseLocationService();
   final _codeOrNameController = TextEditingController();
+  final _featureController = TextEditingController();
   List<ProductModel> _products = [];
   List<CofiDropdownItem> _warehouses = [];
+  List<String> _features = [];
   bool _isLoading = true;
-  bool _loadingWarehouses = true;
+  bool _loadingFilters = true;
   int? _selectedWarehouse;
   Timer? _debounce;
 
-  Future<void> _loadWarehouses() async {
+  Future<void> _loadFilters() async {
     setState(() {
-      _loadingWarehouses = true;
+      _loadingFilters = true;
     });
 
     if (!mounted) return;
 
     final warehouses = await _warehouseService.getList();
+    final features = await _productService.getFeatures();
 
     if (mounted) {
       setState(() {
         _warehouses = warehouses;
-        _loadingWarehouses = false;
+        _features = features;
+        _loadingFilters = false;
       });
     }
   }
@@ -62,6 +67,7 @@ class _ProductsPageState extends State<ProductsPage> {
     final products = await _productService.getAll(
       _selectedWarehouse,
       _codeOrNameController.text,
+      _featureController.text,
     );
 
     if (mounted) {
@@ -76,7 +82,7 @@ class _ProductsPageState extends State<ProductsPage> {
   void initState() {
     super.initState();
     _loadProducts();
-    _loadWarehouses();
+    _loadFilters();
   }
 
   @override
@@ -125,11 +131,26 @@ class _ProductsPageState extends State<ProductsPage> {
                     child: CofiDropdownInput(
                       items: _warehouses,
                       prefixIcon: Icons.build,
-                      isLoading: _loadingWarehouses,
+                      isLoading: _loadingFilters,
                       label: 'Selecciona un almacen',
                       onChanged: (id) => {
                         setState(() {
                           _selectedWarehouse = id;
+                        }),
+                        _loadProducts(),
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: isNarrow ? double.infinity : 300,
+                    child: CofiDropdownTextInput(
+                      suggestions: _features,
+                      prefixIcon: Icons.title_outlined,
+                      isLoading: _loadingFilters,
+                      label: 'Filtrar un titulo',
+                      onChanged: (value) => {
+                        setState(() {
+                          _featureController.text = value ?? "";
                         }),
                         _loadProducts(),
                       },
@@ -280,8 +301,11 @@ class _ProductsPageState extends State<ProductsPage> {
                         onPressed: (p) async {
                           await showDialog(
                             context: context,
-                            builder: (_) =>
-                                AssignUnitMeasureDialog(productId: p.id),
+                            builder: (_) => AssignUnitMeasureDialog(
+                              productId: p.id,
+                              unitBase: p.unitMeasure,
+                              product: '${p.code} - ${p.name}',
+                            ),
                           );
 
                           await _loadProducts();

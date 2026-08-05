@@ -229,12 +229,12 @@ class _CustomersPageState extends State<CustomersPage> {
                         color: Colors.red,
                         onPressed: _deleteCustomer,
                       ),
-                      AsaTableAction(
-                        label: 'Ver cuenta',
-                        icon: Icons.account_balance,
-                        color: Colors.greenAccent,
-                        onPressed: _deleteCustomer,
-                      ),
+                      // AsaTableAction(
+                      //   label: 'Ver cuenta',
+                      //   icon: Icons.account_balance,
+                      //   color: Colors.greenAccent,
+                      //   onPressed: _deleteCustomer,
+                      // ),
                     ],
                   ),
                 ),

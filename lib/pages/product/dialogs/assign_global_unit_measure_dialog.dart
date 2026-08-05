@@ -85,7 +85,7 @@ class _AssignGlobalUnitMeasureDialogState
         fromUnitMeasureId: _selectedFromUnitMeasureId ?? 0,
         toUnitMeasureId: _selectedToUnitMeasureId ?? 0,
         factorToBase: double.parse(_factorController.text),
-        warehouseId: _selectedWarehouseId
+        warehouseId: _selectedWarehouseId,
       );
     }
   }
@@ -94,7 +94,7 @@ class _AssignGlobalUnitMeasureDialogState
   Widget build(BuildContext context) {
     return CofiDialog(
       title: "Asignar unidad de medida",
-      subtitle: "Asignar de manera global",
+      subtitle: "Asignar de manera global las equivalencias, o por almacen",
       showCloseButton: true,
       onCancel: () => Navigator.pop(context),
       onConfirm: () {
@@ -104,7 +104,23 @@ class _AssignGlobalUnitMeasureDialogState
       child: Form(
         key: _formKey,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // --- Sección: Filtro por almacén ---
+            Text(
+              'Filtrar por almacén',
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Opcional. Si no seleccionas ninguno, la equivalencia se aplicará de forma global.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).hintColor,
+              ),
+            ),
+            const SizedBox(height: 12),
             CofiDropdownInput(
               items: _warehouses,
               prefixIcon: Icons.warehouse,
@@ -114,7 +130,19 @@ class _AssignGlobalUnitMeasureDialogState
                 setState(() => _selectedWarehouseId = id);
               },
             ),
+
             const SizedBox(height: 25),
+            const Divider(),
+            const SizedBox(height: 16),
+
+            // --- Sección: Transformación de unidades ---
+            Text(
+              'Transformación de unidad',
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
             CofiDropdownInput(
               items: _unitMeasures,
               prefixIcon: Icons.build,

@@ -1,4 +1,5 @@
 import 'package:cofigril_app/models/inventory/product_unit_model.dart';
+import 'package:cofigril_app/models/inventory/unit_measure_model.dart';
 import 'package:cofigril_app/services/inventory/product_unit_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/widgets/card/product_unit_card.dart';
@@ -10,7 +11,14 @@ import 'package:flutter/material.dart';
 
 class AssignUnitMeasureDialog extends StatefulWidget {
   final int productId;
-  const AssignUnitMeasureDialog({super.key, required this.productId});
+  final String product;
+  final UnitMeasureModel unitBase;
+  const AssignUnitMeasureDialog({
+    super.key,
+    required this.productId,
+    required this.unitBase,
+    required this.product,
+  });
 
   @override
   State<AssignUnitMeasureDialog> createState() =>
@@ -26,6 +34,7 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
   int? _selectedUnitMeasureId;
 
   List<CofiDropdownItem> _unitMeasures = [];
+  List<CofiDropdownItem> _filteredUnitMeasures = [];
   bool _loadingUnitMeasures = true;
   List<ProductUnitModel> _productUnits = [];
   bool _loadingProductUnits = true;
@@ -33,8 +42,24 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
   @override
   void initState() {
     super.initState();
-    _loadUnitMeasures();
     _loadProductUnits();
+    _loadUnitMeasures();
+  }
+
+  void _filterUnitMeasures() {
+    // Obtener los IDs de las unidades de medida que ya están asignadas
+    final List<int> assignedUnitMeasureIds = [
+      // Añadir la unidad base
+      widget.unitBase.id,
+      // Añadir las unidades de medida ya asignadas
+      ..._productUnits.map((unit) => unit.unitMeasureId),
+    ];
+
+    setState(() {
+      _filteredUnitMeasures = _unitMeasures
+          .where((item) => !assignedUnitMeasureIds.contains(item.id))
+          .toList();
+    });
   }
 
   Future<void> _loadProductUnits() async {
@@ -50,6 +75,7 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
           _productUnits = productUnits;
           _loadingProductUnits = false;
         });
+        _filterUnitMeasures();
       }
     } catch (e) {
       if (mounted) {
@@ -69,6 +95,10 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
           _unitMeasures = unitMeasures;
           _loadingUnitMeasures = false;
         });
+
+        if (!_loadingProductUnits) {
+          _filterUnitMeasures();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -84,6 +114,7 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
         setState(() {
           _productUnits.removeWhere((u) => u.id == unit.id);
         });
+        _filterUnitMeasures();
       }
     } catch (e) {
       // TODO: mostrar snackbar/error
@@ -114,7 +145,7 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
   Widget build(BuildContext context) {
     return CofiDialog(
       title: "Asignar unidad de medida",
-      subtitle: "Asigna el valor de una unidad de medida base a otra",
+      subtitle: "Asigna la equivalencia del producto: ${widget.product}",
       maxWidth: 700,
 
       showCloseButton: true,
@@ -138,7 +169,21 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
               child: Column(
                 children: [
                   CofiDropdownInput(
-                    items: _unitMeasures,
+                    items: [
+                      CofiDropdownItem(
+                        id: 1,
+                        label:
+                            '${widget.unitBase.name} - ${widget.unitBase.abbreviation}',
+                      ),
+                    ],
+                    prefixIcon: Icons.build,
+                    label: 'Unidad de medida base',
+                    initialValue: 1,
+                    enabled: false,
+                  ),
+                  const SizedBox(height: 25),
+                  CofiDropdownInput(
+                    items: _filteredUnitMeasures,
                     prefixIcon: Icons.build,
                     isLoading: _loadingUnitMeasures,
                     label: 'Selecciona una unidad de medida',
@@ -151,7 +196,7 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
                   CofiTextInput(
                     prefixIcon: Icons.straighten,
                     keyboardType: TextInputType.number,
-                    labelText: "Valor convertido",
+                    labelText: "Equivalencia",
                     controller: _factorController,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -180,6 +225,7 @@ class _AssignUnitMeasureDialogState extends State<AssignUnitMeasureDialog> {
                         return ProductUnitCard(
                           productUnit: unit,
                           onDelete: () => _deleteProductUnit(unit),
+                          unitBase: widget.unitBase.abbreviation,
                         );
                       },
                     ),

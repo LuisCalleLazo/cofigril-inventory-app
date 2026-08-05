@@ -99,15 +99,15 @@ class _UsersPageState extends State<UsersPage> {
                       : u.roles.map((r) => r.name).join(', '),
                   sortValue: (u) => u.roles.length,
                 ),
-                AsaTableColumn(
-                  key: 'online',
-                  label: 'Estado',
-                  align: TextAlign.center,
-                  valueGetter: (u) => u.online ? 'Conectado' : 'Desconectado',
-                  backgroundColorGetter: (u) =>
-                      u.online ? Colors.green.shade100 : Colors.grey.shade200,
-                  sortValue: (u) => u.online.toString(),
-                ),
+                // AsaTableColumn(
+                //   key: 'online',
+                //   label: 'Estado',
+                //   align: TextAlign.center,
+                //   valueGetter: (u) => u.online ? 'Conectado' : 'Desconectado',
+                //   backgroundColorGetter: (u) =>
+                //       u.online ? Colors.green.shade100 : Colors.grey.shade200,
+                //   sortValue: (u) => u.online.toString(),
+                // ),
               ],
               actions: [
                 AsaTableAction(

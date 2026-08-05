@@ -9,12 +9,14 @@ class ProductService {
   Future<List<ProductModel>> getAll(
     int? warehouseLocationId,
     String? codeOrName,
+    String? feature,
   ) {
     return _baseService.get<List<ProductModel>>(
       endpoint: 'product',
       queryParams: {
         'codeOrName': codeOrName,
         'warehouseId': warehouseLocationId,
+        'feature': feature,
       },
       fromJson: (json) {
         return (json as List)

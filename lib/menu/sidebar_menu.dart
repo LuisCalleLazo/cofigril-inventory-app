@@ -28,12 +28,12 @@ final List<SidebarItem> sidebarMenu = [
         icon: Icons.warehouse_outlined,
         route: '/inventory/warehouses',
       ),
-      SidebarItem(
-        id: 'stock-movements',
-        label: 'Movimientos de almacén',
-        icon: Icons.swap_horiz,
-        route: '/inventory/movements',
-      ),
+      // SidebarItem(
+      //   id: 'stock-movements',
+      //   label: 'Movimientos de almacén',
+      //   icon: Icons.swap_horiz,
+      //   route: '/inventory/movements',
+      // ),
     ],
   ),
 
@@ -106,7 +106,7 @@ final List<SidebarItem> sidebarMenu = [
   //   ],
   // ),
   SidebarItem(
-    id: 'organizations',  
+    id: 'organizations',
     label: 'Organizaciones',
     icon: Icons.business_outlined,
     activeIcon: Icons.business,
