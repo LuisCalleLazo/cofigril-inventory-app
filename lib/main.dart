@@ -1,5 +1,6 @@
 import 'package:cofigril_app/provider/theme_mode_provider.dart';
 import 'package:cofigril_app/router/app_router.dart';
+import 'package:cofigril_app/services/session_service.dart';
 import 'package:cofigril_app/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,10 @@ Future<void> main() async {
   if (!kIsWeb) {
     await dotenv.load(fileName: ".env");
   }
-  
+
+  // Iniciar el monitor de inactividad (30 min por defecto)
+  SessionService.instance.startInactivityTimer();
+
   runApp(const ProviderScope(child: MyApp()));
 }
 

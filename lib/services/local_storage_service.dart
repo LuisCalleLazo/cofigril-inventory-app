@@ -5,6 +5,7 @@ class LocalStorageService {
   static const _kAccessToken = 'asa_access_token';
   static const _kRefreshToken = 'asa_refresh_token';
   static const _kUserJson = 'asa_user_json';
+  static const _kLastActivity = 'asa_last_activity';
 
   // ── Auth ──────────────────────────────────────────────────────────────────
 
@@ -17,6 +18,11 @@ class LocalStorageService {
     await prefs.setString(_kAccessToken, accessToken);
     await prefs.setString(_kRefreshToken, refreshToken);
     await prefs.setString(_kUserJson, userJson);
+    // Registrar actividad al iniciar sesión
+    await prefs.setInt(
+      _kLastActivity,
+      DateTime.now().millisecondsSinceEpoch,
+    );
   }
 
   static Future<bool> isAuthenticated() async {
@@ -64,5 +70,32 @@ class LocalStorageService {
     await prefs.remove(_kAccessToken);
     await prefs.remove(_kRefreshToken);
     await prefs.remove(_kUserJson);
+    await prefs.remove(_kLastActivity);
+  }
+
+  // ── Actividad / Inactividad ───────────────────────────────────────────────
+
+  /// Registra el momento actual como última actividad del usuario.
+  static Future<void> saveLastActivity() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      _kLastActivity,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  /// Retorna la fecha de la última actividad registrada.
+  static Future<DateTime?> getLastActivity() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_kLastActivity);
+    if (ms == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  /// Retorna `true` si el usuario lleva más de [timeout] sin actividad.
+  static Future<bool> isSessionExpiredByInactivity(Duration timeout) async {
+    final lastActivity = await getLastActivity();
+    if (lastActivity == null) return false;
+    return DateTime.now().difference(lastActivity) > timeout;
   }
 }

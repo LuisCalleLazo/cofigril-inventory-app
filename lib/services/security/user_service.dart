@@ -39,7 +39,7 @@ class UserService {
   Future<bool> updatePassword({required int id, required String password}) {
     return _baseService.put<bool>(
       endpoint: 'user/password/$id',
-      data: password,
+      data: {'password': password},
       fromJson: (_) => true,
     );
   }

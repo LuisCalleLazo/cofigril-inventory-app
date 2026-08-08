@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cofigril_app/menu/sidebar_menu.dart';
 import 'package:cofigril_app/pages/dashboard_page.dart';
 import 'package:cofigril_app/pages/login_page.dart';
@@ -9,18 +10,60 @@ import 'package:cofigril_app/router/purchases_routes.dart';
 import 'package:cofigril_app/router/sales_routes.dart';
 import 'package:cofigril_app/router/users_routes.dart';
 import 'package:cofigril_app/services/local_storage_service.dart';
+import 'package:cofigril_app/services/session_service.dart';
 import 'package:cofigril_app/widgets/layout/desktop_layout.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+/// Notifier que escucha eventos del [SessionService] y fuerza al router
+/// a re-evaluar el redirect cuando la sesión expira.
+class _SessionNotifier extends ChangeNotifier {
+  _SessionNotifier() {
+    _subscription = SessionService.instance.events.listen((event) {
+      if (event == SessionEvent.expiredByInactivity ||
+          event == SessionEvent.expiredByAuthError) {
+        notifyListeners();
+      }
+    });
+  }
+
+  late final StreamSubscription<SessionEvent> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
+final _sessionNotifier = _SessionNotifier();
+
 final appRouter = GoRouter(
   initialLocation: '/login',
+  refreshListenable: _sessionNotifier,
   redirect: (context, state) async {
     final isAuth = await LocalStorageService.isAuthenticated();
     final isLoginRoute = state.matchedLocation == '/login';
+
+    // 1. Sin token → login
     if (!isAuth && !isLoginRoute) return '/login';
+
+    // 2. Con token: verificar inactividad
+    if (isAuth) {
+      final expired = await LocalStorageService.isSessionExpiredByInactivity(
+        SessionService.defaultInactivityTimeout,
+      );
+      if (expired) {
+        await LocalStorageService.clearSession();
+        if (!isLoginRoute) return '/login';
+        return null;
+      }
+    }
+
+    // 3. Autenticado y no en login → dejar pasar
     if (isAuth && isLoginRoute) return '/';
+
     return null;
   },
 
@@ -42,6 +85,7 @@ final appRouter = GoRouter(
                   onToggleTheme: () =>
                       ref.read(themeModeProvider.notifier).toggle(),
                   onLogout: () async {
+                    SessionService.instance.stopTimer();
                     await LocalStorageService.clearSession();
                     if (context.mounted) context.go('/login');
                   },
