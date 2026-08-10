@@ -82,15 +82,6 @@ class _UsersPageState extends State<UsersPage> {
                   sortValue: (u) => u.name,
                 ),
                 AsaTableColumn(
-                  key: 'person',
-                  label: 'Empleado',
-                  align: TextAlign.center,
-                  valueGetter: (u) =>
-                      '${u.person.firstNameDad} ${u.person.lastNameDad}',
-                  sortValue: (u) =>
-                      '${u.person.firstNameDad} ${u.person.lastNameDad}',
-                ),
-                AsaTableColumn(
                   key: 'roles',
                   label: 'Roles',
                   align: TextAlign.center,

@@ -60,13 +60,12 @@ class _CreateSingleUserDialogState extends State<CreateSingleUserDialog> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_selectedPersonId == null) return;
 
     await _userService.createSingle(
       name: _nameController.text.trim(),
       ip: _ipController.text.trim(),
       password: _passwordController.text,
-      personId: _selectedPersonId!,
+      personId: _selectedPersonId,
       roles: _selectedRoleIds.toList(),
     );
   }
@@ -91,7 +90,6 @@ class _CreateSingleUserDialogState extends State<CreateSingleUserDialog> {
               prefixIcon: Icons.badge_outlined,
               isLoading: _loadingEmployees,
               label: 'Selecciona un empleado',
-              validator: (v) => v == null ? 'Campo requerido' : null,
               onChanged: (id) => setState(() => _selectedPersonId = id),
             ),
             const SizedBox(height: 16),

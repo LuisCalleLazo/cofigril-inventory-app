@@ -74,7 +74,7 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
   Future<void> _removeRole(RolUserModel rol) async {
     setState(() => _saving = true);
     try {
-      await _userRolService.remove(rol.id);
+      await _userRolService.remove(rolId: rol.id, userId: widget.user.id);
       setState(() => _roles.removeWhere((r) => r.id == rol.id));
     } catch (e) {
       if (mounted) {
@@ -118,7 +118,7 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
               ),
             ],
           ),
-          const SizedBox(height: 15,),
+          const SizedBox(height: 15),
           const Divider(),
           if (_roles.isEmpty)
             const Padding(

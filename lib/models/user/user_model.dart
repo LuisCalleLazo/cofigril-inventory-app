@@ -8,7 +8,7 @@ class UserModel {
   final String ip;
   final bool online;
   final DateTime lastConnection;
-  final PersonModel person;
+  final PersonModel? person;
   final List<RolUserModel> roles;
 
   UserModel({
@@ -17,7 +17,7 @@ class UserModel {
     required this.ip,
     required this.online,
     required this.lastConnection,
-    required this.person,
+    this.person,
     required this.roles,
   });
 
@@ -28,11 +28,13 @@ class UserModel {
       ip: json['ip'] as String,
       online: json['online'] as bool? ?? false,
       lastConnection: DateTime.parse(json['lastConnection'] as String),
-      person: PersonModel.fromJson(json['person'] as Map<String, dynamic>),
+      person: json['person'] != null
+          ? PersonModel.fromJson(json['person'] as Map<String, dynamic>)
+          : null,
       roles: json['roles'] != null
           ? (json['roles'] as List)
-              .map((e) => RolUserModel.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map((e) => RolUserModel.fromJson(e as Map<String, dynamic>))
+                .toList()
           : [],
     );
   }

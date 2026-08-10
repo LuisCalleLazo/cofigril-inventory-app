@@ -11,9 +11,9 @@ class UserRolService {
     );
   }
 
-  Future<bool> remove(int id) {
+  Future<bool> remove({required int userId, required int rolId}) {
     return _baseService.delete<bool>(
-      endpoint: 'user-rol/$id',
+      endpoint: 'user-rol/remove/$userId/$rolId',
       fromJson: (_) => true,
     );
   }

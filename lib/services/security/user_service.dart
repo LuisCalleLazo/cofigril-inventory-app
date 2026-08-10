@@ -20,7 +20,7 @@ class UserService {
     required String name,
     required String ip,
     required String password,
-    required int personId,
+    int? personId,
     required List<int> roles,
   }) {
     return _baseService.post<UserModel>(
