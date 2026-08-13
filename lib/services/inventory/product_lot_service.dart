@@ -1,0 +1,76 @@
+import 'package:cofigril_app/models/inventory/product_lot_model.dart';
+import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
+
+class ProductLotService {
+  ProductLotService();
+
+  final BaseService _baseService = BaseService();
+
+  /// Crea un lote de producto. Quantity se envía en 0 por defecto al registrar.
+  Future<ProductLotModel> createLot({
+    required String lotNumber,
+    required int productId,
+    required int unitMeasureId,
+    required int warehouseLocationId,
+    double quantity = 0,
+    DateTime? manufacturingDate,
+    DateTime? expirationDate,
+  }) {
+    return _baseService.post<ProductLotModel>(
+      endpoint: 'product-lot',
+      data: {
+        'lotNumber': lotNumber,
+        'quantity': quantity,
+        'productId': productId,
+        'unitMeasureId': unitMeasureId,
+        'warehouseLocationId': warehouseLocationId,
+        if (manufacturingDate != null)
+          'manufacturingDate': manufacturingDate.toIso8601String(),
+        if (expirationDate != null)
+          'expirationDate': expirationDate.toIso8601String(),
+      },
+      fromJson: (json) => ProductLotModel.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  /// Lista de lotes como dropdown, filtrados por producto.
+  Future<List<CofiDropdownItem>> getListByProduct(int productId) {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'product-lot/list/$productId',
+      fromJson: (json) => CofiDropdownItem.fromJsonList(
+        json as List,
+        idKey: 'id',
+        labelKey: 'name',
+      ),
+    );
+  }
+
+  /// Crea un bulto/partida asociado a un lote.
+  Future<ProductPackageModel> createPackage({
+    required String packageNumber,
+    required int productLotId,
+  }) {
+    return _baseService.post<ProductPackageModel>(
+      endpoint: 'product-lot/package',
+      data: {
+        'packageNumber': packageNumber,
+        'productLotId': productLotId,
+      },
+      fromJson: (json) =>
+          ProductPackageModel.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  /// Lista de bultos/partidas como dropdown, filtrados por lote.
+  Future<List<CofiDropdownItem>> getPackageListByLot(int productLotId) {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'product-lot/package/list/$productLotId',
+      fromJson: (json) => CofiDropdownItem.fromJsonList(
+        json as List,
+        idKey: 'id',
+        labelKey: 'name',
+      ),
+    );
+  }
+}

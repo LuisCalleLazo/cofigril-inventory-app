@@ -56,6 +56,20 @@ class UnitMeasureService {
     );
   }
 
+  /// Retorna solo la abreviatura como etiqueta. Útil en la tabla de ítems.
+  Future<List<CofiDropdownItem>> getListAbbreviation() {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'product/unit-measure/list-abbreviation',
+      fromJson: (json) {
+        return CofiDropdownItem.fromJsonList(
+          json as List,
+          idKey: 'id',
+          labelKey: 'name',
+        );
+      },
+    );
+  }
+
   Future<void> delete(int id) async {
     await _baseService.delete<bool>(
       endpoint: 'product/unit-measure/$id',

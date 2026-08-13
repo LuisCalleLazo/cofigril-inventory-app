@@ -1,4 +1,5 @@
 import 'package:cofigril_app/models/business/supplier_model.dart';
+import 'package:cofigril_app/models/dropdown_option_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 
 class SupplierService {
@@ -64,6 +65,17 @@ class SupplierService {
     await _baseService.delete<bool>(
       endpoint: 'supplier/$id',
       fromJson: (_) => true,
+    );
+  }
+
+  Future<List<DropdownOptionModel>> getList() {
+    return _baseService.get<List<DropdownOptionModel>>(
+      endpoint: 'supplier/list',
+      fromJson: (json) {
+        return (json as List)
+            .map((e) => DropdownOptionModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      },
     );
   }
 }

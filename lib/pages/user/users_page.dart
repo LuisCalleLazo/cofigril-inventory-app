@@ -1,6 +1,7 @@
 import 'package:cofigril_app/models/user/user_model.dart';
 import 'package:cofigril_app/pages/user/dialogs/change_password_dialog.dart';
 import 'package:cofigril_app/pages/user/dialogs/create_single_user_dialog.dart';
+import 'package:cofigril_app/pages/user/dialogs/edit_user_dialog.dart';
 import 'package:cofigril_app/pages/user/dialogs/manage_user_roles_dialog.dart';
 import 'package:cofigril_app/services/security/user_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
@@ -120,6 +121,17 @@ class _UsersPageState extends State<UsersPage> {
                       context: context,
                       builder: (_) => ChangePasswordDialog(userId: u.id),
                     );
+                  },
+                ),
+                AsaTableAction(
+                  label: 'Editar',
+                  icon: Icons.edit_attributes,
+                  onPressed: (u) async {
+                    await showDialog(
+                      context: context,
+                      builder: (_) => EditUserDialog(user: u),
+                    );
+                    await _loadUsers();
                   },
                 ),
                 AsaTableAction(

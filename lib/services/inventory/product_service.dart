@@ -1,10 +1,22 @@
 import 'package:cofigril_app/models/inventory/product_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 class ProductService {
   ProductService();
 
   final BaseService _baseService = BaseService();
+
+  Future<List<CofiDropdownItem>> getList() {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'product/list',
+      fromJson: (json) => CofiDropdownItem.fromJsonList(
+        json as List,
+        idKey: 'id',
+        labelKey: 'name',
+      ),
+    );
+  }
 
   Future<List<ProductModel>> getAll(
     int? warehouseLocationId,

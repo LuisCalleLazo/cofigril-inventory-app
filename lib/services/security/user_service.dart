@@ -44,6 +44,18 @@ class UserService {
     );
   }
 
+  Future<bool> updateUser({
+    required int id,
+    int? personId,
+    required String name,
+  }) {
+    return _baseService.put<bool>(
+      endpoint: 'user/$id',
+      data: {'name': name, "personId": personId},
+      fromJson: (_) => true,
+    );
+  }
+
   Future<void> delete(int id) async {
     await _baseService.delete<bool>(
       endpoint: 'user/$id',
