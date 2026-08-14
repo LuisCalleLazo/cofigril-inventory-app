@@ -26,11 +26,12 @@ class ProductLotService {
         'unitMeasureId': unitMeasureId,
         'warehouseLocationId': warehouseLocationId,
         if (manufacturingDate != null)
-          'manufacturingDate': manufacturingDate.toIso8601String(),
+          'manufacturingDate': manufacturingDate.toUtc().toIso8601String(),
         if (expirationDate != null)
-          'expirationDate': expirationDate.toIso8601String(),
+          'expirationDate': expirationDate.toUtc().toIso8601String(),
       },
-      fromJson: (json) => ProductLotModel.fromJson(json as Map<String, dynamic>),
+      fromJson: (json) =>
+          ProductLotModel.fromJson(json as Map<String, dynamic>),
     );
   }
 
@@ -53,10 +54,7 @@ class ProductLotService {
   }) {
     return _baseService.post<ProductPackageModel>(
       endpoint: 'product-lot/package',
-      data: {
-        'packageNumber': packageNumber,
-        'productLotId': productLotId,
-      },
+      data: {'packageNumber': packageNumber, 'productLotId': productLotId},
       fromJson: (json) =>
           ProductPackageModel.fromJson(json as Map<String, dynamic>),
     );
