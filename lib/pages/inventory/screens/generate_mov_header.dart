@@ -11,9 +11,9 @@ class MovHeaderForm extends StatelessWidget {
   // Controllers
   final TextEditingController numberController;
   final TextEditingController exchangeRateController;
-  final TextEditingController invoiceNumberController;
   final TextEditingController descriptionController;
   final TextEditingController creditDaysController;
+  final TextEditingController refMovController;
 
   // Estado de la cabecera
   final DateTime date;
@@ -25,7 +25,6 @@ class MovHeaderForm extends StatelessWidget {
   final List<CofiDropdownItem> warehouses;
   final List<CofiDropdownItem> suppliers;
   final List<CofiDropdownItem> customers;
-  final List<CofiDropdownItem> employees;
   final List<CofiDropdownItem> paymentOptions;
 
   // Flags del tipo de comprobante
@@ -40,13 +39,11 @@ class MovHeaderForm extends StatelessWidget {
   final ValueChanged<int?> onSupplierChanged;
   final ValueChanged<int?> onCustomerChanged;
   final ValueChanged<int?> onPaymentTypeChanged;
-  final ValueChanged<int?> onEmployeeChanged;
 
   const MovHeaderForm({
     super.key,
     required this.numberController,
     required this.exchangeRateController,
-    required this.invoiceNumberController,
     required this.descriptionController,
     required this.creditDaysController,
     required this.date,
@@ -56,7 +53,6 @@ class MovHeaderForm extends StatelessWidget {
     required this.warehouses,
     required this.suppliers,
     required this.customers,
-    required this.employees,
     required this.paymentOptions,
     required this.isIncome,
     required this.isEgress,
@@ -67,7 +63,7 @@ class MovHeaderForm extends StatelessWidget {
     required this.onSupplierChanged,
     required this.onCustomerChanged,
     required this.onPaymentTypeChanged,
-    required this.onEmployeeChanged,
+    required this.refMovController,
   });
 
   @override
@@ -190,7 +186,7 @@ class MovHeaderForm extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: CofiTextInput(
-              controller: invoiceNumberController,
+              controller: refMovController,
               labelText: 'Nro. Factura',
               prefixIcon: Icons.receipt_outlined,
             ),
@@ -247,15 +243,6 @@ class MovHeaderForm extends StatelessWidget {
                     ],
                   )
                 : const SizedBox.shrink(),
-          ),
-          Expanded(
-            child: CofiDropdownInput(
-              isLoading: isInitLoading,
-              items: employees,
-              label: 'Vendedor',
-              prefixIcon: Icons.badge_outlined,
-              onChanged: onEmployeeChanged,
-            ),
           ),
         ],
       ],

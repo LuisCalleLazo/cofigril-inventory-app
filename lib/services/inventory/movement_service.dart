@@ -1,4 +1,11 @@
+import 'package:cofigril_app/models/inventory/movement_model.dart';
+
 import '../base_service.dart';
+
+// ─── Mapa de forma de pago ──────────────────────────────────────────────────
+// El backend espera la cadena 'CONTADO' o 'CREDITO'; en el frontend
+// se maneja como 1 = Al contado, 2 = A crédito.
+const _paymentMethodMap = {1: 'CONTADO', 2: 'CREDITO'};
 
 class MovementService {
   MovementService();
@@ -10,11 +17,60 @@ class MovementService {
       fromJson: (json) => json as int,
     );
   }
-  
+
   Future<double> getExchangeRate() {
     return _baseService.get<double>(
       endpoint: 'movement/exchange-rate',
       fromJson: (json) => (json as num).toDouble(),
+    );
+  }
+
+  Future<List<MovementModel>> getMovements() {
+    return _baseService.get<List<MovementModel>>(
+      endpoint: 'movement',
+      fromJson: (json) {
+        return (json as List)
+            .map((e) => MovementModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      },
+    );
+  }
+
+  /// Crea un movimiento (ingreso, egreso o traspaso).
+  ///
+  /// - [paymentTypeId]: 1 = Contado, 2 = Crédito. Puede ser nulo en traspasos.
+  /// - [personId]: id del proveedor (ingresos) o cliente (egresos).
+  ///   Puede ser nulo en traspasos.
+  /// - [details]: lista de ítems mapeados al DTO del backend.
+  Future<int> createMovement({
+    required DateTime documentDate,
+    required int number,
+    required int voucherTypeId,
+    required double exchangeRate,
+    required String? reason,
+    required int? refMov,
+    int? paymentTypeId,
+    int? creditDays,
+    int? personId,
+    required List<Map<String, dynamic>> details,
+  }) {
+    return _baseService.post<int>(
+      endpoint: 'movement',
+      data: {
+        'documentDate': documentDate.toUtc().toIso8601String(),
+        'number': number,
+        'voucherTypeId': voucherTypeId,
+        'exchangeRate': exchangeRate,
+        'reason': reason,
+        'refMovement': refMov,
+        'paymentMethod': paymentTypeId != null
+            ? _paymentMethodMap[paymentTypeId]
+            : null,
+        'creditDays': creditDays ?? 0,
+        'personId': personId ?? 0,
+        'details': details,
+      },
+      fromJson: (json) => 1,
     );
   }
 }

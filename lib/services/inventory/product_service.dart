@@ -96,12 +96,19 @@ class ProductService {
     );
   }
 
-  Future<List<String>> getFeatures() {
-    return _baseService.get<List<String>>(
+  Future<List<String>> getFeatures() async {
+    return await _baseService.get<List<String>>(
       endpoint: 'product/features',
       fromJson: (json) {
         return (json as List).map((e) => e.toString()).toList();
       },
+    );
+  }
+
+  Future<int> getUnitMeasureByProduct(int productId) async {
+    return await _baseService.get<int>(
+      endpoint: 'product/unit-measure/$productId',
+      fromJson: (json) => json as int,
     );
   }
 }

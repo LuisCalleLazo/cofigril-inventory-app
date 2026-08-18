@@ -170,13 +170,13 @@ class _LoginPageState extends State<LoginPage>
                               children: [
                                 TextFormField(
                                   controller: _emailCtrl,
-                                  keyboardType: TextInputType.emailAddress,
+                                  keyboardType: TextInputType.text,
                                   decoration: const InputDecoration(
-                                    labelText: 'Correo electrónico',
-                                    prefixIcon: Icon(Icons.email_outlined),
+                                    labelText: 'Usuario',
+                                    prefixIcon: Icon(Icons.person),
                                   ),
                                   validator: (v) => (v == null || v.isEmpty)
-                                      ? 'Ingresa tu correo'
+                                      ? 'Ingresa tu usuario'
                                       : null,
                                 ),
                                 const SizedBox(height: 40),

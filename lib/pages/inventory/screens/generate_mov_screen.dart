@@ -5,7 +5,6 @@ import 'package:cofigril_app/pages/inventory/screens/generate_mov_items_table.da
 import 'package:cofigril_app/pages/inventory/screens/generate_mov_widgets.dart';
 import 'package:cofigril_app/models/mov_item_model.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
-import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/business/supplier_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/services/inventory/product_lot_service.dart';
@@ -30,7 +29,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   final _warehouseService = WarehouseLocationService();
   final _supplierService = SupplierService();
   final _customerService = CustomerService();
-  final _employeeService = EmployeeService();
   final _productService = ProductService();
   final _unitMeasureService = UnitMeasureService();
   final _lotService = ProductLotService();
@@ -38,7 +36,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   // ── Controllers cabecera ──────────────────────────────────────────────
   final _numberController = TextEditingController();
   final _exchangeRateController = TextEditingController();
-  final _invoiceNumberController = TextEditingController();
+  final _refMovController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _creditDaysController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -47,15 +45,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   DateTime _date = DateTime.now();
   int? _voucherTypeId;
   int? _warehouseId;
-  // ignore: unused_field — se usará en el submit
   int? _supplierId;
-  // ignore: unused_field
   int? _customerId;
-  // ignore: unused_field
-  int? _employeeId;
   int? _paymentTypeId;
   VoucherTypeModel? _selectedVoucherType;
   bool _includePrices = false;
+  bool _isSubmitting = false;
 
   // ── Listas para dropdowns ──────────────────────────────────────────────
   bool _isInitLoading = true;
@@ -64,7 +59,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   List<CofiDropdownItem> _warehouses = [];
   List<CofiDropdownItem> _suppliers = [];
   List<CofiDropdownItem> _customers = [];
-  List<CofiDropdownItem> _employees = [];
   List<CofiDropdownItem> _products = [];
   List<CofiDropdownItem> _unitMeasures = [];
 
@@ -96,7 +90,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   void dispose() {
     _numberController.dispose();
     _exchangeRateController.dispose();
-    _invoiceNumberController.dispose();
+    _refMovController.dispose();
     _descriptionController.dispose();
     _creditDaysController.dispose();
     for (final item in _items) {
@@ -114,7 +108,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _warehouseService.getList(),
         _supplierService.getList(),
         _customerService.getList(),
-        _employeeService.getList(null),
         _productService.getList(),
         _unitMeasureService.getListAbbreviation(),
       ]);
@@ -140,9 +133,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             .map((c) => CofiDropdownItem(id: c.id, label: c.name))
             .toList();
 
-        _employees = results[5] as List<CofiDropdownItem>;
-        _products = results[6] as List<CofiDropdownItem>;
-        _unitMeasures = results[7] as List<CofiDropdownItem>;
+        _products = results[5] as List<CofiDropdownItem>;
+        _unitMeasures = results[6] as List<CofiDropdownItem>;
         _isInitLoading = false;
       });
     } catch (e) {
@@ -209,6 +201,83 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     }
   }
 
+  /// Carga la unidad de medida por defecto del producto y la asigna al ítem.
+  Future<void> _loadUnitMeasureForItem(int idx) async {
+    final item = _items[idx];
+    if (item.productId == null) return;
+    try {
+      final unitMeasureId = await _productService.getUnitMeasureByProduct(
+        item.productId!,
+      );
+      if (mounted) setState(() => item.unitMeasureId = unitMeasureId);
+    } catch (_) {}
+  }
+
+  // ── Enviar movimiento ───────────────────────────────────────────────
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_voucherTypeId == null) {
+      _showError('Selecciona el tipo de movimiento.');
+      return;
+    }
+
+    // personId: proveedor en ingresos, cliente en egresos, 0 en traspasos
+    final personId = _isIncome
+        ? _supplierId
+        : _isEgress
+        ? _customerId
+        : null;
+
+    // Construir detalles
+    final details = _items.map((item) {
+      return {
+        'quantity': item.quantity,
+        'amount': item.cost,
+        'description': _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        'unitMeasureId': item.unitMeasureId,
+        'productLotId': item.lotId ?? 0,
+        'productPackageId': item.packageId ?? 0,
+      };
+    }).toList();
+
+    final exchangeRate =
+        double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
+        1.0;
+    final refMov = int.tryParse(_refMovController.text);
+    setState(() => _isSubmitting = true);
+    try {
+      await _movService.createMovement(
+        documentDate: _date,
+        number: int.tryParse(_numberController.text) ?? 0,
+        voucherTypeId: _voucherTypeId!,
+        exchangeRate: exchangeRate,
+        reason: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        paymentTypeId: _paymentTypeId,
+        creditDays: int.tryParse(_creditDaysController.text),
+        personId: personId,
+        details: details,
+        refMov: refMov,
+      );
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) _showError('Error al registrar: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   // ── BUILD ──────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -217,11 +286,15 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         title: const Text('Generar movimiento'),
         actions: [
           FilledButton.icon(
-            onPressed: () {
-              /* TODO: submit */
-            },
-            icon: const Icon(Icons.save_outlined, size: 18),
-            label: const Text('Registrar'),
+            onPressed: _isSubmitting ? null : _submit,
+            icon: _isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_outlined, size: 18),
+            label: Text(_isSubmitting ? 'Registrando...' : 'Registrar'),
           ),
           const SizedBox(width: 12),
         ],
@@ -238,7 +311,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
               child: MovHeaderForm(
                 numberController: _numberController,
                 exchangeRateController: _exchangeRateController,
-                invoiceNumberController: _invoiceNumberController,
+                refMovController: _refMovController,
                 descriptionController: _descriptionController,
                 creditDaysController: _creditDaysController,
                 date: _date,
@@ -248,7 +321,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                 warehouses: _warehouses,
                 suppliers: _suppliers,
                 customers: _customers,
-                employees: _employees,
                 paymentOptions: _paymentOptions,
                 isIncome: _isIncome,
                 isEgress: _isEgress,
@@ -267,7 +339,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                 onSupplierChanged: (v) => setState(() => _supplierId = v),
                 onCustomerChanged: (v) => setState(() => _customerId = v),
                 onPaymentTypeChanged: (v) => setState(() => _paymentTypeId = v),
-                onEmployeeChanged: (v) => setState(() => _employeeId = v),
               ),
             ),
             const SizedBox(height: 16),
@@ -293,13 +364,17 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                 setState(() {
                   final item = _items[idx];
                   item.productId = v;
+                  item.unitMeasureId = null; // se resolverá automáticamente
                   item.lotId = null;
                   item.lotNumber = null;
                   item.lots = [];
                   item.packageId = null;
                   item.packages = [];
                 });
-                if (v != null) _loadLots(idx);
+                if (v != null) {
+                  _loadLots(idx);
+                  _loadUnitMeasureForItem(idx);
+                }
               },
               onLotChanged: (idx, v, label) {
                 setState(() {

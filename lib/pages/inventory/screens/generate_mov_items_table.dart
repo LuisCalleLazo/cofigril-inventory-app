@@ -302,13 +302,14 @@ class MovItemsTable extends StatelessWidget {
                 : _buildPackageDropdown(idx, item),
           ),
           const SizedBox(width: 8),
-          // Unidad de medida
+          // Unidad de medida (se autoselecciona al elegir producto)
           Expanded(
             flex: 1,
             child: CofiDropdownInput(
               isLoading: isInitLoading,
               items: unitMeasures,
               label: 'U.M.',
+              initialValue: item.unitMeasureId,
               onChanged: (v) => onUnitMeasureChanged(idx, v),
             ),
           ),
