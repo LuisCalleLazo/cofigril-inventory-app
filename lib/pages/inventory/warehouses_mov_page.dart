@@ -100,71 +100,67 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
               ),
             ],
           ),
+          SizedBox(height: 30),
           _isLoading
               ? const Center(child: CircularProgressIndicator())
-              : Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: AsaTable<MovementModel>(
-                      data: _movements,
-                      idGetter: (p) => p.id,
-                      columns: [
-                        AsaTableColumn(
-                          key: 'number',
-                          label: 'Numero',
-                          align: TextAlign.center,
-                          valueGetter: (p) => p.number.toString(),
-                          sortValue: (p) => p.number,
-                        ),
-                        AsaTableColumn(
-                          key: 'reason',
-                          label: 'Observaciones',
-                          align: TextAlign.center,
-                          valueGetter: (p) => p.reason,
-                          sortValue: (p) => p.reason,
-                        ),
-                        AsaTableColumn(
-                          key: 'documentDate',
-                          label: 'Fecha de documento',
-                          align: TextAlign.center,
-                          valueGetter: (p) => p.documentDate,
-                          sortValue: (p) => p.documentDate,
-                        ),
-                        AsaTableColumn(
-                          key: 'voucherType',
-                          label: 'Tipo de documento',
-                          align: TextAlign.center,
-                          valueGetter: (p) => p.voucherType,
-                          sortValue: (p) => p.voucherType,
-                        ),
-                        AsaTableColumn(
-                          key: 'employee',
-                          label: 'Empleado',
-                          align: TextAlign.center,
-                          valueGetter: (p) => p.employee,
-                          sortValue: (p) => p.employee,
-                        ),
-                      ],
-                      actions: [
-                        // AsaTableAction(
-                        //   label: 'Editar',
-                        //   icon: Icons.edit,
-                        //   onPressed: (p) async {
-                        //     await showDialog(
-                        //       context: context,
-                        //       builder: (_) => UpdateSubsidiaryDialog(
-                        //         id: p.id,
-                        //         address: p.address ?? "",
-                        //         country: LocationHelper.getCountryId(p.country) ?? 1,
-                        //         city: LocationHelper.getDepartmentId(p.city) ?? 1,
-                        //       ),
-                        //     );
-                        //     await _loadSubsidiaries();
-                        //   },
-                        // ),
-                      ],
+              : AsaTable<MovementModel>(
+                  data: _movements,
+                  idGetter: (p) => p.id,
+                  columns: [
+                    AsaTableColumn(
+                      key: 'number',
+                      label: 'Numero',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.number.toString(),
+                      sortValue: (p) => p.number,
                     ),
-                  ),
+                    AsaTableColumn(
+                      key: 'reason',
+                      label: 'Observaciones',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.reason,
+                      sortValue: (p) => p.reason,
+                    ),
+                    AsaTableColumn(
+                      key: 'documentDate',
+                      label: 'Fecha de documento',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.documentDate,
+                      sortValue: (p) => p.documentDate,
+                    ),
+                    AsaTableColumn(
+                      key: 'voucherType',
+                      label: 'Tipo de documento',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.voucherType,
+                      sortValue: (p) => p.voucherType,
+                    ),
+                    AsaTableColumn(
+                      key: 'employee',
+                      label: 'Empleado',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.employee,
+                      sortValue: (p) => p.employee,
+                    ),
+                  ],
+                  actions: [
+                    // AsaTableAction(
+                    //   label: 'Editar',
+                    //   icon: Icons.edit,
+                    //   onPressed: (p) async {
+                    //     await showDialog(
+                    //       context: context,
+                    //       builder: (_) => UpdateSubsidiaryDialog(
+                    //         id: p.id,
+                    //         address: p.address ?? "",
+                    //         country: LocationHelper.getCountryId(p.country) ?? 1,
+                    //         city: LocationHelper.getDepartmentId(p.city) ?? 1,
+                    //       ),
+                    //     );
+                    //     await _loadSubsidiaries();
+                    //   },
+                    // ),
+                  ],
                 ),
         ],
       ),
