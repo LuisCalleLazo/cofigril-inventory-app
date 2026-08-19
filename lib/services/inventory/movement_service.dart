@@ -1,5 +1,6 @@
 import 'package:cofigril_app/models/inventory/movement_model.dart';
-
+// lib/services/note_service.dart
+import 'dart:typed_data';
 import '../base_service.dart';
 
 // ─── Mapa de forma de pago ──────────────────────────────────────────────────
@@ -72,5 +73,10 @@ class MovementService {
       },
       fromJson: (json) => 1,
     );
+  }
+
+  /// Obtener nota de compra
+  Future<Uint8List> getPdf(int id) {
+    return _baseService.getPdf(endpoint: 'movement/pdf/$id');
   }
 }

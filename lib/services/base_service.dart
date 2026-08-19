@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:toastification/toastification.dart';
 import '../models/api_response.dart';
+import 'dart:typed_data';
 
 class BaseService {
   final Dio _dio = ApiClient.dio;
@@ -18,6 +19,22 @@ class BaseService {
     try {
       final response = await _dio.get(endpoint, queryParameters: queryParams);
       return _handleResponse(response, fromJson, false);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<Uint8List> getPdf({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+  }) async {
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: queryParams,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data as List<int>);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }

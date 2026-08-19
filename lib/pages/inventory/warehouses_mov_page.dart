@@ -2,6 +2,7 @@ import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/pages/inventory/screens/generate_mov_screen.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -144,22 +145,23 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                     ),
                   ],
                   actions: [
-                    // AsaTableAction(
-                    //   label: 'Editar',
-                    //   icon: Icons.edit,
-                    //   onPressed: (p) async {
-                    //     await showDialog(
-                    //       context: context,
-                    //       builder: (_) => UpdateSubsidiaryDialog(
-                    //         id: p.id,
-                    //         address: p.address ?? "",
-                    //         country: LocationHelper.getCountryId(p.country) ?? 1,
-                    //         city: LocationHelper.getDepartmentId(p.city) ?? 1,
-                    //       ),
-                    //     );
-                    //     await _loadSubsidiaries();
-                    //   },
-                    // ),
+                    AsaTableAction(
+                      label: 'Ver Documento',
+                      icon: Icons.picture_as_pdf,
+                      onPressed: (p) async {
+                        try {
+                          final bytes = await _movementService.getPdf(p.id);
+                          if (!context.mounted) return;
+                          await PdfViewerDialog.show(
+                            context,
+                            bytes: bytes,
+                            title: 'Movimiento N° ${p.number}',
+                          );
+                        } catch (e) {
+                          // el toast de error ya lo maneja BaseService si usás getPdf ahí
+                        }
+                      },
+                    ),
                   ],
                 ),
         ],
