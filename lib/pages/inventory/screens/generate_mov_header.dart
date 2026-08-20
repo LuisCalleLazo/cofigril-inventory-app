@@ -25,6 +25,7 @@ class MovHeaderForm extends StatelessWidget {
   final List<CofiDropdownItem> warehouses;
   final List<CofiDropdownItem> suppliers;
   final List<CofiDropdownItem> customers;
+  final List<CofiDropdownItem> employees;
   final List<CofiDropdownItem> paymentOptions;
 
   // Flags del tipo de comprobante
@@ -39,6 +40,10 @@ class MovHeaderForm extends StatelessWidget {
   final ValueChanged<int?> onSupplierChanged;
   final ValueChanged<int?> onCustomerChanged;
   final ValueChanged<int?> onPaymentTypeChanged;
+  final ValueChanged<int?> onEmployeeChanged;
+
+  /// Email del usuario autenticado que genera el movimiento.
+  final String currentUserEmail;
 
   const MovHeaderForm({
     super.key,
@@ -64,12 +69,19 @@ class MovHeaderForm extends StatelessWidget {
     required this.onCustomerChanged,
     required this.onPaymentTypeChanged,
     required this.refMovController,
+    required this.employees,
+    required this.onEmployeeChanged,
+    this.currentUserEmail = '',
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
+        if (currentUserEmail.isNotEmpty) ...[
+          _buildUserBadge(context),
+          const SizedBox(height: 16),
+        ],
         _buildRow1(context),
         if (withDetails) ...[
           const SizedBox(height: 14),
@@ -85,6 +97,95 @@ class MovHeaderForm extends StatelessWidget {
           minLines: 2,
         ),
       ],
+    );
+  }
+
+  // ── Badge de usuario activo ──────────────────────────────────────────────
+  Widget _buildUserBadge(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            cs.primary.withValues(alpha: 0.12),
+            cs.secondary.withValues(alpha: 0.08),
+          ],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.primary.withValues(alpha: 0.25), width: 1),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.verified_user_outlined,
+              size: 16,
+              color: cs.primary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Generado por',
+                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                    color: cs.onSurface.withValues(alpha: 0.55),
+                    fontSize: 10,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  currentUserEmail,
+                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: cs.primary.withValues(alpha: 0.3),
+                width: 0.8,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 7, color: Colors.green.shade400),
+                const SizedBox(width: 5),
+                Text(
+                  'Sesión activa',
+                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -172,6 +273,17 @@ class MovHeaderForm extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Expanded(
+          flex: 1,
+          child: CofiDropdownInput(
+            isLoading: isInitLoading,
+            items: employees,
+            label: 'Empleado',
+            prefixIcon: Icons.store_mall_directory,
+            onChanged: onEmployeeChanged,
+          ),
+        ),
+        const SizedBox(width: 12),
         if (isIncome) ...[
           Expanded(
             flex: 2,
@@ -202,14 +314,14 @@ class MovHeaderForm extends StatelessWidget {
               onChanged: onCustomerChanged,
             ),
           ),
-          // const SizedBox(width: 12),
-          // Expanded(
-          //   child: CofiTextInput(
-          //     controller: invoiceNumberController,
-          //     labelText: 'Nro. Pedido',
-          //     prefixIcon: Icons.receipt_outlined,
-          //   ),
-          // ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: CofiTextInput(
+              controller: refMovController,
+              labelText: 'Nro. Pedido',
+              prefixIcon: Icons.receipt_outlined,
+            ),
+          ),
         ],
         if (isIncome || isEgress) ...[
           const SizedBox(width: 12),

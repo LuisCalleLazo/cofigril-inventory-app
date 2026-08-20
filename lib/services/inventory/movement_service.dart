@@ -26,9 +26,27 @@ class MovementService {
     );
   }
 
-  Future<List<MovementModel>> getMovements() {
+  Future<List<MovementModel>> getMovements({
+    String? search,
+    DateTime? from,
+    DateTime? to,
+    int? employeeId,
+    int? voucherTypeId,
+  }) {
+    final params = <String, String>{};
+    if (search != null && search.isNotEmpty) params['search'] = search;
+    if (from != null) params['from'] = from.toUtc().toIso8601String();
+    if (to != null) params['to'] = to.toUtc().toIso8601String();
+    if (employeeId != null) params['employeeId'] = employeeId.toString();
+    if (voucherTypeId != null) params['voucherTypeId'] = voucherTypeId.toString();
+
+    final query = params.entries
+        .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
+        .join('&');
+    final endpoint = query.isEmpty ? 'movement' : 'movement?$query';
+
     return _baseService.get<List<MovementModel>>(
-      endpoint: 'movement',
+      endpoint: endpoint,
       fromJson: (json) {
         return (json as List)
             .map((e) => MovementModel.fromJson(e as Map<String, dynamic>))
@@ -44,8 +62,10 @@ class MovementService {
   ///   Puede ser nulo en traspasos.
   /// - [details]: lista de ítems mapeados al DTO del backend.
   Future<int> createMovement({
+    required int warehouseLocationId,
     required DateTime documentDate,
     required int number,
+    required int employeeId,
     required int voucherTypeId,
     required double exchangeRate,
     required String? reason,
@@ -58,11 +78,13 @@ class MovementService {
     return _baseService.post<int>(
       endpoint: 'movement',
       data: {
+        'warehouseLocationId': warehouseLocationId,
         'documentDate': documentDate.toUtc().toIso8601String(),
         'number': number,
         'voucherTypeId': voucherTypeId,
         'exchangeRate': exchangeRate,
         'reason': reason,
+        'employeeId': employeeId,
         'refMovement': refMov,
         'paymentMethod': paymentTypeId != null
             ? _paymentMethodMap[paymentTypeId]

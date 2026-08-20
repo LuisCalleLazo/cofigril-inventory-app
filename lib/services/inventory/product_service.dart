@@ -105,10 +105,10 @@ class ProductService {
     );
   }
 
-  Future<int> getUnitMeasureByProduct(int productId) async {
-    return await _baseService.get<int>(
+  Future<String> getUnitMeasureByProduct(int productId) async {
+    return await _baseService.get<String>(
       endpoint: 'product/unit-measure/$productId',
-      fromJson: (json) => json as int,
+      fromJson: (json) => json as String,
     );
   }
 }

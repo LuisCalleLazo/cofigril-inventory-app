@@ -11,7 +11,6 @@ class ProductLotService {
   Future<ProductLotModel> createLot({
     required String lotNumber,
     required int productId,
-    required int unitMeasureId,
     required int warehouseLocationId,
     double quantity = 0,
     DateTime? manufacturingDate,
@@ -23,7 +22,6 @@ class ProductLotService {
         'lotNumber': lotNumber,
         'quantity': quantity,
         'productId': productId,
-        'unitMeasureId': unitMeasureId,
         'warehouseLocationId': warehouseLocationId,
         if (manufacturingDate != null)
           'manufacturingDate': manufacturingDate.toUtc().toIso8601String(),

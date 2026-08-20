@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/pages/inventory/screens/generate_mov_screen.dart';
+import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -16,92 +21,116 @@ class WarehousesMovPage extends StatefulWidget {
 }
 
 class _WarehousesMovPageState extends State<WarehousesMovPage> {
+  // ── Servicios ────────────────────────────────────────────────────────────
   final _movementService = MovementService();
+  final _employeeService = EmployeeService();
+
+  // ── Estado de la lista ───────────────────────────────────────────────────
   List<MovementModel> _movements = [];
   bool _isLoading = true;
 
+  // ── Filtros ──────────────────────────────────────────────────────────────
+  final _searchController = TextEditingController();
+  DateTime? _fromDate;
+  DateTime? _toDate;
+  int? _selectedEmployeeId;
+  List<CofiDropdownItem> _employees = [];
+  bool _employeesLoading = true;
+
+  Timer? _debounce;
+
+  // ── Ciclo de vida ────────────────────────────────────────────────────────
   @override
   void initState() {
     super.initState();
+    _loadEmployees();
     _loadMovements();
   }
 
-  Future<void> _loadMovements() async {
-    setState(() {
-      _isLoading = true;
-    });
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
 
+  // ── Carga de empleados ───────────────────────────────────────────────────
+  Future<void> _loadEmployees() async {
     try {
-      final data = await _movementService.getMovements();
-      setState(() {
-        _movements = data;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      final list = await _employeeService.getList(null);
+      if (mounted) setState(() => _employees = list);
+    } finally {
+      if (mounted) setState(() => _employeesLoading = false);
     }
   }
 
+  // ── Carga de movimientos (con filtros) ───────────────────────────────────
+  Future<void> _loadMovements() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      final data = await _movementService.getMovements(
+        search: _searchController.text.trim().isEmpty
+            ? null
+            : _searchController.text.trim(),
+        from: _fromDate,
+        to: _toDate,
+        employeeId: _selectedEmployeeId,
+      );
+      if (mounted) setState(() => _movements = data);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ── Debounce para el campo de búsqueda ───────────────────────────────────
+  void _onSearchChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), _loadMovements);
+  }
+
+  // ── Selector de fecha ────────────────────────────────────────────────────
+  Future<void> _pickDate({required bool isFrom}) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (isFrom ? _fromDate : _toDate) ?? now,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isFrom) {
+        _fromDate = picked;
+      } else {
+        _toDate = picked;
+      }
+    });
+    _loadMovements();
+  }
+
+  String _fmtDate(DateTime? d) {
+    if (d == null) return '';
+    return '${d.day.toString().padLeft(2, '0')}/'
+        '${d.month.toString().padLeft(2, '0')}/'
+        '${d.year}';
+  }
+
+  // ── UI ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: ListView(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              SizedBox(
-                width: 300,
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Buscar nota de movimiento...',
-                    prefixIcon: Icon(Icons.search, size: 20),
-                    isDense: true,
-                  ),
-                  onChanged: (v) {},
-                ),
-              ),
+          // ── Barra de filtros ──────────────────────────────────────────
+          _buildFilterBar(cs),
+          const SizedBox(height: 20),
 
-              CofiActionButton(
-                icon: Icons.add,
-                text: "Agregar",
-                onPressed: () async {
-                  final result = await Navigator.of(context).push<bool>(
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation, secondaryAnimation) {
-                        return const GenerateMovScreen();
-                      },
-                      transitionsBuilder:
-                          (context, animation, secondaryAnimation, child) {
-                            const begin = Offset(1.0, 0.0);
-                            const end = Offset.zero;
-                            const curve = Curves.easeInOut;
-
-                            final tween = Tween(
-                              begin: begin,
-                              end: end,
-                            ).chain(CurveTween(curve: curve));
-
-                            return SlideTransition(
-                              position: animation.drive(tween),
-                              child: child,
-                            );
-                          },
-                      transitionDuration: const Duration(milliseconds: 350),
-                    ),
-                  );
-
-                  if (result == true) {
-                    // TODO: recargar lista cuando esté implementada la API de listar movimientos
-                  }
-                },
-              ),
-            ],
-          ),
-          SizedBox(height: 30),
+          // ── Tabla ─────────────────────────────────────────────────────
           _isLoading
               ? const Center(child: CircularProgressIndicator())
               : AsaTable<MovementModel>(
@@ -110,7 +139,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                   columns: [
                     AsaTableColumn(
                       key: 'number',
-                      label: 'Numero',
+                      label: 'Número',
                       align: TextAlign.center,
                       valueGetter: (p) => p.number.toString(),
                       sortValue: (p) => p.number,
@@ -157,14 +186,204 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                             bytes: bytes,
                             title: 'Movimiento N° ${p.number}',
                           );
-                        } catch (e) {
-                          // el toast de error ya lo maneja BaseService si usás getPdf ahí
-                        }
+                        } catch (_) {}
                       },
                     ),
                   ],
                 ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFilterBar(ColorScheme cs) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Búsqueda por texto
+        Expanded(
+          flex: 3,
+          child: TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Buscar movimiento...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              isDense: true,
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        _loadMovements();
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+            onChanged: _onSearchChanged,
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Desde
+        _DateFilterChip(
+          label: 'Desde',
+          value: _fmtDate(_fromDate),
+          icon: Icons.calendar_today_outlined,
+          onTap: () => _pickDate(isFrom: true),
+          onClear: _fromDate != null
+              ? () {
+                  setState(() => _fromDate = null);
+                  _loadMovements();
+                }
+              : null,
+          cs: cs,
+        ),
+        const SizedBox(width: 8),
+
+        // Hasta
+        _DateFilterChip(
+          label: 'Hasta',
+          value: _fmtDate(_toDate),
+          icon: Icons.calendar_month_outlined,
+          onTap: () => _pickDate(isFrom: false),
+          onClear: _toDate != null
+              ? () {
+                  setState(() => _toDate = null);
+                  _loadMovements();
+                }
+              : null,
+          cs: cs,
+        ),
+        const SizedBox(width: 10),
+
+        // Empleado
+        SizedBox(
+          width: 200,
+          child: CofiDropdownInput(
+            isLoading: _employeesLoading,
+            items: _employees,
+            label: 'Empleado',
+            prefixIcon: Icons.person_outline,
+            showClearButton: true,
+            onChanged: (v) {
+              setState(() => _selectedEmployeeId = v);
+              _loadMovements();
+            },
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Botón agregar
+        CofiActionButton(
+          icon: Icons.add,
+          text: 'Agregar',
+          onPressed: () async {
+            final result = await Navigator.of(context).push<bool>(
+              PageRouteBuilder(
+                pageBuilder: (context, animation, secondaryAnimation) {
+                  return const GenerateMovScreen();
+                },
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                      const begin = Offset(1.0, 0.0);
+                      const end = Offset.zero;
+                      final tween = Tween(begin: begin, end: end)
+                          .chain(CurveTween(curve: Curves.easeInOut));
+                      return SlideTransition(
+                        position: animation.drive(tween),
+                        child: child,
+                      );
+                    },
+                transitionDuration: const Duration(milliseconds: 350),
+              ),
+            );
+
+            // Recargar lista si el movimiento fue creado exitosamente
+            if (result == true) {
+              _loadMovements();
+            }
+          },
+        ),
+      ],
+    );
+  }
+}
+
+// ── Widget auxiliar para chips de filtro de fecha ────────────────────────────
+class _DateFilterChip extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+  final ColorScheme cs;
+
+  const _DateFilterChip({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+    required this.cs,
+    this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasValue = value.isNotEmpty;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: hasValue
+                ? cs.primary.withValues(alpha: 0.6)
+                : cs.outline.withValues(alpha: 0.5),
+            width: hasValue ? 1.4 : 1,
+          ),
+          borderRadius: BorderRadius.circular(12),
+          color: hasValue
+              ? cs.primary.withValues(alpha: 0.07)
+              : cs.surface,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: hasValue ? cs.primary : cs.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              hasValue ? value : label,
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    color: hasValue ? cs.primary : cs.onSurfaceVariant,
+                    fontWeight:
+                        hasValue ? FontWeight.w600 : FontWeight.normal,
+                  ),
+            ),
+            if (onClear != null) ...[
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: onClear,
+                child: Icon(
+                  Icons.close,
+                  size: 14,
+                  color: cs.primary,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -10,7 +10,7 @@ class MovItem {
   int? lotId;
   String? lotNumber; // para pasar al dialog de paquete
   int? packageId;
-  int? unitMeasureId;
+  String? unitMeasure;
 
   // Listas cargadas dinámicamente por ítem
   List<CofiDropdownItem> lots = [];
@@ -19,6 +19,8 @@ class MovItem {
   // Controllers de texto
   final TextEditingController quantityController = TextEditingController();
   final TextEditingController costController = TextEditingController();
+  final TextEditingController lotNumberController = TextEditingController();
+  final TextEditingController packageNumberController = TextEditingController();
 
   bool lotsLoading = false;
   bool packagesLoading = false;
@@ -36,5 +38,7 @@ class MovItem {
   void dispose() {
     quantityController.dispose();
     costController.dispose();
+    lotNumberController.dispose();
+    packageNumberController.dispose();
   }
 }

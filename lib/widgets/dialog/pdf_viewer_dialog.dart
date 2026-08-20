@@ -5,22 +5,55 @@ import 'package:printing/printing.dart';
 class PdfViewerDialog extends StatelessWidget {
   final Uint8List bytes;
   final String title;
+  final String fileName;
 
   const PdfViewerDialog({
     super.key,
     required this.bytes,
     this.title = 'Documento',
+    this.fileName = 'documento.pdf',
   });
 
   static Future<void> show(
     BuildContext context, {
     required Uint8List bytes,
     String title = 'Documento',
+    String fileName = 'documento.pdf',
   }) {
     return showDialog(
       context: context,
-      builder: (_) => PdfViewerDialog(bytes: bytes, title: title),
+      builder: (_) =>
+          PdfViewerDialog(bytes: bytes, title: title, fileName: fileName),
     );
+  }
+
+  Future<void> _print(BuildContext context) async {
+    try {
+      // Printing.layoutPdf abre el diálogo nativo de impresión
+      // (o el del navegador en web) sin necesidad de rutas de archivo.
+      await Printing.layoutPdf(
+        onLayout: (format) async => bytes,
+        name: fileName,
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No se pudo imprimir: $e')));
+      }
+    }
+  }
+
+  Future<void> _download(BuildContext context) async {
+    try {
+      await Printing.sharePdf(bytes: bytes, filename: fileName);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al descargar: $e')));
+      }
+    }
   }
 
   @override
@@ -37,6 +70,16 @@ class PdfViewerDialog extends StatelessWidget {
               automaticallyImplyLeading: false,
               actions: [
                 IconButton(
+                  tooltip: 'Imprimir',
+                  icon: const Icon(Icons.print),
+                  onPressed: () => _print(context),
+                ),
+                IconButton(
+                  tooltip: 'Descargar',
+                  icon: const Icon(Icons.download),
+                  onPressed: () => _download(context),
+                ),
+                IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -48,8 +91,7 @@ class PdfViewerDialog extends StatelessWidget {
                 canChangeOrientation: false,
                 canChangePageFormat: false,
                 canDebug: false,
-                allowSharing: true,
-                allowPrinting: true,
+                useActions: false, // ocultamos la barra propia del preview
               ),
             ),
           ],
