@@ -7,9 +7,10 @@ class ProductService {
 
   final BaseService _baseService = BaseService();
 
-  Future<List<CofiDropdownItem>> getList() {
+  Future<List<CofiDropdownItem>> getList(int? warehouseId) {
     return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'product/list',
+      queryParams: {'warehouseId': warehouseId},
       fromJson: (json) => CofiDropdownItem.fromJsonList(
         json as List,
         idKey: 'id',

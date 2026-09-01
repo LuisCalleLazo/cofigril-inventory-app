@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cofigril_app/models/business/customer_model.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/create_customer_dialog.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/update_customer_dialog.dart';
+import 'package:cofigril_app/pages/organizations/screens/customer_account_screen.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
@@ -229,12 +230,50 @@ class _CustomersPageState extends State<CustomersPage> {
                         color: Colors.red,
                         onPressed: _deleteCustomer,
                       ),
-                      // AsaTableAction(
-                      //   label: 'Ver cuenta',
-                      //   icon: Icons.account_balance,
-                      //   color: Colors.greenAccent,
-                      //   onPressed: _deleteCustomer,
-                      // ),
+
+                      AsaTableAction(
+                        label: 'Ver cuenta',
+                        icon: Icons.account_balance,
+                        color: Colors.greenAccent,
+                        onPressed: (c) async {
+                          final result = await Navigator.of(context).push<bool>(
+                            PageRouteBuilder(
+                              pageBuilder:
+                                  (context, animation, secondaryAnimation) {
+                                    return CustomerAccountScreen(
+                                      customerId: c.id,
+                                      customerName: c.fullName,
+                                    );
+                                  },
+                              transitionsBuilder:
+                                  (
+                                    context,
+                                    animation,
+                                    secondaryAnimation,
+                                    child,
+                                  ) {
+                                    const begin = Offset(1.0, 0.0);
+                                    const end = Offset.zero;
+                                    final tween = Tween(begin: begin, end: end)
+                                        .chain(
+                                          CurveTween(curve: Curves.easeInOut),
+                                        );
+                                    return SlideTransition(
+                                      position: animation.drive(tween),
+                                      child: child,
+                                    );
+                                  },
+                              transitionDuration: const Duration(
+                                milliseconds: 350,
+                              ),
+                            ),
+                          );
+
+                          if (result == true) {
+                            _loadCustomers();
+                          }
+                        },
+                      ),
                     ],
                   ),
                 ),

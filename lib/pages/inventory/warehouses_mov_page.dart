@@ -5,6 +5,7 @@ import 'package:cofigril_app/pages/inventory/screens/generate_mov_screen.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
@@ -189,6 +190,21 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                         } catch (_) {}
                       },
                     ),
+                    AsaTableAction(
+                      label: 'Eliminar',
+                      icon: Icons.delete,
+                      onPressed: (p) async {
+                        final delete = await CofiDialog.confirm(
+                          context,
+                          subtitle: "Se eliminara el documento: ${p.number}",
+                        );
+
+                        if (delete) {
+                          await _movementService.delete(p.id);
+                        }
+                        await _loadMovements();
+                      },
+                    ),
                   ],
                 ),
         ],
@@ -202,7 +218,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       children: [
         // Búsqueda por texto
         Expanded(
-          flex: 3,
+          flex: 2,
           child: TextField(
             controller: _searchController,
             decoration: InputDecoration(
@@ -232,40 +248,46 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         const SizedBox(width: 10),
 
         // Desde
-        _DateFilterChip(
-          label: 'Desde',
-          value: _fmtDate(_fromDate),
-          icon: Icons.calendar_today_outlined,
-          onTap: () => _pickDate(isFrom: true),
-          onClear: _fromDate != null
-              ? () {
-                  setState(() => _fromDate = null);
-                  _loadMovements();
-                }
-              : null,
-          cs: cs,
+        Expanded(
+          flex: 1,
+          child: _DateFilterChip(
+            label: 'Desde',
+            value: _fmtDate(_fromDate),
+            icon: Icons.calendar_today_outlined,
+            onTap: () => _pickDate(isFrom: true),
+            onClear: _fromDate != null
+                ? () {
+                    setState(() => _fromDate = null);
+                    _loadMovements();
+                  }
+                : null,
+            cs: cs,
+          ),
         ),
         const SizedBox(width: 8),
 
         // Hasta
-        _DateFilterChip(
-          label: 'Hasta',
-          value: _fmtDate(_toDate),
-          icon: Icons.calendar_month_outlined,
-          onTap: () => _pickDate(isFrom: false),
-          onClear: _toDate != null
-              ? () {
-                  setState(() => _toDate = null);
-                  _loadMovements();
-                }
-              : null,
-          cs: cs,
+        Expanded(
+          flex: 1,
+          child: _DateFilterChip(
+            label: 'Hasta',
+            value: _fmtDate(_toDate),
+            icon: Icons.calendar_month_outlined,
+            onTap: () => _pickDate(isFrom: false),
+            onClear: _toDate != null
+                ? () {
+                    setState(() => _toDate = null);
+                    _loadMovements();
+                  }
+                : null,
+            cs: cs,
+          ),
         ),
         const SizedBox(width: 10),
 
         // Empleado
         SizedBox(
-          width: 200,
+          width: 300,
           child: CofiDropdownInput(
             isLoading: _employeesLoading,
             items: _employees,
@@ -294,8 +316,10 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                     (context, animation, secondaryAnimation, child) {
                       const begin = Offset(1.0, 0.0);
                       const end = Offset.zero;
-                      final tween = Tween(begin: begin, end: end)
-                          .chain(CurveTween(curve: Curves.easeInOut));
+                      final tween = Tween(
+                        begin: begin,
+                        end: end,
+                      ).chain(CurveTween(curve: Curves.easeInOut));
                       return SlideTransition(
                         position: animation.drive(tween),
                         child: child,
@@ -350,9 +374,7 @@ class _DateFilterChip extends StatelessWidget {
             width: hasValue ? 1.4 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
-          color: hasValue
-              ? cs.primary.withValues(alpha: 0.07)
-              : cs.surface,
+          color: hasValue ? cs.primary.withValues(alpha: 0.07) : cs.surface,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -366,20 +388,15 @@ class _DateFilterChip extends StatelessWidget {
             Text(
               hasValue ? value : label,
               style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                    color: hasValue ? cs.primary : cs.onSurfaceVariant,
-                    fontWeight:
-                        hasValue ? FontWeight.w600 : FontWeight.normal,
-                  ),
+                color: hasValue ? cs.primary : cs.onSurfaceVariant,
+                fontWeight: hasValue ? FontWeight.w600 : FontWeight.normal,
+              ),
             ),
             if (onClear != null) ...[
               const SizedBox(width: 4),
               GestureDetector(
                 onTap: onClear,
-                child: Icon(
-                  Icons.close,
-                  size: 14,
-                  color: cs.primary,
-                ),
+                child: Icon(Icons.close, size: 14, color: cs.primary),
               ),
             ],
           ],

@@ -46,7 +46,14 @@ class PdfViewerDialog extends StatelessWidget {
 
   Future<void> _download(BuildContext context) async {
     try {
-      await Printing.sharePdf(bytes: bytes, filename: fileName);
+      final cleanBytes = Uint8List.fromList(
+        bytes,
+      ); // fuerza buffer propio, offset 0
+      debugPrint(
+        'PDF bytes a descargar: ${cleanBytes.length}',
+      ); // verifica que no sea 0 aquí
+
+      await Printing.sharePdf(bytes: cleanBytes, filename: fileName);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(

@@ -5,6 +5,7 @@ import 'package:cofigril_app/pages/product/dialogs/assign_global_unit_measure_di
 import 'package:cofigril_app/pages/product/dialogs/assign_unit_measure_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/create_product_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/update_product_dialog.dart';
+import 'package:cofigril_app/pages/product/screen/product_lot_screen.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
@@ -292,6 +293,50 @@ class _ProductsPageState extends State<ProductsPage> {
                                   .toList(),
                             ),
                           );
+                        },
+                      ),
+                      AsaTableAction(
+                        label: 'Lotes',
+                        icon: Icons.production_quantity_limits,
+                        onPressed: (p) async {
+                          final result = await Navigator.of(context).push<bool>(
+                            PageRouteBuilder(
+                              pageBuilder:
+                                  (context, animation, secondaryAnimation) {
+                                    return ProductLotScreen(
+                                      productId: p.id,
+                                      productName: p.name,
+                                      stock: p.stock,
+                                    );
+                                  },
+                              transitionsBuilder:
+                                  (
+                                    context,
+                                    animation,
+                                    secondaryAnimation,
+                                    child,
+                                  ) {
+                                    const begin = Offset(1.0, 0.0);
+                                    const end = Offset.zero;
+                                    final tween = Tween(begin: begin, end: end)
+                                        .chain(
+                                          CurveTween(curve: Curves.easeInOut),
+                                        );
+                                    return SlideTransition(
+                                      position: animation.drive(tween),
+                                      child: child,
+                                    );
+                                  },
+                              transitionDuration: const Duration(
+                                milliseconds: 350,
+                              ),
+                            ),
+                          );
+
+                          // Recargar lista si el movimiento fue creado exitosamente
+                          if (result == true) {
+                            _loadProducts();
+                          }
                         },
                       ),
                       AsaTableAction(

@@ -65,11 +65,11 @@ class MovementService {
     required int warehouseLocationId,
     required DateTime documentDate,
     required int number,
-    required int employeeId,
-    required int voucherTypeId,
+    int? employeeId,
+    int? voucherTypeId,
     required double exchangeRate,
     required String? reason,
-    required int? refMov,
+    int? refMov,
     int? paymentTypeId,
     int? creditDays,
     int? personId,
@@ -90,7 +90,7 @@ class MovementService {
             ? _paymentMethodMap[paymentTypeId]
             : null,
         'creditDays': creditDays ?? 0,
-        'personId': personId ?? 0,
+        'personId': personId,
         'details': details,
       },
       fromJson: (json) => 1,
@@ -100,5 +100,12 @@ class MovementService {
   /// Obtener nota de compra
   Future<Uint8List> getPdf(int id) {
     return _baseService.getPdf(endpoint: 'movement/pdf/$id');
+  }
+  
+  Future<void> delete(int id) async {
+    await _baseService.delete<bool>(
+      endpoint: 'movement/$id',
+      fromJson: (_) => true,
+    );
   }
 }

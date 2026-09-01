@@ -111,7 +111,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _warehouseService.getList(),
         _supplierService.getList(),
         _customerService.getList(),
-        _productService.getList(),
         _employeeService.getList(null),
         LocalStorageService.getUserEmail(),
       ]);
@@ -137,10 +136,23 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             .map((c) => CofiDropdownItem(id: c.id, label: c.name))
             .toList();
 
-        _products = results[5] as List<CofiDropdownItem>;
-        _employees = results[6] as List<CofiDropdownItem>;
-        _currentUserEmail = results[7] as String;
+        _employees = results[5] as List<CofiDropdownItem>;
+        _currentUserEmail = results[6] as String;
         _isInitLoading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _isInitLoading = false);
+      debugPrint('Error cargando datos: $e');
+    }
+  }
+
+  Future<void> _getProductsWarehouse() async {
+    try {
+      final products = await _productService.getList(_warehouseId);
+
+      if (!mounted) return;
+      setState(() {
+        _products = products;
       });
     } catch (e) {
       if (mounted) setState(() => _isInitLoading = false);
@@ -206,6 +218,27 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     }
   }
 
+  /// Carga el stock disponible del bulto/partida seleccionado (egreso/traspaso).
+  Future<void> _loadPackageStock(int idx) async {
+    final item = _items[idx];
+    if (item.packageId == null) return;
+    try {
+      final stock = await _lotService.getProductPackageStock(item.packageId!);
+      if (mounted) {
+        setState(() {
+          item.packageStock = stock;
+          if (item.quantity > stock) {
+            item.quantityController.text = stock == stock.truncateToDouble()
+                ? stock.toInt().toString()
+                : stock.toString();
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => item.packageStock = null);
+    }
+  }
+
   Future<void> _loadUnitMeasureForItem(int idx) async {
     final item = _items[idx];
     if (item.productId == null) return;
@@ -263,40 +296,70 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       return;
     }
 
-    // Validar duplicados de bultos/partidas
+    // Validaciones de cabecera solo cuando el tipo exige detalles
+    if (_withDetails) {
+      if (_employeeId == null) {
+        _showError('Selecciona el empleado.');
+        return;
+      }
+      if (_isIncome && _supplierId == null) {
+        _showError('Selecciona el proveedor.');
+        return;
+      }
+      if (_isEgress && _customerId == null) {
+        _showError('Selecciona el cliente.');
+        return;
+      }
+      if ((_isIncome || _isEgress) && _paymentTypeId == null) {
+        _showError('Selecciona la forma de pago.');
+        return;
+      }
+    }
+
+    // Validar duplicados de bultos/partidas:
+    // Income  → clave compuesta (lotNumber + packageNumber): dos filas con
+    //           mismo lote Y mismo bulto son duplicadas; diferente lote puede
+    //           reutilizar el mismo número de bulto.
+    // Egress  → clave compuesta (lotId + packageId): misma lógica por IDs.
     if (_isIncome) {
-      final packageNumbers = <String>{};
+      final seen = <String>{};
       for (int i = 0; i < _items.length; i++) {
-        final pkg = _items[i].packageNumberController.text.trim();
+        final lot = _items[i].lotNumberController.text.trim().toLowerCase();
+        final pkg = _items[i].packageNumberController.text.trim().toLowerCase();
         if (pkg.isEmpty) {
           _showError('Ingresa el bulto / partida en la fila ${i + 1}.');
           return;
         }
-        if (packageNumbers.contains(pkg.toLowerCase())) {
-          _showError('El bulto / partida "$pkg" se encuentra duplicado.');
+        final key = '$lot|$pkg';
+        if (seen.contains(key)) {
+          _showError(
+            'El lote y bulto / partida de la fila ${i + 1} están duplicados.',
+          );
           return;
         }
-        packageNumbers.add(pkg.toLowerCase());
+        seen.add(key);
       }
     } else {
-      final packageIds = <int>{};
+      final seen = <String>{};
       for (int i = 0; i < _items.length; i++) {
         final pkgId = _items[i].packageId;
+        final lotId = _items[i].lotId;
         if (pkgId == null) {
           _showError('Selecciona el bulto / partida en la fila ${i + 1}.');
           return;
         }
-        if (packageIds.contains(pkgId)) {
+        final key = '${lotId ?? 0}|$pkgId';
+        if (seen.contains(key)) {
           _showError(
-            'El bulto / partida seleccionado en la fila ${i + 1} está duplicado.',
+            'El lote y bulto / partida de la fila ${i + 1} están duplicados.',
           );
           return;
         }
-        packageIds.add(pkgId);
+        seen.add(key);
       }
     }
 
-    // personId: proveedor en ingresos, cliente en egresos, 0 en traspasos
+    // personId: proveedor en ingresos, cliente en egresos, null en traspasos
     final personId = _isIncome
         ? _supplierId
         : _isEgress
@@ -343,7 +406,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       await _movService.createMovement(
         warehouseLocationId: _warehouseId!,
         documentDate: _date,
-        employeeId: _employeeId!,
+        employeeId: _employeeId,
         number: int.tryParse(_numberController.text) ?? 0,
         voucherTypeId: _voucherTypeId!,
         exchangeRate: exchangeRate,
@@ -431,7 +494,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                   });
                   _getNextNumber();
                 },
-                onWarehouseChanged: (v) => setState(() => _warehouseId = v),
+                onWarehouseChanged: (v) async {
+                  setState(() => _warehouseId = v);
+                  await _getProductsWarehouse();
+                },
                 onSupplierChanged: (v) => setState(() => _supplierId = v),
                 onCustomerChanged: (v) => setState(() => _customerId = v),
                 onPaymentTypeChanged: (v) => setState(() => _paymentTypeId = v),
@@ -481,8 +547,13 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                 });
                 if (v != null) _loadPackages(idx);
               },
-              onPackageChanged: (idx, v) =>
-                  setState(() => _items[idx].packageId = v),
+              onPackageChanged: (idx, v) {
+                setState(() {
+                  _items[idx].packageId = v;
+                  _items[idx].packageStock = null; // se recargará
+                });
+                if (v != null && !_isIncome) _loadPackageStock(idx);
+              },
               onLoadLots: _loadLots,
               onLoadPackages: _loadPackages,
               onItemChanged: () => setState(() {}),

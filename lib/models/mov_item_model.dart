@@ -12,6 +12,9 @@ class MovItem {
   int? packageId;
   String? unitMeasure;
 
+  /// Stock disponible del bulto seleccionado (solo se carga en egreso/traspaso).
+  double? packageStock;
+
   // Listas cargadas dinámicamente por ítem
   List<CofiDropdownItem> lots = [];
   List<CofiDropdownItem> packages = [];

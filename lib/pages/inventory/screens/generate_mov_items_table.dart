@@ -201,10 +201,14 @@ class MovItemsTable extends StatelessWidget {
   }
 
   Widget _buildPackageDropdown(int idx, MovItem item) {
-    // Filtrar bultos seleccionados en otras filas para no permitir duplicados en egresos
+    // Excluir bultos que ya están seleccionados en otra fila con el MISMO lote.
+    // Un package en otro lote puede tener el mismo ID (son entidades distintas)
+    // por eso la clave es (lotId + packageId).
     final availablePackages = item.packages.where((p) {
       for (int i = 0; i < items.length; i++) {
-        if (i != idx && items[i].packageId == p.id) {
+        if (i != idx &&
+            items[i].lotId == item.lotId &&
+            items[i].packageId == p.id) {
           return false;
         }
       }
@@ -286,12 +290,31 @@ class MovItemsTable extends StatelessWidget {
             child: CofiTextInput(
               controller: item.quantityController,
               labelText: 'Cantidad',
+              hintText: !isIncome && item.packageStock != null
+                  ? 'Máx: ${item.packageStock!.toStringAsFixed(2)}'
+                  : null,
               keyboardType: TextInputType.number,
               enabled: item.unitMeasure != null,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                if (!isIncome && item.packageStock != null)
+                  _MaxQuantityFormatter(item.packageStock!),
+              ],
               onChanged: (_) => onItemChanged(),
-              validator: (v) =>
-                  item.unitMeasure != null ? CofiValidators.required(v) : null,
+              validator: (v) {
+                if (item.unitMeasure == null) return null;
+                final required = CofiValidators.required(v);
+                if (required != null) return required;
+                // En egreso/traspaso: validar contra el stock del bulto
+                if (!isIncome && item.packageStock != null) {
+                  final entered =
+                      double.tryParse(v!.replaceAll(',', '.')) ?? 0;
+                  if (entered > item.packageStock!) {
+                    return 'Máx: ${item.packageStock!.toStringAsFixed(2)}';
+                  }
+                }
+                return null;
+              },
             ),
           ),
           const SizedBox(width: 8),
@@ -328,10 +351,13 @@ class MovItemsTable extends StatelessWidget {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
                 onChanged: (_) => onItemChanged(),
-                validator: (v) => CofiValidators.compose(v, [
-                  CofiValidators.required,
-                  CofiValidators.numeric,
-                ]),
+                validator: (v) {
+                  if (isIncome && !includePrices) return null;
+                  return CofiValidators.compose(v, [
+                    CofiValidators.required,
+                    CofiValidators.numeric,
+                  ]);
+                },
               ),
             ),
             const SizedBox(width: 8),
@@ -420,3 +446,22 @@ class MovItemsTable extends StatelessWidget {
     );
   }
 }
+
+/// Formateador que impide ingresar una cantidad mayor al stock disponible del bulto.
+class _MaxQuantityFormatter extends TextInputFormatter {
+  final double maxStock;
+  _MaxQuantityFormatter(this.maxStock);
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.isEmpty) return newValue;
+    final val = double.tryParse(newValue.text.replaceAll(',', '.'));
+    if (val == null) return oldValue;
+    if (val > maxStock) return oldValue;
+    return newValue;
+  }
+}
+
