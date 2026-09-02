@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cofigril_app/models/inventory/product_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -110,6 +112,25 @@ class ProductService {
     return await _baseService.get<String>(
       endpoint: 'product/unit-measure/$productId',
       fromJson: (json) => json as String,
+    );
+  }
+
+  Future<Uint8List> getProductKardexPdf({
+    List<int>? productsId,
+    DateTime? startDate,
+    DateTime? endDate,
+    List<int>? warehousesId,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'product/kardex/pdf',
+      queryParams: {
+        if (productsId != null && productsId.isNotEmpty)
+          'productsId': productsId,
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        if (warehousesId != null && warehousesId.isNotEmpty)
+          'warehousesId': warehousesId,
+      },
     );
   }
 }

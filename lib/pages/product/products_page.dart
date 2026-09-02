@@ -15,8 +15,11 @@ import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class ProductsPage extends StatefulWidget {
   static String name = 'products_page';
@@ -84,6 +87,112 @@ class _ProductsPageState extends State<ProductsPage> {
     super.initState();
     _loadProducts();
     _loadFilters();
+  }
+
+  void _showKardexPdfDialog(BuildContext context) {
+    Set<int> selectedProducts = {};
+    Set<int> selectedWarehouses = {};
+    DateTimeRange? dateRange;
+
+    final productItems = _products
+        .map((p) => CofiDropdownItem(id: p.id, label: '${p.code} - ${p.name}'))
+        .toList();
+
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Kardex de Productos',
+      fileName: 'kardex_productos.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+
+          String dateText = 'Todas las fechas';
+          if (dateRange != null) {
+            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
+            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
+            dateText = '$start - $end';
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiMultiDropdownInput(
+                items: productItems,
+                label: 'Productos',
+                hint: 'Todos los productos',
+                prefixIcon: Icons.inventory_2_outlined,
+                initialValue: selectedProducts,
+                onChanged: (val) {
+                  setFilterState(() => selectedProducts = val ?? {});
+                },
+              ),
+              const SizedBox(height: 16),
+              CofiMultiDropdownInput(
+                items: _warehouses,
+                label: 'Almacenes',
+                hint: 'Todos los almacenes',
+                prefixIcon: Icons.warehouse_outlined,
+                initialValue: selectedWarehouses,
+                onChanged: (val) {
+                  setFilterState(() => selectedWarehouses = val ?? {});
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              setFilterState(() => dateRange = null);
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await _productService.getProductKardexPdf(
+          productsId: selectedProducts.isEmpty ? null : selectedProducts.toList(),
+          warehousesId: selectedWarehouses.isEmpty ? null : selectedWarehouses.toList(),
+          startDate: dateRange?.start,
+          endDate: dateRange?.end,
+        );
+      },
+    );
   }
 
   @override
@@ -165,11 +274,11 @@ class _ProductsPageState extends State<ProductsPage> {
                 spacing: 20,
                 runSpacing: 10,
                 children: [
-                  // CofiActionOutlineButton(
-                  //   icon: Icons.download,
-                  //   text: "Reporte",
-                  //   onPressed: () {},
-                  // ),
+                  CofiActionButton(
+                    icon: Icons.picture_as_pdf,
+                    text: "Kardex / Reporte",
+                    onPressed: () => _showKardexPdfDialog(context),
+                  ),
                   CofiActionButton(
                     icon: Icons.build,
                     text: "Unidades de medida",

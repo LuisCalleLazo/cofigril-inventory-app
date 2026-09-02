@@ -22,6 +22,7 @@ class AccountTransactionsTable extends StatelessWidget {
   /// Callback para ver el documento origen (venta, compra, recibo, etc.)
   /// cuando `documentId` no es nulo.
   final ValueChanged<TransactionModel>? onViewDocument;
+  final ValueChanged<TransactionModel>? onViewMovement;
 
   const AccountTransactionsTable({
     super.key,
@@ -29,6 +30,7 @@ class AccountTransactionsTable extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onViewDocument,
+    this.onViewMovement,
   });
 
   @override
@@ -67,7 +69,7 @@ class AccountTransactionsTable extends StatelessWidget {
         AsaTableColumn(
           key: 'debitAmount',
           label: 'Debe',
-          align: TextAlign.right,
+          align: TextAlign.center,
           valueGetter: (t) => t.debitAmount == 0
               ? '-'
               : CurrencyFormatter.format(t.debitAmount),
@@ -76,7 +78,7 @@ class AccountTransactionsTable extends StatelessWidget {
         AsaTableColumn(
           key: 'assetAmount',
           label: 'Haber',
-          align: TextAlign.right,
+          align: TextAlign.center,
           valueGetter: (t) => t.assetAmount == 0
               ? '-'
               : CurrencyFormatter.format(t.assetAmount),
@@ -85,7 +87,7 @@ class AccountTransactionsTable extends StatelessWidget {
         AsaTableColumn(
           key: 'balanceAfter',
           label: 'Saldo',
-          align: TextAlign.right,
+          align: TextAlign.center,
           textStyle: const TextStyle(fontWeight: FontWeight.bold),
           valueGetter: (t) => CurrencyFormatter.format(t.balanceAfter),
           sortValue: (t) => t.balanceAfter,
@@ -100,8 +102,19 @@ class AccountTransactionsTable extends StatelessWidget {
             enabled: (t) => t.documentId != null,
             onPressed: onViewDocument!,
           ),
+
+        if (onViewMovement != null)
+          AsaTableAction(
+            label: 'Ver movimiento',
+            icon: Icons.picture_as_pdf,
+            color: Colors.orange,
+            enabled: (t) => t.movementId != null,
+            onPressed: onViewMovement!,
+          ),
+
         if (onEdit != null)
           AsaTableAction(label: 'Editar', icon: Icons.edit, onPressed: onEdit!),
+
         if (onDelete != null)
           AsaTableAction(
             label: 'Eliminar',

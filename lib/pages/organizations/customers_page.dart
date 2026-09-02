@@ -4,11 +4,16 @@ import 'package:cofigril_app/models/business/customer_model.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/create_customer_dialog.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/update_customer_dialog.dart';
 import 'package:cofigril_app/pages/organizations/screens/customer_account_screen.dart';
+import 'package:cofigril_app/services/business/customer_account_service.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
+import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class CustomersPage extends StatefulWidget {
   static String name = "customers_page";
@@ -65,6 +70,99 @@ class _CustomersPageState extends State<CustomersPage> {
       await _customerService.delete(c.id);
       _loadCustomers();
     }
+  }
+
+  void _showAccountStatePdfDialog(BuildContext context) {
+    Set<int> selectedCustomers = {};
+    DateTimeRange? dateRange;
+
+    final customerItems = _customers
+        .map((c) => CofiDropdownItem(id: c.id, label: '${c.customerCode} - ${c.name}'))
+        .toList();
+
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Estado de Cuenta - Clientes',
+      fileName: 'estado_de_cuenta_clientes.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+
+          String dateText = 'Todas las fechas';
+          if (dateRange != null) {
+            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
+            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
+            dateText = '$start - $end';
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiMultiDropdownInput(
+                items: customerItems,
+                label: 'Clientes',
+                hint: 'Todos los clientes',
+                prefixIcon: Icons.people_outline,
+                initialValue: selectedCustomers,
+                onChanged: (val) {
+                  setFilterState(() => selectedCustomers = val ?? {});
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              setFilterState(() => dateRange = null);
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await CustomerAccountService().getAccountStatePdf(
+          customersId: selectedCustomers.isEmpty ? null : selectedCustomers.toList(),
+          startDate: dateRange?.start,
+          endDate: dateRange?.end,
+        );
+      },
+    );
   }
 
   @override
@@ -132,6 +230,11 @@ class _CustomersPageState extends State<CustomersPage> {
                 spacing: 20,
                 runSpacing: 10,
                 children: [
+                  CofiActionButton(
+                    text: "Estado de cuenta",
+                    icon: Icons.picture_as_pdf,
+                    onPressed: () => _showAccountStatePdfDialog(context),
+                  ),
                   CofiActionButton(
                     text: "Nuevo Cliente",
                     icon: Icons.add,

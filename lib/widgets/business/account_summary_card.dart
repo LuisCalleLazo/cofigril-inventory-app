@@ -107,6 +107,7 @@ class AccountSummaryCard extends StatelessWidget {
                     label: 'Límite de Crédito',
                     value: CurrencyFormatter.format(creditLimit!),
                   ),
+
                 if (creditLimit != null)
                   _MetricTile(
                     label: 'Disponible',

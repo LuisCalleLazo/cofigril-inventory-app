@@ -1,5 +1,4 @@
 import 'package:cofigril_app/models/business/account_status.dart';
-import 'package:cofigril_app/models/business/transaction_model.dart';
 
 class CustomerAccountModel {
   final int id;
@@ -8,7 +7,6 @@ class CustomerAccountModel {
   final DateTime lastMovementDate;
   final AccountStatus status;
   final String customerName;
-  final List<TransactionModel> transactions;
 
   CustomerAccountModel({
     required this.id,
@@ -17,7 +15,6 @@ class CustomerAccountModel {
     required this.lastMovementDate,
     required this.status,
     required this.customerName,
-    required this.transactions,
   });
 
   factory CustomerAccountModel.fromJson(Map<String, dynamic> json) {
@@ -28,9 +25,6 @@ class CustomerAccountModel {
       lastMovementDate: DateTime.parse(json['lastMovementDate'] as String),
       status: AccountStatus.fromValue(json['status'] as int),
       customerName: json['customerName'] ?? '',
-      transactions: (json['transactions'] as List<dynamic>? ?? [])
-          .map((e) => TransactionModel.fromJson(e as Map<String, dynamic>))
-          .toList(),
     );
   }
 }
