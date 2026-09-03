@@ -1,14 +1,15 @@
 import 'dart:async';
-
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/pages/inventory/screens/generate_mov_screen.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
-import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -25,6 +26,9 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   // ── Servicios ────────────────────────────────────────────────────────────
   final _movementService = MovementService();
   final _employeeService = EmployeeService();
+  final _unitMeasureService = UnitMeasureService();
+
+  List<CofiDropdownItem> _unitMeasures = [];
 
   // ── Estado de la lista ───────────────────────────────────────────────────
   List<MovementModel> _movements = [];
@@ -45,6 +49,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   void initState() {
     super.initState();
     _loadEmployees();
+    _loadUnitMeasures();
     _loadMovements();
   }
 
@@ -63,6 +68,14 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     } finally {
       if (mounted) setState(() => _employeesLoading = false);
     }
+  }
+
+  // ── Carga de unidades de medida ──────────────────────────────────────────
+  Future<void> _loadUnitMeasures() async {
+    try {
+      final list = await _unitMeasureService.getList();
+      if (mounted) setState(() => _unitMeasures = list);
+    } catch (_) {}
   }
 
   // ── Carga de movimientos (con filtros) ───────────────────────────────────
@@ -167,11 +180,32 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       sortValue: (p) => p.voucherType,
                     ),
                     AsaTableColumn(
+                      key: 'reason',
+                      label: 'Observaciones',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.reason,
+                      sortValue: (p) => p.reason,
+                    ),
+                    AsaTableColumn(
                       key: 'employee',
                       label: 'Empleado',
                       align: TextAlign.center,
                       valueGetter: (p) => p.employee,
                       sortValue: (p) => p.employee,
+                    ),
+                    AsaTableColumn(
+                      key: 'refMovement',
+                      label: 'Referencia',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.refMovement,
+                      sortValue: (p) => p.refMovement,
+                    ),
+                    AsaTableColumn(
+                      key: 'telonary',
+                      label: 'Telonario',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.folder,
+                      sortValue: (p) => p.folder,
                     ),
                   ],
                   actions: [
@@ -179,15 +213,46 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       label: 'Ver Documento',
                       icon: Icons.picture_as_pdf,
                       onPressed: (p) async {
-                        try {
-                          final bytes = await _movementService.getPdf(p.id);
-                          if (!context.mounted) return;
-                          await PdfViewerDialog.show(
-                            context,
-                            bytes: bytes,
-                            title: 'Movimiento N° ${p.number}',
-                          );
-                        } catch (_) {}
+                        // Si aún no se cargaron las unidades, cargar ahora
+                        if (_unitMeasures.isEmpty) {
+                          await _loadUnitMeasures();
+                        }
+                        if (!context.mounted) return;
+
+                        Set<int> selectedUnits = {};
+                        // Capturamos la lista en este momento (ya cargada)
+                        final unitItems = List.of(_unitMeasures);
+
+                        PdfFilterViewerDialog.show(
+                          context,
+                          title: 'Movimiento N° ${p.number}',
+                          fileName: 'movimiento_${p.number}.pdf',
+                          visualizeButtonText: 'Generar PDF',
+                          filterChild: StatefulBuilder(
+                            builder: (ctx, setFilterState) {
+                              return CofiMultiDropdownInput(
+                                items: unitItems,
+                                label: 'Unidades de medida',
+                                hint: 'Todas las unidades',
+                                prefixIcon: Icons.straighten_outlined,
+                                initialValue: selectedUnits,
+                                onChanged: (val) {
+                                  setFilterState(
+                                    () => selectedUnits = val ?? {},
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                          onGeneratePdf: () async {
+                            return await _movementService.getPdf(
+                              p.id,
+                              unitMeasures: selectedUnits.isEmpty
+                                  ? null
+                                  : selectedUnits.toList(),
+                            );
+                          },
+                        );
                       },
                     ),
                     AsaTableAction(

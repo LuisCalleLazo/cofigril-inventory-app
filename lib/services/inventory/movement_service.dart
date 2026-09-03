@@ -38,7 +38,8 @@ class MovementService {
     if (from != null) params['from'] = from.toUtc().toIso8601String();
     if (to != null) params['to'] = to.toUtc().toIso8601String();
     if (employeeId != null) params['employeeId'] = employeeId.toString();
-    if (voucherTypeId != null) params['voucherTypeId'] = voucherTypeId.toString();
+    if (voucherTypeId != null)
+      params['voucherTypeId'] = voucherTypeId.toString();
 
     final query = params.entries
         .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
@@ -65,6 +66,7 @@ class MovementService {
     required int warehouseLocationId,
     required DateTime documentDate,
     required int number,
+    String? folder,
     int? employeeId,
     int? voucherTypeId,
     required double exchangeRate,
@@ -98,10 +100,14 @@ class MovementService {
   }
 
   /// Obtener nota de compra
-  Future<Uint8List> getPdf(int id) {
-    return _baseService.getPdf(endpoint: 'movement/pdf/$id');
+  /// Obtener PDF de la nota de compra
+  Future<Uint8List> getPdf(int id, {List<int>? unitMeasures}) {
+    return _baseService.getPdf(
+      endpoint: 'movement/pdf/$id',
+      queryParams: unitMeasures == null ? null : {'unitMeasures': unitMeasures},
+    );
   }
-  
+
   Future<void> delete(int id) async {
     await _baseService.delete<bool>(
       endpoint: 'movement/$id',

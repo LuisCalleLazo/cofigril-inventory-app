@@ -24,6 +24,9 @@ class MovItem {
   final TextEditingController costController = TextEditingController();
   final TextEditingController lotNumberController = TextEditingController();
   final TextEditingController packageNumberController = TextEditingController();
+  
+  // Focus nodes
+  final FocusNode quantityFocusNode = FocusNode();
 
   bool lotsLoading = false;
   bool packagesLoading = false;
@@ -43,5 +46,6 @@ class MovItem {
     costController.dispose();
     lotNumberController.dispose();
     packageNumberController.dispose();
+    quantityFocusNode.dispose();
   }
 }

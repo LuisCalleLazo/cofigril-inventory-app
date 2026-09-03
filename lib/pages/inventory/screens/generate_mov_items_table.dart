@@ -1,5 +1,7 @@
+import 'package:cofigril_app/models/inventory/lot_package_model.dart';
 import 'package:cofigril_app/models/mov_item_model.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
+import 'package:cofigril_app/widgets/dialog/lot_package_selector_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
@@ -27,6 +29,7 @@ class MovItemsTable extends StatelessWidget {
   final void Function(int idx, int? value) onProductChanged;
   final void Function(int idx, int? value, String label) onLotChanged;
   final void Function(int idx, int? value) onPackageChanged;
+  final void Function(int idx, LotPackageModel pkg) onLotPackageSelected;
   final void Function(int idx) onLoadLots;
   final void Function(int idx) onLoadPackages;
   final VoidCallback onItemChanged;
@@ -47,6 +50,7 @@ class MovItemsTable extends StatelessWidget {
     required this.onProductChanged,
     required this.onLotChanged,
     required this.onPackageChanged,
+    required this.onLotPackageSelected,
     required this.onLoadLots,
     required this.onLoadPackages,
     required this.onItemChanged,
@@ -182,21 +186,29 @@ class MovItemsTable extends StatelessWidget {
     );
   }
 
-  // ── Helpers: dropdowns de lote y bulto (Egreso/Traspaso) ─────────────
-  Widget _buildLotDropdown(int idx, MovItem item) {
-    return CofiDropdownInput(
-      isLoading: item.lotsLoading,
-      items: item.lots,
-      label: 'Lote',
+  // ── Helpers: selector de lote y bulto (Egreso/Traspaso) ─────────────
+  Future<void> _showSelectorDialog(BuildContext context, int idx, MovItem item) async {
+    if (item.productId == null) return;
+    final result = await LotPackageSelectorDialog.show(context, item.productId!);
+    if (result != null) {
+      onLotPackageSelected(idx, result);
+      // Wait for the UI to update, then focus the quantity field
+      Future.delayed(const Duration(milliseconds: 50), () {
+        item.quantityFocusNode.requestFocus();
+      });
+    }
+  }
+
+  Widget _buildLotSelector(BuildContext context, int idx, MovItem item) {
+    return CofiTextInput(
+      controller: TextEditingController(text: item.lotNumber ?? ''),
+      labelText: 'Lote',
       enabled: item.productId != null,
-      initialValue: item.lotId,
-      onChanged: (v) {
-        final selected = item.lots.firstWhere(
-          (l) => l.id == v,
-          orElse: () => CofiDropdownItem(id: v ?? 0, label: ''),
-        );
-        onLotChanged(idx, v, selected.label);
-      },
+      readOnly: true,
+      onTap: () => _showSelectorDialog(context, idx, item),
+      validator: (v) => item.productId != null && item.lotId == null
+          ? 'Requerido'
+          : null,
     );
   }
 
@@ -233,6 +245,8 @@ class MovItemsTable extends StatelessWidget {
     ThemeData theme,
   ) {
     final item = items[idx];
+    final hasCostField = _showCostColumn && showCostField;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       child: Row(
@@ -245,12 +259,13 @@ class MovItemsTable extends StatelessWidget {
               isLoading: isInitLoading,
               items: products,
               label: 'Producto',
+              initialValue: item.productId,
               onChanged: (v) => onProductChanged(idx, v),
             ),
           ),
           const SizedBox(width: 8),
 
-          // Lote (Input de texto en ingreso, dropdown en egreso/traspaso)
+          // Lote (Input de texto en ingreso, selector en egreso/traspaso)
           Expanded(
             flex: 2,
             child: isIncome
@@ -258,12 +273,13 @@ class MovItemsTable extends StatelessWidget {
                     controller: item.lotNumberController,
                     labelText: 'Lote',
                     enabled: item.productId != null,
+                    textInputAction: TextInputAction.next,
                     onChanged: (_) => onItemChanged(),
                     validator: (v) => item.productId != null
                         ? CofiValidators.required(v)
                         : null,
                   )
-                : _buildLotDropdown(idx, item),
+                : _buildLotSelector(context, idx, item),
           ),
           const SizedBox(width: 8),
 
@@ -275,6 +291,7 @@ class MovItemsTable extends StatelessWidget {
                     controller: item.packageNumberController,
                     labelText: 'Bulto / Partida',
                     enabled: item.productId != null,
+                    textInputAction: TextInputAction.next,
                     onChanged: (_) => onItemChanged(),
                     validator: (v) => item.productId != null
                         ? CofiValidators.required(v)
@@ -289,11 +306,11 @@ class MovItemsTable extends StatelessWidget {
             flex: 1,
             child: CofiTextInput(
               controller: item.quantityController,
+              focusNode: item.quantityFocusNode,
               labelText: 'Cantidad',
-              hintText: !isIncome && item.packageStock != null
-                  ? 'Máx: ${item.packageStock!.toStringAsFixed(2)}'
-                  : null,
               keyboardType: TextInputType.number,
+              textInputAction:
+                  hasCostField ? TextInputAction.next : TextInputAction.done,
               enabled: item.unitMeasure != null,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
@@ -301,6 +318,11 @@ class MovItemsTable extends StatelessWidget {
                   _MaxQuantityFormatter(item.packageStock!),
               ],
               onChanged: (_) => onItemChanged(),
+              onSubmitted: (_) {
+                if (!hasCostField) {
+                  onAddItem();
+                }
+              },
               validator: (v) {
                 if (item.unitMeasure == null) return null;
                 final required = CofiValidators.required(v);
@@ -337,7 +359,7 @@ class MovItemsTable extends StatelessWidget {
           ),
 
           // Costo / Precio
-          if (_showCostColumn && showCostField) ...[
+          if (hasCostField) ...[
             const SizedBox(width: 8),
             Expanded(
               flex: 1,
@@ -347,10 +369,12 @@ class MovItemsTable extends StatelessWidget {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                textInputAction: TextInputAction.done,
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
                 onChanged: (_) => onItemChanged(),
+                onSubmitted: (_) => onAddItem(),
                 validator: (v) {
                   if (isIncome && !includePrices) return null;
                   return CofiValidators.compose(v, [

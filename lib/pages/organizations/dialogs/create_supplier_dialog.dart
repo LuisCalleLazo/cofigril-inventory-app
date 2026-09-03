@@ -20,6 +20,7 @@ class _CreateSupplierDialogState extends State<CreateSupplierDialog> {
 
   // Supplier fields
   final _supplierCodeController = TextEditingController();
+  final _abbreviationController = TextEditingController();
   final _nameController = TextEditingController();
   final _observationController = TextEditingController();
   double _rating = 5;
@@ -40,6 +41,7 @@ class _CreateSupplierDialogState extends State<CreateSupplierDialog> {
   @override
   void dispose() {
     _supplierCodeController.dispose();
+    _abbreviationController.dispose();
     _nameController.dispose();
     _observationController.dispose();
 
@@ -79,6 +81,7 @@ class _CreateSupplierDialogState extends State<CreateSupplierDialog> {
       };
 
       await _supplierService.create(
+        abbreviation: _abbreviationController.text.trim(),
         supplierCode: _supplierCodeController.text.trim().isEmpty
             ? null
             : _supplierCodeController.text.trim(),
@@ -129,6 +132,12 @@ class _CreateSupplierDialogState extends State<CreateSupplierDialog> {
                   ),
                   const SizedBox(height: 16),
                   CofiTextInput(
+                    labelText: 'Abreviatura',
+                    controller: _abbreviationController,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 16),
+                  CofiTextInput(
                     labelText: 'Código de Proveedor (Opcional)',
                     controller: _supplierCodeController,
                     textInputAction: TextInputAction.next,
@@ -175,7 +184,6 @@ class _CreateSupplierDialogState extends State<CreateSupplierDialog> {
                           labelText: 'Segundo Nombre',
                           controller: _firstNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],
@@ -197,7 +205,6 @@ class _CreateSupplierDialogState extends State<CreateSupplierDialog> {
                           labelText: 'Apellido Materno',
                           controller: _lastNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],

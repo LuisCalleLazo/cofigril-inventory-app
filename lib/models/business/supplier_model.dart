@@ -4,6 +4,7 @@ class SupplierModel {
   final int id;
   final String supplierCode;
   final String name;
+  final String abbreviation;
   final String? observation;
   final double rating;
   final PersonModel person;
@@ -12,6 +13,7 @@ class SupplierModel {
     required this.id,
     required this.supplierCode,
     required this.name,
+    required this.abbreviation,
     this.observation,
     required this.rating,
     required this.person,
@@ -22,6 +24,7 @@ class SupplierModel {
       id: json['id'] as int,
       supplierCode: json['supplierCode'] ?? '',
       name: json['name'] ?? '',
+      abbreviation: json['abbreviation'] ?? '',
       observation: json['observation'] as String?,
       rating: (json['rating'] as num?)?.toDouble() ?? 0,
       person: PersonModel.fromJson(json['person'] as Map<String, dynamic>),

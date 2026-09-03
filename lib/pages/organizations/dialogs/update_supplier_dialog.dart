@@ -30,6 +30,9 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
   late final _nameController = TextEditingController(
     text: widget.supplier.name,
   );
+  late final _abbreviationController = TextEditingController(
+    text: widget.supplier.abbreviation,
+  );
   late final _observationController = TextEditingController(
     text: widget.supplier.observation ?? '',
   );
@@ -70,7 +73,7 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
     _supplierCodeController.dispose();
     _nameController.dispose();
     _observationController.dispose();
-
+    _abbreviationController.dispose();
     _firstNameDadController.dispose();
     _firstNameMomController.dispose();
     _lastNameDadController.dispose();
@@ -89,6 +92,7 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
     setState(() => _loading = true);
     try {
       final personMap = {
+        'abbreviation': _abbreviationController.text.trim(),
         'firstNameDad': _firstNameDadController.text.trim(),
         'firstNameMom': _firstNameMomController.text.trim(),
         'lastNameDad': _lastNameDadController.text.trim(),
@@ -108,6 +112,7 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
 
       await _supplierService.update(
         id: widget.supplier.id,
+        abbreviation: _abbreviationController.text.trim(),
         supplierCode: _supplierCodeController.text.trim(),
         name: _nameController.text.trim(),
         observation: _observationController.text.trim().isEmpty
@@ -152,6 +157,12 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
                     controller: _nameController,
                     textInputAction: TextInputAction.next,
                     validator: CofiValidators.required,
+                  ),
+                  const SizedBox(height: 16),
+                  CofiTextInput(
+                    labelText: 'Abreviatura',
+                    controller: _abbreviationController,
+                    textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: 16),
                   CofiTextInput(
@@ -201,7 +212,6 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
                           labelText: 'Segundo Nombre',
                           controller: _firstNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],
@@ -223,7 +233,6 @@ class _UpdateSupplierDialogState extends State<UpdateSupplierDialog> {
                           labelText: 'Apellido Materno',
                           controller: _lastNameMomController,
                           textInputAction: TextInputAction.next,
-                          validator: CofiValidators.required,
                         ),
                       ),
                     ],

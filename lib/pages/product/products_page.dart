@@ -35,6 +35,7 @@ class _ProductsPageState extends State<ProductsPage> {
   final _codeOrNameController = TextEditingController();
   final _featureController = TextEditingController();
   List<ProductModel> _products = [];
+  List<CofiDropdownItem> _productsList = [];
   List<CofiDropdownItem> _warehouses = [];
   List<String> _features = [];
   bool _isLoading = true;
@@ -82,6 +83,23 @@ class _ProductsPageState extends State<ProductsPage> {
     }
   }
 
+  Future<void> _loadProductsList() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    if (!mounted) return;
+
+    final products = await _productService.getList(null);
+
+    if (mounted) {
+      setState(() {
+        _productsList = products;
+        _isLoading = false;
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -89,14 +107,11 @@ class _ProductsPageState extends State<ProductsPage> {
     _loadFilters();
   }
 
-  void _showKardexPdfDialog(BuildContext context) {
+  void _showKardexPdfDialog(BuildContext context) async {
     Set<int> selectedProducts = {};
     Set<int> selectedWarehouses = {};
     DateTimeRange? dateRange;
-
-    final productItems = _products
-        .map((p) => CofiDropdownItem(id: p.id, label: '${p.code} - ${p.name}'))
-        .toList();
+    await _loadProductsList();
 
     PdfFilterViewerDialog.show(
       context,
@@ -118,7 +133,7 @@ class _ProductsPageState extends State<ProductsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CofiMultiDropdownInput(
-                items: productItems,
+                items: _productsList,
                 label: 'Productos',
                 hint: 'Todos los productos',
                 prefixIcon: Icons.inventory_2_outlined,

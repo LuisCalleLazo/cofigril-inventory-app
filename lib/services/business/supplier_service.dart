@@ -23,6 +23,7 @@ class SupplierService {
   Future<SupplierModel> create({
     String? supplierCode,
     required String name,
+    required String abbreviation,
     String? observation,
     required double rating,
     required Map<String, dynamic> person,
@@ -30,6 +31,7 @@ class SupplierService {
     return _baseService.post<SupplierModel>(
       endpoint: 'supplier',
       data: {
+        'abbreviation': abbreviation,
         if (supplierCode != null) 'supplierCode': supplierCode,
         'name': name,
         if (observation != null) 'observation': observation,
@@ -44,6 +46,7 @@ class SupplierService {
     required int id,
     required String supplierCode,
     required String name,
+    required String abbreviation,
     String? observation,
     required double rating,
     required Map<String, dynamic> person,
@@ -51,6 +54,7 @@ class SupplierService {
     return _baseService.put<bool>(
       endpoint: 'supplier/$id',
       data: {
+        'abbreviation': abbreviation,
         'supplierCode': supplierCode,
         'name': name,
         if (observation != null) 'observation': observation,

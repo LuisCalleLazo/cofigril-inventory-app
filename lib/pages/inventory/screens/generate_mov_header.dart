@@ -14,6 +14,7 @@ class MovHeaderForm extends StatelessWidget {
   final TextEditingController descriptionController;
   final TextEditingController creditDaysController;
   final TextEditingController refMovController;
+  final TextEditingController folderController;
 
   // Estado de la cabecera
   final DateTime date;
@@ -51,6 +52,7 @@ class MovHeaderForm extends StatelessWidget {
     required this.exchangeRateController,
     required this.descriptionController,
     required this.creditDaysController,
+    required this.folderController,
     required this.date,
     required this.paymentTypeId,
     required this.isInitLoading,
@@ -226,6 +228,15 @@ class MovHeaderForm extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         SizedBox(
+          width: 200,
+          child: CofiTextInput(
+            controller: folderController,
+            labelText: 'Telonario',
+            keyboardType: TextInputType.text,
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
           width: 130,
           child: CofiTextInput(
             controller: exchangeRateController,
@@ -299,7 +310,7 @@ class MovHeaderForm extends StatelessWidget {
           Expanded(
             child: CofiTextInput(
               controller: refMovController,
-              labelText: 'Nro. Factura',
+              labelText: 'Nro. Referencia',
               prefixIcon: Icons.receipt_outlined,
             ),
           ),

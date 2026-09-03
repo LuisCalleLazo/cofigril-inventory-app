@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cofigril_app/models/inventory/lot_package_model.dart';
 import 'package:cofigril_app/models/inventory/product_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -130,6 +131,21 @@ class ProductService {
         if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
         if (warehousesId != null && warehousesId.isNotEmpty)
           'warehousesId': warehousesId,
+      },
+    );
+  }
+
+  Future<List<LotPackageModel>> getLotPackages(
+    int productId, {
+    String? search,
+  }) async {
+    return await _baseService.get<List<LotPackageModel>>(
+      endpoint: 'product/package-lot/$productId',
+      queryParams: {'search': search},
+      fromJson: (json) {
+        return (json as List)
+            .map((e) => LotPackageModel.fromJson(e as Map<String, dynamic>))
+            .toList();
       },
     );
   }

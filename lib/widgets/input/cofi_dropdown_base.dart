@@ -262,23 +262,44 @@ abstract class CofiDropdownStateBase<T> extends FormFieldState<T> {
 
   OverlayEntry createOverlayEntry() {
     final renderBox = context.findRenderObject() as RenderBox;
-    final width = renderBox.size.width;
+    final size = renderBox.size;
+    final targetOffset = renderBox.localToGlobal(Offset.zero);
+    final screenSize = MediaQuery.of(context).size;
+
+    final spaceBelow = screenSize.height - (targetOffset.dy + size.height);
+    final spaceAbove = targetOffset.dy;
+
+    // Desplegar hacia arriba si no hay suficiente espacio abajo y hay más espacio arriba
+    final bool showAbove =
+        spaceBelow < widget.maxOverlayHeight && spaceAbove > spaceBelow;
+
+    final targetAnchor = showAbove ? Alignment.topLeft : Alignment.bottomLeft;
+    final followerAnchor =
+        showAbove ? Alignment.bottomLeft : Alignment.topLeft;
+    final followerOffset =
+        showAbove ? const Offset(0, -4) : const Offset(0, 4);
+
+    final availableSpace = showAbove ? spaceAbove - 12 : spaceBelow - 12;
+    final effectiveMaxHeight =
+        availableSpace.clamp(100.0, widget.maxOverlayHeight);
 
     return OverlayEntry(
       builder: (overlayContext) {
         final theme = Theme.of(context);
         return Positioned(
-          width: width,
+          width: size.width,
           child: CompositedTransformFollower(
             link: layerLink,
             showWhenUnlinked: false,
-            offset: Offset(0, renderBox.size.height + 4),
+            targetAnchor: targetAnchor,
+            followerAnchor: followerAnchor,
+            offset: followerOffset,
             child: Material(
               elevation: 4,
               borderRadius: BorderRadius.circular(12),
               color: theme.colorScheme.surface,
               child: Container(
-                constraints: BoxConstraints(maxHeight: widget.maxOverlayHeight),
+                constraints: BoxConstraints(maxHeight: effectiveMaxHeight),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
