@@ -226,13 +226,13 @@ class _SummaryCard extends StatelessWidget {
         children: [
           _SummaryItem(
             icon: Icons.layers_outlined,
-            label: 'Lotes',
+            label: 'Total Lotes',
             value: lots.length.toString(),
           ),
           _Divider(),
           _SummaryItem(
             icon: Icons.inventory_2_outlined,
-            label: 'Bultos',
+            label: 'Bultos / Partidas',
             value: totalPackages.toString(),
           ),
           _Divider(),
@@ -320,6 +320,9 @@ class _LotAccordion extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    final lotCorrStr =
+        lot.lotCorrelative != null ? ' (N° ${lot.lotCorrelative})' : '';
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: ClipRRect(
@@ -367,14 +370,14 @@ class _LotAccordion extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Lote ${lot.lotNumber}',
+                        'Lote ${lot.lotNumber}$lotCorrStr',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${lot.unitMeasure} · Stock: ${fmt(lot.stockQuantity)} / ${fmt(lot.quantity)}',
+                        '${lot.packages.length} bultos/partidas · ${lot.unitMeasure} · Stock: ${fmt(lot.stockQuantity)} / ${fmt(lot.quantity)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -501,6 +504,8 @@ class _PackageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final pkgCorrStr =
+        pkg.packageCorrelative != null ? ' (N° ${pkg.packageCorrelative})' : '';
 
     return Column(
       children: [
@@ -525,7 +530,7 @@ class _PackageRow extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: Text(
-                  pkg.packageNumber,
+                  '${pkg.packageNumber}$pkgCorrStr',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w500,
                   ),

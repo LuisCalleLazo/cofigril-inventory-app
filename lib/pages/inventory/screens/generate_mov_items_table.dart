@@ -203,6 +203,8 @@ class MovItemsTable extends StatelessWidget {
     final result = await LotPackageSelectorDialog.show(
       context,
       item.productId!,
+      currentItems: items,
+      currentItemIndex: idx,
     );
     if (result != null) {
       onLotPackageSelected(idx, result);

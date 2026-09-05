@@ -1,5 +1,6 @@
 class ProductLotPackageModel {
   final int id;
+  final int? lotCorrelative;
   final String lotNumber;
   final double quantity;
   final double stockQuantity;
@@ -8,6 +9,7 @@ class ProductLotPackageModel {
 
   ProductLotPackageModel({
     required this.id,
+    this.lotCorrelative,
     required this.lotNumber,
     required this.quantity,
     required this.stockQuantity,
@@ -18,6 +20,9 @@ class ProductLotPackageModel {
   factory ProductLotPackageModel.fromJson(Map<String, dynamic> json) {
     return ProductLotPackageModel(
       id: json['id'] as int,
+      lotCorrelative:
+          (json['lotCorrelative'] ?? json['correlative'] ?? json['lotCorrelativeId'])
+              as int?,
       lotNumber: json['lotNumber'] as String,
       quantity: (json['quantity'] as num).toDouble(),
       stockQuantity: (json['stockQuantity'] as num).toDouble(),
@@ -35,12 +40,14 @@ class ProductLotPackageModel {
 
 class ProductPackageLotModel {
   final int id;
+  final int? packageCorrelative;
   final String packageNumber;
   final double quantity;
   final double stockQuantity;
 
   ProductPackageLotModel({
     required this.id,
+    this.packageCorrelative,
     required this.packageNumber,
     required this.quantity,
     required this.stockQuantity,
@@ -49,6 +56,9 @@ class ProductPackageLotModel {
   factory ProductPackageLotModel.fromJson(Map<String, dynamic> json) {
     return ProductPackageLotModel(
       id: json['id'] as int,
+      packageCorrelative:
+          (json['packageCorrelative'] ?? json['correlative'] ?? json['packageCorrelativeId'])
+              as int?,
       packageNumber: json['packageNumber'] as String,
       quantity: (json['quantity'] as num).toDouble(),
       stockQuantity: (json['stockQuantity'] as num).toDouble(),
