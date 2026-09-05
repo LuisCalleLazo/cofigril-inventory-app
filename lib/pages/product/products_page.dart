@@ -17,6 +17,7 @@ import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -38,6 +39,7 @@ class _ProductsPageState extends State<ProductsPage> {
   List<CofiDropdownItem> _productsList = [];
   List<CofiDropdownItem> _warehouses = [];
   List<String> _features = [];
+  List<String> _descriptions = [];
   bool _isLoading = true;
   bool _loadingFilters = true;
   int? _selectedWarehouse;
@@ -52,11 +54,13 @@ class _ProductsPageState extends State<ProductsPage> {
 
     final warehouses = await _warehouseService.getList();
     final features = await _productService.getFeatures();
+    final descriptions = await _productService.getDescriptions();
 
     if (mounted) {
       setState(() {
         _warehouses = warehouses;
         _features = features;
+        _descriptions = descriptions;
         _loadingFilters = false;
       });
     }
@@ -105,6 +109,72 @@ class _ProductsPageState extends State<ProductsPage> {
     super.initState();
     _loadProducts();
     _loadFilters();
+  }
+
+  void _showListadoPdfDialog(BuildContext context) async {
+    Set<int> selectedWarehouses = {};
+    String? selectedFeature;
+    String? selectedDescription;
+    final searchController = TextEditingController();
+
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Listado de Productos',
+      fileName: 'listado_productos.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiMultiDropdownInput(
+                items: _warehouses,
+                label: 'Almacenes',
+                hint: 'Todos los almacenes',
+                prefixIcon: Icons.warehouse_outlined,
+                initialValue: selectedWarehouses,
+                onChanged: (val) {
+                  setFilterState(() => selectedWarehouses = val ?? {});
+                },
+              ),
+              const SizedBox(height: 16),
+              CofiDropdownTextInput(
+                label: 'Característica',
+                hint: 'Todas',
+                suggestions: _features,
+                initialValue: selectedFeature,
+                onChanged: (val) => setFilterState(() => selectedFeature = val),
+              ),
+              const SizedBox(height: 16),
+              CofiDropdownTextInput(
+                label: 'Descripción',
+                hint: 'Todas',
+                suggestions: _descriptions,
+                initialValue: selectedDescription,
+                onChanged: (val) =>
+                    setFilterState(() => selectedDescription = val),
+              ),
+              const SizedBox(height: 16),
+              CofiTextInput(
+                controller: searchController,
+                labelText: 'Búsqueda',
+                hintText: 'Buscar por código o nombre...',
+                prefixIcon: Icons.search,
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await _productService.getListProductsPdf(
+          feature: selectedFeature,
+          description: selectedDescription,
+          search: searchController.text,
+          warehousesId: selectedWarehouses.isEmpty
+              ? null
+              : selectedWarehouses.toList(),
+        );
+      },
+    );
   }
 
   void _showKardexPdfDialog(BuildContext context) async {
@@ -201,8 +271,12 @@ class _ProductsPageState extends State<ProductsPage> {
       ),
       onGeneratePdf: () async {
         return await _productService.getProductKardexPdf(
-          productsId: selectedProducts.isEmpty ? null : selectedProducts.toList(),
-          warehousesId: selectedWarehouses.isEmpty ? null : selectedWarehouses.toList(),
+          productsId: selectedProducts.isEmpty
+              ? null
+              : selectedProducts.toList(),
+          warehousesId: selectedWarehouses.isEmpty
+              ? null
+              : selectedWarehouses.toList(),
           startDate: dateRange?.start,
           endDate: dateRange?.end,
         );
@@ -295,8 +369,13 @@ class _ProductsPageState extends State<ProductsPage> {
                     onPressed: () => _showKardexPdfDialog(context),
                   ),
                   CofiActionButton(
+                    icon: Icons.picture_as_pdf,
+                    text: "Listado",
+                    onPressed: () => _showListadoPdfDialog(context),
+                  ),
+                  CofiActionButton(
                     icon: Icons.build,
-                    text: "Unidades de medida",
+                    text: "Unidades",
                     onPressed: () async {
                       await showDialog(
                         context: context,

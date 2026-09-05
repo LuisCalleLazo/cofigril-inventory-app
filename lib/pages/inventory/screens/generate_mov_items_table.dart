@@ -83,9 +83,7 @@ class MovItemsTable extends StatelessWidget {
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),
               ),
-              border: Border(
-                bottom: BorderSide(color: cs.outlineVariant),
-              ),
+              border: Border(bottom: BorderSide(color: cs.outlineVariant)),
             ),
             child: Row(
               children: [
@@ -132,17 +130,25 @@ class MovItemsTable extends StatelessWidget {
               children: [
                 _buildHeader(cs, theme),
                 const Divider(height: 1),
-                ...List.generate(items.length, (i) {
-                  return Column(
-                    children: [
-                      _buildItemRow(context, i, cs, theme),
-                      if (i < items.length - 1)
-                        Divider(height: 1, color: cs.outlineVariant),
-                    ],
-                  );
-                }),
-                if (_showCostColumn && showCostField)
-                  _buildTotalFooter(cs, theme),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: List.generate(items.length, (i) {
+                        return Column(
+                          children: [
+                            _buildItemRow(context, i, cs, theme),
+                            if (i < items.length - 1)
+                              Divider(height: 1, color: cs.outlineVariant),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+                _buildTotalFooter(cs, theme),
               ],
             ),
           ),
@@ -162,6 +168,7 @@ class MovItemsTable extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
+          const SizedBox(width: 38), // Counter width (30) + 8 spacing
           Expanded(flex: 3, child: Text('Producto', style: style)),
           const SizedBox(width: 8),
           Expanded(flex: 2, child: Text('Lote', style: style)),
@@ -187,9 +194,16 @@ class MovItemsTable extends StatelessWidget {
   }
 
   // ── Helpers: selector de lote y bulto (Egreso/Traspaso) ─────────────
-  Future<void> _showSelectorDialog(BuildContext context, int idx, MovItem item) async {
+  Future<void> _showSelectorDialog(
+    BuildContext context,
+    int idx,
+    MovItem item,
+  ) async {
     if (item.productId == null) return;
-    final result = await LotPackageSelectorDialog.show(context, item.productId!);
+    final result = await LotPackageSelectorDialog.show(
+      context,
+      item.productId!,
+    );
     if (result != null) {
       onLotPackageSelected(idx, result);
       // Wait for the UI to update, then focus the quantity field
@@ -206,9 +220,8 @@ class MovItemsTable extends StatelessWidget {
       enabled: item.productId != null,
       readOnly: true,
       onTap: () => _showSelectorDialog(context, idx, item),
-      validator: (v) => item.productId != null && item.lotId == null
-          ? 'Requerido'
-          : null,
+      validator: (v) =>
+          item.productId != null && item.lotId == null ? 'Requerido' : null,
     );
   }
 
@@ -252,6 +265,20 @@ class MovItemsTable extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // Contador
+          SizedBox(
+            width: 30,
+            child: Text(
+              '${idx + 1}',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+
           // Producto
           Expanded(
             flex: 3,
@@ -309,11 +336,12 @@ class MovItemsTable extends StatelessWidget {
               focusNode: item.quantityFocusNode,
               labelText: 'Cantidad',
               keyboardType: TextInputType.number,
-              textInputAction:
-                  hasCostField ? TextInputAction.next : TextInputAction.done,
+              textInputAction: hasCostField
+                  ? TextInputAction.next
+                  : TextInputAction.done,
               enabled: item.unitMeasure != null,
               inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                 if (!isIncome && item.packageStock != null)
                   _MaxQuantityFormatter(item.packageStock!),
               ],
@@ -329,8 +357,7 @@ class MovItemsTable extends StatelessWidget {
                 if (required != null) return required;
                 // En egreso/traspaso: validar contra el stock del bulto
                 if (!isIncome && item.packageStock != null) {
-                  final entered =
-                      double.tryParse(v!.replaceAll(',', '.')) ?? 0;
+                  final entered = double.tryParse(v!.replaceAll(',', '.')) ?? 0;
                   if (entered > item.packageStock!) {
                     return 'Máx: ${item.packageStock!.toStringAsFixed(2)}';
                   }
@@ -442,29 +469,68 @@ class MovItemsTable extends StatelessWidget {
 
   // ── Pie con total general ──────────────────────────────────────────────
   Widget _buildTotalFooter(ColorScheme cs, ThemeData theme) {
+    final totalQuantity = items.fold(0.0, (sum, item) => sum + item.quantity);
+    final firstUM = items.isNotEmpty ? items.first.unitMeasure ?? '' : '';
+    final hasCostField = _showCostColumn && showCostField;
+
     return Container(
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
         border: Border(top: BorderSide(color: cs.outlineVariant)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Text(
-            'Total general:',
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: cs.onSurfaceVariant,
+          const SizedBox(width: 38), // Counter padding
+          Expanded(flex: 3, child: const SizedBox()), // Producto
+          const SizedBox(width: 8),
+          Expanded(flex: 2, child: const SizedBox()), // Lote
+          const SizedBox(width: 8),
+          // Bulto / Partida space (used for 'Totales:' label)
+          Expanded(
+            flex: 2,
+            child: Text(
+              'Totales:',
+              textAlign: TextAlign.right,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            _grandTotal.toStringAsFixed(2),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: cs.primary,
+          const SizedBox(width: 8),
+
+          // Cantidad Total
+          Expanded(
+            flex: 1,
+            child: Text(
+              '${totalQuantity.toStringAsFixed(2)} $firstUM',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: cs.primary,
+              ),
             ),
           ),
+          const SizedBox(width: 8),
+
+          Expanded(flex: 1, child: const SizedBox()), // U.M.
+
+          if (hasCostField) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 1, child: const SizedBox()), // Costo
+            const SizedBox(width: 8),
+            // Total General
+            Expanded(
+              flex: 1,
+              child: Text(
+                '${_grandTotal.toStringAsFixed(2)} Bs',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: cs.primary,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 40), // Delete button padding
         ],
       ),
     );
@@ -482,10 +548,15 @@ class _MaxQuantityFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     if (newValue.text.isEmpty) return newValue;
-    final val = double.tryParse(newValue.text.replaceAll(',', '.'));
-    if (val == null) return oldValue;
-    if (val > maxStock) return oldValue;
+
+    // Permitir tipado intermedio como "." o "1."
+    if (newValue.text == '.' || newValue.text.endsWith('.')) {
+      return newValue;
+    }
+
+    final val = double.tryParse(newValue.text);
+    if (val != null && val > maxStock) return oldValue;
+
     return newValue;
   }
 }
-

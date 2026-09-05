@@ -1,6 +1,8 @@
 class LotPackageModel {
+  final int lotCorrelative;
   final int lotId;
   final String lotNumber;
+  final int packageCorrelative;
   final int packageId;
   final String packageNumber;
   final double stock;
@@ -11,6 +13,8 @@ class LotPackageModel {
     required this.packageId,
     required this.packageNumber,
     required this.stock,
+    required this.lotCorrelative,
+    required this.packageCorrelative,
   });
 
   factory LotPackageModel.fromJson(Map<String, dynamic> json) {
@@ -20,6 +24,8 @@ class LotPackageModel {
       packageId: json['packageId'] as int,
       packageNumber: json['packageNumber'] as String,
       stock: (json['stock'] as num).toDouble(),
+      lotCorrelative: json['lotCorrelative'] as int,
+      packageCorrelative: json['packageCorrelative'] as int,
     );
   }
 
@@ -30,6 +36,8 @@ class LotPackageModel {
       'packageId': packageId,
       'packageNumber': packageNumber,
       'stock': stock,
+      'lotCorrelative': lotCorrelative,
+      'packageCorrelative': packageCorrelative,
     };
   }
 }

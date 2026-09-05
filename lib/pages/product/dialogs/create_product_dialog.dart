@@ -25,16 +25,18 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   final WarehouseLocationService _warehouseService = WarehouseLocationService();
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
-  final _descController = TextEditingController();
 
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
+  String? _selectedDescription;
   Color? _selectedColor;
   Set<int>? _selectedWarehouses;
 
   List<CofiDropdownItem> _unitMeasures = [];
   bool _loadingFeatures = true;
   List<String> _features = [];
+  List<String> _descriptions = [];
+  bool _loadingDescriptions = true;
   bool _loadingUnitMeasures = true;
   List<CofiDropdownItem> _warehouses = [];
   bool _loadingWarehouses = true;
@@ -45,6 +47,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
     _loadUnitMeasures();
     _loadFeatures();
     _loadWarehouses();
+    _loadDescriptions();
   }
 
   Future<void> _loadWarehouses() async {
@@ -61,6 +64,24 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _loadingWarehouses = false);
+      }
+    }
+  }
+
+  Future<void> _loadDescriptions() async {
+    if (!mounted) return;
+
+    try {
+      final descriptions = await _productService.getDescriptions();
+      if (mounted) {
+        setState(() {
+          _descriptions = descriptions;
+          _loadingDescriptions = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingDescriptions = false);
       }
     }
   }
@@ -109,7 +130,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
         await _productService.create(
           code: _codeController.text.trim(),
           name: _nameController.text.trim(),
-          description: _descController.text.trim(),
+          description: _selectedDescription,
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
           feature: _selectedFeature,
@@ -151,10 +172,15 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
                     controller: _nameController,
                   ),
                   const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: "Descripcion (Opcional)",
+                  CofiDropdownTextInput(
+                    suggestions: _descriptions,
+                    label: 'Descripcion (Opcional)',
+                    isLoading: _loadingDescriptions,
                     prefixIcon: Icons.description,
-                    controller: _descController,
+                    hint: 'Escribe o selecciona...',
+                    onChanged: (value) {
+                      setState(() => _selectedDescription = value);
+                    },
                   ),
                   const SizedBox(height: 16),
                   CofiDropdownTextInput(

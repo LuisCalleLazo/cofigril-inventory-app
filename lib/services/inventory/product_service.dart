@@ -109,6 +109,15 @@ class ProductService {
     );
   }
 
+  Future<List<String>> getDescriptions() async {
+    return await _baseService.get<List<String>>(
+      endpoint: 'product/descriptions',
+      fromJson: (json) {
+        return (json as List).map((e) => e.toString()).toList();
+      },
+    );
+  }
+
   Future<String> getUnitMeasureByProduct(int productId) async {
     return await _baseService.get<String>(
       endpoint: 'product/unit-measure/$productId',
@@ -129,6 +138,25 @@ class ProductService {
           'productsId': productsId,
         if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
         if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        if (warehousesId != null && warehousesId.isNotEmpty)
+          'warehousesId': warehousesId,
+      },
+    );
+  }
+
+  Future<Uint8List> getListProductsPdf({
+    String? feature,
+    String? search,
+    String? description,
+    List<int>? warehousesId,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'product/list/pdf',
+      queryParams: {
+        if (feature != null && feature.isNotEmpty) 'feature': feature,
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (description != null && description.isNotEmpty)
+          'description': description,
         if (warehousesId != null && warehousesId.isNotEmpty)
           'warehousesId': warehousesId,
       },

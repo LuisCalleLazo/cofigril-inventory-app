@@ -43,11 +43,13 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
   final ProductService _productService = ProductService();
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
-  final _descController = TextEditingController();
 
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
   Color? _selectedColor;
+  String? _selectedDescription;
+  List<String> _descriptions = [];
+  bool _loadingDescriptions = true;
   Set<int>? _selectedWarehouses;
 
   List<CofiDropdownItem> _unitMeasures = [];
@@ -65,12 +67,13 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     _loadUnitMeasures();
     _loadFeatures();
     _loadWarehouses();
+    _loadDescriptions();
 
     _selectedUnitMeasureId = widget.unitMeasureId;
     _selectedColor = widget.color;
     _codeController.text = widget.code;
     _nameController.text = widget.name;
-    _descController.text = widget.description;
+    _selectedDescription = widget.description;
     _selectedFeature = widget.feature;
     _selectedWarehouses = widget.warehouses.toSet();
   }
@@ -89,6 +92,24 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _loadingWarehouses = false);
+      }
+    }
+  }
+
+  Future<void> _loadDescriptions() async {
+    if (!mounted) return;
+
+    try {
+      final descriptions = await _productService.getDescriptions();
+      if (mounted) {
+        setState(() {
+          _descriptions = descriptions;
+          _loadingDescriptions = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingDescriptions = false);
       }
     }
   }
@@ -138,11 +159,11 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
           id: widget.id,
           code: _codeController.text.trim(),
           name: _nameController.text.trim(),
-          description: _descController.text.trim(),
+          description: _selectedDescription,
           color: colorToHex(_selectedColor!),
           baseUnitId: _selectedUnitMeasureId!,
           feature: _selectedFeature,
-          warehouses: warehouseIds
+          warehouses: warehouseIds,
         );
       }
     }
@@ -180,10 +201,15 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
                     controller: _nameController,
                   ),
                   const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: "Descripcion (Opcional)",
+                  CofiDropdownTextInput(
+                    suggestions: _descriptions,
+                    label: 'Descripcion (Opcional)',
+                    isLoading: _loadingDescriptions,
                     prefixIcon: Icons.description,
-                    controller: _descController,
+                    hint: 'Escribe o selecciona...',
+                    onChanged: (value) {
+                      setState(() => _selectedDescription = value);
+                    },
                   ),
                   const SizedBox(height: 16),
                   CofiDropdownTextInput(

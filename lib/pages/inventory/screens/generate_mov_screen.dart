@@ -451,10 +451,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _showError('Selecciona el cliente.');
         return;
       }
-      if ((_isIncome || _isEgress) && _paymentTypeId == null) {
-        _showError('Selecciona la forma de pago.');
-        return;
-      }
     }
 
     // Validar duplicados de bultos/partidas:
