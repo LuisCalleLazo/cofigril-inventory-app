@@ -1,3 +1,4 @@
+import 'package:cofigril_app/pages/inventory/machine_page.dart';
 import 'package:cofigril_app/pages/inventory/subsidiaries_page.dart';
 import 'package:cofigril_app/pages/inventory/warehouses_mov_page.dart';
 import 'package:cofigril_app/pages/inventory/warehouses_page.dart';
@@ -19,5 +20,10 @@ final List<RouteBase> inventoryRoutes = [
     path: '$pathBase/movements',
     name: WarehousesMovPage.name,
     builder: (context, state) => WarehousesMovPage(),
+  ),
+  GoRoute(
+    path: '$pathBase/machines',
+    name: MachinesPage.name,
+    builder: (context, state) => MachinesPage(),
   ),
 ];

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cofigril_app/models/inventory/lot_package_model.dart';
 import 'package:cofigril_app/models/inventory/product_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 class ProductService {
@@ -23,7 +24,7 @@ class ProductService {
   }
 
   Future<List<ProductModel>> getAll(
-    int? warehouseLocationId,
+    int? category,
     String? codeOrName,
     String? feature,
   ) {
@@ -31,7 +32,7 @@ class ProductService {
       endpoint: 'product',
       queryParams: {
         'codeOrName': codeOrName,
-        'warehouseId': warehouseLocationId,
+        'category': category,
         'feature': feature,
       },
       fromJson: (json) {
@@ -49,6 +50,7 @@ class ProductService {
     String? feature,
     required String color,
     required int baseUnitId,
+    required int category,
     List<int>? warehouses,
   }) {
     return _baseService.post<ProductModel>(
@@ -61,6 +63,7 @@ class ProductService {
         'baseUnitId': baseUnitId,
         'feature': feature,
         'warehouses': warehouses,
+        'category': category,
       },
       fromJson: (json) {
         return ProductModel.fromJson(json as Map<String, dynamic>);
@@ -148,7 +151,7 @@ class ProductService {
     String? feature,
     String? search,
     String? description,
-    List<int>? warehousesId,
+    ProductCategoryEnum? category,
   }) {
     return _baseService.getPdf(
       endpoint: 'product/list/pdf',
@@ -157,8 +160,7 @@ class ProductService {
         if (search != null && search.isNotEmpty) 'search': search,
         if (description != null && description.isNotEmpty)
           'description': description,
-        if (warehousesId != null && warehousesId.isNotEmpty)
-          'warehousesId': warehousesId,
+        'category': ?category,
       },
     );
   }

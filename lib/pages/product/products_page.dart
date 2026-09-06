@@ -9,8 +9,8 @@ import 'package:cofigril_app/pages/product/screen/product_lot_screen.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
-// import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
@@ -32,7 +32,8 @@ class ProductsPage extends StatefulWidget {
 
 class _ProductsPageState extends State<ProductsPage> {
   final ProductService _productService = ProductService();
-  final WarehouseLocationService _warehouseService = WarehouseLocationService();
+  final WarehouseLocationService _warehouseSerivice =
+      WarehouseLocationService();
   final _codeOrNameController = TextEditingController();
   final _featureController = TextEditingController();
   List<ProductModel> _products = [];
@@ -42,7 +43,8 @@ class _ProductsPageState extends State<ProductsPage> {
   List<String> _descriptions = [];
   bool _isLoading = true;
   bool _loadingFilters = true;
-  int? _selectedWarehouse;
+  bool _loadingWarehouses = true;
+  int? _selectedCategory;
   Timer? _debounce;
 
   Future<void> _loadFilters() async {
@@ -52,16 +54,31 @@ class _ProductsPageState extends State<ProductsPage> {
 
     if (!mounted) return;
 
-    final warehouses = await _warehouseService.getList();
     final features = await _productService.getFeatures();
     final descriptions = await _productService.getDescriptions();
 
     if (mounted) {
       setState(() {
-        _warehouses = warehouses;
         _features = features;
         _descriptions = descriptions;
         _loadingFilters = false;
+      });
+    }
+  }
+
+  Future<void> _loadWarehouses() async {
+    setState(() {
+      _loadingWarehouses = true;
+    });
+
+    if (!mounted) return;
+
+    final warehouses = await _warehouseSerivice.getList();
+
+    if (mounted) {
+      setState(() {
+        _warehouses = warehouses;
+        _loadingWarehouses = false;
       });
     }
   }
@@ -74,7 +91,7 @@ class _ProductsPageState extends State<ProductsPage> {
     if (!mounted) return;
 
     final products = await _productService.getAll(
-      _selectedWarehouse,
+      _selectedCategory,
       _codeOrNameController.text,
       _featureController.text,
     );
@@ -109,11 +126,12 @@ class _ProductsPageState extends State<ProductsPage> {
     super.initState();
     _loadProducts();
     _loadFilters();
+    _loadWarehouses();
   }
 
   void _showListadoPdfDialog(BuildContext context) async {
-    Set<int> selectedWarehouses = {};
     String? selectedFeature;
+    int? selectedCategory;
     String? selectedDescription;
     final searchController = TextEditingController();
 
@@ -126,14 +144,14 @@ class _ProductsPageState extends State<ProductsPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CofiMultiDropdownInput(
-                items: _warehouses,
-                label: 'Almacenes',
-                hint: 'Todos los almacenes',
-                prefixIcon: Icons.warehouse_outlined,
-                initialValue: selectedWarehouses,
-                onChanged: (val) {
-                  setFilterState(() => selectedWarehouses = val ?? {});
+              CofiDropdownInput(
+                items: inventoryCategory,
+                prefixIcon: Icons.build,
+                label: 'Filtro por categoria',
+                onChanged: (id) => {
+                  setState(() {
+                    selectedCategory = id;
+                  }),
                 },
               ),
               const SizedBox(height: 16),
@@ -169,13 +187,14 @@ class _ProductsPageState extends State<ProductsPage> {
           feature: selectedFeature,
           description: selectedDescription,
           search: searchController.text,
-          warehousesId: selectedWarehouses.isEmpty
-              ? null
-              : selectedWarehouses.toList(),
+          category: selectedCategory != null
+              ? ProductCategoryEnum.values[selectedCategory!]
+              : null,
         );
       },
     );
   }
+
 
   void _showKardexPdfDialog(BuildContext context) async {
     Set<int> selectedProducts = {};
@@ -216,6 +235,7 @@ class _ProductsPageState extends State<ProductsPage> {
               CofiMultiDropdownInput(
                 items: _warehouses,
                 label: 'Almacenes',
+                isLoading: _loadingWarehouses,
                 hint: 'Todos los almacenes',
                 prefixIcon: Icons.warehouse_outlined,
                 initialValue: selectedWarehouses,
@@ -328,13 +348,12 @@ class _ProductsPageState extends State<ProductsPage> {
                   SizedBox(
                     width: isNarrow ? double.infinity : 300,
                     child: CofiDropdownInput(
-                      items: _warehouses,
+                      items: inventoryCategory,
                       prefixIcon: Icons.build,
-                      isLoading: _loadingFilters,
-                      label: 'Selecciona un almacen',
+                      label: 'Filtro por categoria',
                       onChanged: (id) => {
                         setState(() {
-                          _selectedWarehouse = id;
+                          _selectedCategory = id;
                         }),
                         _loadProducts(),
                       },
@@ -456,6 +475,7 @@ class _ProductsPageState extends State<ProductsPage> {
                       AsaTableColumn(
                         key: "title",
                         label: "Titulo",
+                        align: TextAlign.center,
                         valueGetter: (p) => p.feature ?? "Sin caracteristica",
                         sortValue: (p) => p.feature ?? "Sin Caracteristica",
                       ),
@@ -491,9 +511,7 @@ class _ProductsPageState extends State<ProductsPage> {
                               description: p.description,
                               unitMeasureId: p.unitMeasure.id,
                               feature: p.feature,
-                              warehouses: p.warehouses
-                                  .map((w) => w.id)
-                                  .toList(),
+                              category: p.category,
                             ),
                           );
                         },

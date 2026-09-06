@@ -34,6 +34,12 @@ final List<SidebarItem> sidebarMenu = [
         icon: Icons.swap_horiz,
         route: '/inventory/movements',
       ),
+      SidebarItem(
+        id: 'machines',
+        label: 'Maquinas',
+        icon: Icons.precision_manufacturing,
+        route: '/inventory/machines',
+      ),
     ],
   ),
 

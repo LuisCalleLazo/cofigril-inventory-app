@@ -1,13 +1,12 @@
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
-import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
-import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -15,21 +14,22 @@ class UpdateProductDialog extends StatefulWidget {
   final int id;
   final String code;
   final String name;
-  final String description;
+  final String? description;
   final Color color;
   final int unitMeasureId;
   final String? feature;
-  final List<int> warehouses;
+  final ProductCategoryEnum category;
+
   const UpdateProductDialog({
     super.key,
     required this.id,
     required this.code,
     required this.name,
-    required this.description,
+    this.description,
     required this.color,
     required this.unitMeasureId,
     this.feature,
-    this.warehouses = const [],
+    required this.category,
   });
 
   @override
@@ -38,135 +38,154 @@ class UpdateProductDialog extends StatefulWidget {
 
 class _UpdateProductDialogState extends State<UpdateProductDialog> {
   final _formKey = GlobalKey<FormState>();
-  final WarehouseLocationService _warehouseService = WarehouseLocationService();
+
   final UnitMeasureService _unitMeasureService = UnitMeasureService();
+
   final ProductService _productService = ProductService();
+
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
 
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
-  Color? _selectedColor;
   String? _selectedDescription;
+  Color? _selectedColor;
+
   List<String> _descriptions = [];
-  bool _loadingDescriptions = true;
-  Set<int>? _selectedWarehouses;
-
-  List<CofiDropdownItem> _unitMeasures = [];
-  bool _loadingUnitMeasures = true;
   List<String> _features = [];
-  bool _loadingFeatures = true;
+  List<CofiDropdownItem> _unitMeasures = [];
 
-  List<CofiDropdownItem> _warehouses = [];
-  bool _loadingWarehouses = true;
+  bool _loadingDescriptions = true;
+  bool _loadingFeatures = true;
+  bool _loadingUnitMeasures = true;
+
+  bool _updating = false;
 
   @override
   void initState() {
     super.initState();
 
-    _loadUnitMeasures();
-    _loadFeatures();
-    _loadWarehouses();
-    _loadDescriptions();
-
-    _selectedUnitMeasureId = widget.unitMeasureId;
-    _selectedColor = widget.color;
+    // Valores iniciales
     _codeController.text = widget.code;
     _nameController.text = widget.name;
+
     _selectedDescription = widget.description;
     _selectedFeature = widget.feature;
-    _selectedWarehouses = widget.warehouses.toSet();
+    _selectedColor = widget.color;
+    _selectedUnitMeasureId = widget.unitMeasureId;
+
+    // Cargas
+    _loadUnitMeasures();
+    _loadFeatures();
+    _loadDescriptions();
   }
 
-  Future<void> _loadWarehouses() async {
-    if (!mounted) return;
-
-    try {
-      final warehouses = await _warehouseService.getList();
-      if (mounted) {
-        setState(() {
-          _warehouses = warehouses;
-          _loadingWarehouses = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingWarehouses = false);
-      }
-    }
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _nameController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadDescriptions() async {
-    if (!mounted) return;
-
     try {
       final descriptions = await _productService.getDescriptions();
-      if (mounted) {
-        setState(() {
-          _descriptions = descriptions;
-          _loadingDescriptions = false;
-        });
-      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _descriptions = descriptions;
+        _loadingDescriptions = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _loadingDescriptions = false);
-      }
+      if (!mounted) return;
+
+      setState(() {
+        _loadingDescriptions = false;
+      });
     }
   }
 
   Future<void> _loadFeatures() async {
-    if (!mounted) return;
-
     try {
       final features = await _productService.getFeatures();
-      if (mounted) {
-        setState(() {
-          _features = features;
-          _loadingFeatures = false;
-        });
-      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _features = features;
+        _loadingFeatures = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _loadingFeatures = false);
-      }
+      if (!mounted) return;
+
+      setState(() {
+        _loadingFeatures = false;
+      });
     }
   }
 
   Future<void> _loadUnitMeasures() async {
-    if (!mounted) return;
-
     try {
       final unitMeasures = await _unitMeasureService.getList();
 
-      if (mounted) {
-        setState(() {
-          _unitMeasures = unitMeasures;
-          _loadingUnitMeasures = false;
-        });
-      }
+      if (!mounted) return;
+
+      setState(() {
+        _unitMeasures = unitMeasures;
+        _loadingUnitMeasures = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _loadingUnitMeasures = false);
-      }
+      if (!mounted) return;
+
+      setState(() {
+        _loadingUnitMeasures = false;
+      });
     }
   }
 
-  void _submit() async {
-    if (_formKey.currentState?.validate() ?? false) {
-      if (_selectedColor != null && _selectedUnitMeasureId != null) {
-        List<int> warehouseIds = _selectedWarehouses?.toList() ?? [];
-        await _productService.update(
-          id: widget.id,
-          code: _codeController.text.trim(),
-          name: _nameController.text.trim(),
-          description: _selectedDescription,
-          color: colorToHex(_selectedColor!),
-          baseUnitId: _selectedUnitMeasureId!,
-          feature: _selectedFeature,
-          warehouses: warehouseIds,
-        );
-      }
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
     }
+
+    if (_selectedColor == null || _selectedUnitMeasureId == null) {
+      return;
+    }
+
+    setState(() {
+      _updating = true;
+    });
+
+    try {
+      await _productService.update(
+        id: widget.id,
+        code: _codeController.text.trim(),
+        name: _nameController.text.trim(),
+        description: _selectedDescription,
+        color: colorToHex(_selectedColor!),
+        baseUnitId: _selectedUnitMeasureId!,
+        feature: _selectedFeature,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _updating = false;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Widget _spacing() {
+    return const SizedBox(height: 16);
   }
 
   @override
@@ -175,96 +194,110 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
       title: "Actualizar producto",
       subtitle: "${widget.code} - ${widget.name}",
       showCloseButton: true,
-      maxWidth: 700,
+      maxWidth: 400,
       onCancel: () => Navigator.pop(context),
-      onConfirm: () {
-        _submit();
-        Navigator.pop(context);
-      },
+      onConfirm: _updating ? null : _submit,
       child: Form(
         key: _formKey,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                children: [
-                  CofiTextInput(
-                    labelText: "Codigo de producto",
-                    prefixIcon: Icons.code,
-                    controller: _codeController,
-                  ),
-                  const SizedBox(height: 16),
-                  CofiTextInput(
-                    labelText: "Nombre de producto",
-                    prefixIcon: Icons.description_sharp,
-                    controller: _nameController,
-                  ),
-                  const SizedBox(height: 16),
-                  CofiDropdownTextInput(
-                    suggestions: _descriptions,
-                    label: 'Descripcion (Opcional)',
-                    isLoading: _loadingDescriptions,
-                    prefixIcon: Icons.description,
-                    hint: 'Escribe o selecciona...',
-                    onChanged: (value) {
-                      setState(() => _selectedDescription = value);
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  CofiDropdownTextInput(
-                    suggestions: _features,
-                    initialValue: _selectedFeature,
-                    label: 'Titulo',
-                    isLoading: _loadingFeatures,
-                    prefixIcon: Icons.featured_play_list,
-                    hint: 'Escribe o selecciona...',
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedFeature = value;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  CofiDropdownInput(
-                    items: _unitMeasures,
-                    prefixIcon: Icons.build,
-                    initialValue: widget.unitMeasureId,
-                    isLoading: _loadingUnitMeasures,
-                    label: 'Selecciona una unidad de medida',
-                    validator: (v) => v == null ? 'Campo requerido' : null,
-                    onChanged: (id) => {
-                      setState(() {
-                        _selectedUnitMeasureId = id;
-                      }),
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  CofiColorInput(
-                    labelText: 'Color principal',
-                    initialValue: widget.color,
-                    validator: (color) =>
-                        color == null ? 'Selecciona un color' : null,
-                    onChanged: (color) => _selectedColor = color,
-                  ),
-                ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // CATEGORÍA
+              CofiDropdownInput(
+                items: inventoryCategory,
+                initialValue: widget.category.index,
+                prefixIcon: Icons.category_outlined,
+                label: 'Selecciona la categoría',
+                validator: (v) => v == null ? 'Campo requerido' : null,
+                enabled: false,
               ),
-            ),
 
-            const SizedBox(width: 24),
-            Expanded(
-              child: CofiMultiDropdownInput(
-                items: _warehouses,
-                label: 'Almacenes',
-                initialValue: _selectedWarehouses,
-                isLoading: _loadingWarehouses,
-                selectedListHeight: 300,
-                onChanged: (selecteds) {
-                  _selectedWarehouses = selecteds;
+              _spacing(),
+
+              // CÓDIGO
+              CofiTextInput(
+                labelText: "Código de producto",
+                prefixIcon: Icons.code,
+                controller: _codeController,
+              ),
+
+              _spacing(),
+
+              // NOMBRE
+              CofiTextInput(
+                labelText: "Nombre de producto",
+                prefixIcon: Icons.description_outlined,
+                controller: _nameController,
+              ),
+
+              // DESCRIPCIÓN
+              _spacing(),
+
+              CofiDropdownTextInput(
+                suggestions: _descriptions,
+                initialValue: _selectedDescription,
+                label: 'Descripción (Opcional)',
+                isLoading: _loadingDescriptions,
+                prefixIcon: Icons.description_outlined,
+                hint: 'Escribe o selecciona...',
+                onChanged: (value) {
+                  setState(() {
+                    _selectedDescription = value;
+                  });
                 },
               ),
-            ),
-          ],
+
+              // FEATURE
+              _spacing(),
+
+              CofiDropdownTextInput(
+                suggestions: _features,
+                initialValue: _selectedFeature,
+                label: 'Título',
+                isLoading: _loadingFeatures,
+                prefixIcon: Icons.featured_play_list_outlined,
+                hint: 'Escribe o selecciona...',
+                onChanged: (value) {
+                  setState(() {
+                    _selectedFeature = value;
+                  });
+                },
+              ),
+
+              // UNIDAD DE MEDIDA
+              _spacing(),
+
+              CofiDropdownInput(
+                items: _unitMeasures,
+                initialValue: _selectedUnitMeasureId,
+                prefixIcon: Icons.straighten,
+                isLoading: _loadingUnitMeasures,
+                label: 'Selecciona una unidad de medida',
+                validator: (v) => v == null ? 'Campo requerido' : null,
+                onChanged: (id) {
+                  setState(() {
+                    _selectedUnitMeasureId = id;
+                  });
+                },
+              ),
+
+              // COLOR
+              _spacing(),
+
+              CofiColorInput(
+                labelText: 'Color principal',
+                initialValue: _selectedColor,
+                validator: (color) =>
+                    color == null ? 'Selecciona un color' : null,
+                onChanged: (color) {
+                  setState(() {
+                    _selectedColor = color;
+                  });
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
