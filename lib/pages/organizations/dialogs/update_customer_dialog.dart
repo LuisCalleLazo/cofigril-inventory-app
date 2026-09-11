@@ -1,10 +1,7 @@
 import 'package:cofigril_app/models/business/customer_model.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
-import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -24,7 +21,6 @@ class UpdateCustomerDialog extends StatefulWidget {
 
 class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
   final CustomerService _customerService = CustomerService();
-  final EmployeeService _employeeService = EmployeeService();
   final _formKey = GlobalKey<FormState>();
 
   // Customer fields
@@ -33,7 +29,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
   late final TextEditingController _taxNumberController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _observationController;
-  int? _selectedSalesPersonId;
 
   // Person fields
   late final TextEditingController _firstNameDadController;
@@ -46,8 +41,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
   late final TextEditingController _emailController;
   late final TextEditingController _addressController;
 
-  List<CofiDropdownItem> _employees = [];
-  bool _isLoadingEmployees = true;
   bool _loading = false;
 
   @override
@@ -66,8 +59,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
     _observationController = TextEditingController(
       text: widget.customer.observation,
     );
-
-    _selectedSalesPersonId = widget.customer.salesPerson?.id;
 
     _firstNameDadController = TextEditingController(
       text: widget.customer.person.firstNameDad,
@@ -94,20 +85,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
     _addressController = TextEditingController(
       text: widget.customer.person.address,
     );
-
-    _loadEmployees();
-  }
-
-  Future<void> _loadEmployees() async {
-    try {
-      final data = await _employeeService.getList(null);
-      setState(() {
-        _employees = data;
-        _isLoadingEmployees = false;
-      });
-    } catch (e) {
-      setState(() => _isLoadingEmployees = false);
-    }
   }
 
   @override
@@ -132,7 +109,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_selectedSalesPersonId == null) return;
 
     setState(() => _loading = true);
     try {
@@ -165,8 +141,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
         observation: _observationController.text.trim().isEmpty
             ? null
             : _observationController.text.trim(),
-        salesPersonId: _selectedSalesPersonId!,
-        organizationId: null,
         person: personMap,
       );
       widget.onUpdated?.call();
@@ -230,17 +204,6 @@ class _UpdateCustomerDialogState extends State<UpdateCustomerDialog> {
                     labelText: 'Observaciones',
                     controller: _observationController,
                     textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: 16),
-                  CofiDropdownInput(
-                    label: 'Vendedor Asignado',
-                    hint: 'Seleccione un empleado',
-                    initialValue: _selectedSalesPersonId,
-                    isLoading: _isLoadingEmployees,
-                    items: _employees,
-                    validator: (val) => val == null ? 'Requerido' : null,
-                    onChanged: (val) =>
-                        setState(() => _selectedSalesPersonId = val),
                   ),
                 ],
               ),

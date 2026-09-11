@@ -11,10 +11,10 @@ class ProductService {
 
   final BaseService _baseService = BaseService();
 
-  Future<List<CofiDropdownItem>> getList(int? warehouseId) {
+  Future<List<CofiDropdownItem>> getList(ProductCategoryEnum? category) {
     return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'product/list',
-      queryParams: {'warehouseId': warehouseId},
+      queryParams: {'category': category?.name},
       fromJson: (json) => CofiDropdownItem.fromJsonList(
         json as List,
         idKey: 'id',
@@ -160,7 +160,7 @@ class ProductService {
         if (search != null && search.isNotEmpty) 'search': search,
         if (description != null && description.isNotEmpty)
           'description': description,
-        'category': ?category,
+        if (category != null) 'category': category.name,
       },
     );
   }
@@ -177,6 +177,13 @@ class ProductService {
             .map((e) => LotPackageModel.fromJson(e as Map<String, dynamic>))
             .toList();
       },
+    );
+  }
+  
+  Future<double> getStock(int productId) {
+    return _baseService.get<double>(
+      endpoint: 'product/stock/$productId',
+      fromJson: (json) => (json as num).toDouble(),
     );
   }
 }

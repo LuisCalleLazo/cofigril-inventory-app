@@ -11,9 +11,13 @@ class MovItem {
   String? lotNumber; // para pasar al dialog de paquete
   int? packageId;
   String? unitMeasure;
+  int? machineId; // solo para sparePartsAndMaterials
 
-  /// Stock disponible del bulto seleccionado (solo se carga en egreso/traspaso).
-  double? packageStock;
+  /// Stock disponible (limitado según el modo):
+  /// - Con package: stock del bulto/partida
+  /// - Con lote (sin package): stock del lote
+  /// - Sin lote: stock total del producto
+  double? availableStock;
 
   // Listas cargadas dinámicamente por ítem
   List<CofiDropdownItem> lots = [];
@@ -24,7 +28,7 @@ class MovItem {
   final TextEditingController costController = TextEditingController();
   final TextEditingController lotNumberController = TextEditingController();
   final TextEditingController packageNumberController = TextEditingController();
-  
+
   // Focus nodes
   final FocusNode quantityFocusNode = FocusNode();
 
@@ -40,6 +44,10 @@ class MovItem {
       double.tryParse(costController.text.replaceAll(',', '.')) ?? 0;
 
   double get total => quantity * cost;
+
+  /// Retrocompatibilidad: antes se llamaba packageStock
+  double? get packageStock => availableStock;
+  set packageStock(double? v) => availableStock = v;
 
   void dispose() {
     quantityController.dispose();

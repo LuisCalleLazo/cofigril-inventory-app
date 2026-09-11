@@ -38,8 +38,6 @@ class CustomerService {
     required String taxNumber,
     String? description,
     String? observation,
-    required int salesPersonId,
-    int? organizationId,
     required Map<String, dynamic> person,
   }) {
     return _baseService.post<CustomerModel>(
@@ -50,8 +48,6 @@ class CustomerService {
         'taxNumber': taxNumber,
         if (description != null) 'description': description,
         if (observation != null) 'observation': observation,
-        'salesPersonId': salesPersonId,
-        'organizationId': organizationId,
         'person': person,
       },
       fromJson: (json) => CustomerModel.fromJson(json as Map<String, dynamic>),
@@ -65,7 +61,6 @@ class CustomerService {
     required String taxNumber,
     String? description,
     String? observation,
-    required int salesPersonId,
     int? organizationId,
     required Map<String, dynamic> person,
   }) {
@@ -77,7 +72,6 @@ class CustomerService {
         'taxNumber': taxNumber,
         if (description != null) 'description': description,
         if (observation != null) 'observation': observation,
-        'salesPersonId': salesPersonId,
         'organizationId': organizationId,
         'person': person,
       },

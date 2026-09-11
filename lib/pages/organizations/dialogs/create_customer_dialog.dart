@@ -1,9 +1,6 @@
 import 'package:cofigril_app/services/business/customer_service.dart';
-import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
-import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
@@ -18,7 +15,6 @@ class CreateCustomerDialog extends StatefulWidget {
 
 class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
   final CustomerService _customerService = CustomerService();
-  final EmployeeService _employeeService = EmployeeService();
   final _formKey = GlobalKey<FormState>();
 
   // Customer fields
@@ -27,7 +23,6 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
   final _taxNumberController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _observationController = TextEditingController();
-  int? _selectedSalesPersonId;
 
   // Person fields
   final _firstNameDadController = TextEditingController();
@@ -40,26 +35,11 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
   final _emailController = TextEditingController();
   final _addressController = TextEditingController();
 
-  List<CofiDropdownItem> _employees = [];
-  bool _isLoadingEmployees = true;
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    _loadEmployees();
-  }
-
-  Future<void> _loadEmployees() async {
-    try {
-      final data = await _employeeService.getList(null);
-      setState(() {
-        _employees = data;
-        _isLoadingEmployees = false;
-      });
-    } catch (e) {
-      setState(() => _isLoadingEmployees = false);
-    }
   }
 
   @override
@@ -84,7 +64,6 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_selectedSalesPersonId == null) return;
 
     setState(() => _loading = true);
     try {
@@ -118,8 +97,6 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
         observation: _observationController.text.trim().isEmpty
             ? null
             : _observationController.text.trim(),
-        salesPersonId: _selectedSalesPersonId!,
-        organizationId: null,
         person: personMap,
       );
       widget.onCreated?.call();
@@ -184,16 +161,6 @@ class _CreateCustomerDialogState extends State<CreateCustomerDialog> {
                     labelText: 'Observaciones',
                     controller: _observationController,
                     textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: 16),
-                  CofiDropdownInput(
-                    label: 'Vendedor Asignado',
-                    hint: 'Seleccione un empleado',
-                    isLoading: _isLoadingEmployees,
-                    items: _employees,
-                    validator: (val) => val == null ? 'Requerido' : null,
-                    onChanged: (val) =>
-                        setState(() => _selectedSalesPersonId = val),
                   ),
                 ],
               ),

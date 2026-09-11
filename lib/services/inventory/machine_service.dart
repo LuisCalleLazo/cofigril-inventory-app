@@ -1,5 +1,6 @@
 import 'package:cofigril_app/models/inventory/machine_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
 class MachineService {
   MachineService();
@@ -16,6 +17,17 @@ class MachineService {
             .map((e) => MachineModel.fromJson(e as Map<String, dynamic>))
             .toList();
       },
+    );
+  }
+
+  Future<List<CofiDropdownItem>> getList() {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'machine/list',
+      fromJson: (json) => CofiDropdownItem.fromJsonList(
+        json as List,
+        idKey: 'id',
+        labelKey: 'name',
+      ),
     );
   }
 

@@ -213,15 +213,19 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
                 enabled: false,
               ),
 
-              _spacing(),
+              if (widget.category == ProductCategoryEnum.finishedProduct ||
+                  widget.category == ProductCategoryEnum.rawMaterial ||
+                  widget.category ==
+                      ProductCategoryEnum.dyesAndAuxiliaries) ...[
+                _spacing(),
 
-              // CÓDIGO
-              CofiTextInput(
-                labelText: "Código de producto",
-                prefixIcon: Icons.code,
-                controller: _codeController,
-              ),
-
+                // CÓDIGO
+                CofiTextInput(
+                  labelText: "Código de producto",
+                  prefixIcon: Icons.code,
+                  controller: _codeController,
+                ),
+              ],
               _spacing(),
 
               // NOMBRE
@@ -231,39 +235,43 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
                 controller: _nameController,
               ),
 
-              // DESCRIPCIÓN
-              _spacing(),
+              if (widget.category == ProductCategoryEnum.finishedProduct) ...[
+                // DESCRIPCIÓN
+                _spacing(),
 
-              CofiDropdownTextInput(
-                suggestions: _descriptions,
-                initialValue: _selectedDescription,
-                label: 'Descripción (Opcional)',
-                isLoading: _loadingDescriptions,
-                prefixIcon: Icons.description_outlined,
-                hint: 'Escribe o selecciona...',
-                onChanged: (value) {
-                  setState(() {
-                    _selectedDescription = value;
-                  });
-                },
-              ),
+                CofiDropdownTextInput(
+                  suggestions: _descriptions,
+                  initialValue: _selectedDescription,
+                  label: 'Descripción (Opcional)',
+                  isLoading: _loadingDescriptions,
+                  prefixIcon: Icons.description_outlined,
+                  hint: 'Escribe o selecciona...',
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedDescription = value;
+                    });
+                  },
+                ),
+              ],
 
-              // FEATURE
-              _spacing(),
+              if (widget.category == ProductCategoryEnum.finishedProduct) ...[
+                // FEATURE
+                _spacing(),
 
-              CofiDropdownTextInput(
-                suggestions: _features,
-                initialValue: _selectedFeature,
-                label: 'Título',
-                isLoading: _loadingFeatures,
-                prefixIcon: Icons.featured_play_list_outlined,
-                hint: 'Escribe o selecciona...',
-                onChanged: (value) {
-                  setState(() {
-                    _selectedFeature = value;
-                  });
-                },
-              ),
+                CofiDropdownTextInput(
+                  suggestions: _features,
+                  initialValue: _selectedFeature,
+                  label: 'Título',
+                  isLoading: _loadingFeatures,
+                  prefixIcon: Icons.featured_play_list_outlined,
+                  hint: 'Escribe o selecciona...',
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedFeature = value;
+                    });
+                  },
+                ),
+              ],
 
               // UNIDAD DE MEDIDA
               _spacing(),

@@ -1,4 +1,5 @@
 import 'package:cofigril_app/models/inventory/warehouse_location_model.dart';
+import 'package:cofigril_app/models/inventory/warehouse_locations_list_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 
@@ -77,6 +78,23 @@ class WarehouseLocationService {
           idKey: 'id',
           labelKey: 'name',
         );
+      },
+    );
+  }
+
+  Future<List<WarehouseLocationsListModel>> getListVoucherType(
+    int? voucherTypeId,
+  ) {
+    return _baseService.get<List<WarehouseLocationsListModel>>(
+      endpoint: 'warehouse/locations/list/v2/$voucherTypeId',
+      fromJson: (json) {
+        return (json as List)
+            .map(
+              (e) => WarehouseLocationsListModel.fromJson(
+                e as Map<String, dynamic>,
+              ),
+            )
+            .toList();
       },
     );
   }

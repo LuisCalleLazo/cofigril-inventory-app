@@ -1,4 +1,7 @@
 import 'package:cofigril_app/models/inventory/lot_package_model.dart';
+import 'package:cofigril_app/models/inventory/mov_mode.dart';
+import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
+import 'package:cofigril_app/models/inventory/warehouse_locations_list_model.dart';
 import 'package:cofigril_app/models/mov_item_model.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/lot_package_selector_dialog.dart';
@@ -9,24 +12,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Tabla de ítems del movimiento.
-/// En Ingresos: Lote y Bulto/Partida son campos de texto (CofiTextInput).
-/// En Egresos/Traspasos: Lote y Bulto/Partida son seleccionables (CofiDropdownInput),
-/// y el dropdown de bultos filtra automáticamente los bultos seleccionados en otras filas.
+/// Sus columnas y comportamientos varían dinámicamente según `MovMode`.
 class MovItemsTable extends StatelessWidget {
+  final MovMode movMode;
   final List<MovItem> items;
   final List<CofiDropdownItem> products;
+  final List<CofiDropdownItem> machines;
   final bool isInitLoading;
-  final bool isIncome;
-  final bool isEgress;
-  final bool showCostField;
-  final bool includePrices;
+  final VoucherTypeModel? voucherTypeSelection;
+  final WarehouseLocationsListModel? warehouseSelection;
   final int? warehouseId;
 
   // Callbacks de mutación de ítems
   final VoidCallback onAddItem;
-  final ValueChanged<bool> onIncludePricesChanged;
   final void Function(int idx) onRemoveItem;
   final void Function(int idx, int? value) onProductChanged;
+  final void Function(int idx, int? value) onMachineChanged;
   final void Function(int idx, int? value, String label) onLotChanged;
   final void Function(int idx, int? value) onPackageChanged;
   final void Function(int idx, LotPackageModel pkg) onLotPackageSelected;
@@ -36,32 +37,34 @@ class MovItemsTable extends StatelessWidget {
 
   const MovItemsTable({
     super.key,
+    required this.movMode,
     required this.items,
     required this.products,
+    required this.machines,
     required this.isInitLoading,
-    required this.isIncome,
-    required this.isEgress,
-    required this.showCostField,
-    required this.includePrices,
     required this.warehouseId,
     required this.onAddItem,
-    required this.onIncludePricesChanged,
     required this.onRemoveItem,
     required this.onProductChanged,
+    required this.onMachineChanged,
     required this.onLotChanged,
     required this.onPackageChanged,
     required this.onLotPackageSelected,
     required this.onLoadLots,
     required this.onLoadPackages,
     required this.onItemChanged,
+    this.voucherTypeSelection,
+    this.warehouseSelection,
   });
-
-  bool get _showCostColumn => !(!isIncome && !isEgress);
 
   double get _grandTotal => items.fold(0, (sum, item) => sum + item.total);
 
   @override
   Widget build(BuildContext context) {
+    if (movMode == MovMode.unknown) {
+      return const SizedBox.shrink();
+    }
+
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
@@ -97,25 +100,6 @@ class MovItemsTable extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                if (isIncome) ...[
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: includePrices,
-                        onChanged: (v) => onIncludePricesChanged(v ?? false),
-                      ),
-                      Text(
-                        'Incluir precios',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                ],
                 TextButton.icon(
                   onPressed: onAddItem,
                   icon: const Icon(Icons.add, size: 18),
@@ -163,6 +147,9 @@ class MovItemsTable extends StatelessWidget {
       color: cs.onSurfaceVariant,
       fontWeight: FontWeight.w600,
     );
+    final packageLabel =
+        movMode.packageLabelIsPartida ? 'Partida' : 'Bulto / Partida';
+
     return Container(
       color: cs.surfaceContainerHigh,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -170,19 +157,27 @@ class MovItemsTable extends StatelessWidget {
         children: [
           const SizedBox(width: 38), // Counter width (30) + 8 spacing
           Expanded(flex: 3, child: Text('Producto', style: style)),
-          const SizedBox(width: 8),
-          Expanded(flex: 2, child: Text('Lote', style: style)),
-          const SizedBox(width: 8),
-          Expanded(flex: 2, child: Text('Bulto / Partida', style: style)),
+          if (movMode.hasMachine) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: Text('Máquina', style: style)),
+          ],
+          if (movMode.hasLot) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: Text('Lote', style: style)),
+          ],
+          if (movMode.hasPackage) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: Text(packageLabel, style: style)),
+          ],
           const SizedBox(width: 8),
           Expanded(flex: 1, child: Text('Cantidad', style: style)),
           const SizedBox(width: 8),
           Expanded(flex: 1, child: Text('U.M.', style: style)),
-          if (_showCostColumn && showCostField) ...[
+          if (movMode.hasCost) ...[
             const SizedBox(width: 8),
             Expanded(
               flex: 1,
-              child: Text(isIncome ? 'Costo' : 'Precio', style: style),
+              child: Text(movMode.isInMode ? 'Costo' : 'Precio', style: style),
             ),
             const SizedBox(width: 8),
             Expanded(flex: 1, child: Text('Total', style: style)),
@@ -193,7 +188,7 @@ class MovItemsTable extends StatelessWidget {
     );
   }
 
-  // ── Helpers: selector de lote y bulto (Egreso/Traspaso) ─────────────
+  // ── Helpers: selector de lote y bulto ──────────────────────────────────
   Future<void> _showSelectorDialog(
     BuildContext context,
     int idx,
@@ -208,48 +203,87 @@ class MovItemsTable extends StatelessWidget {
     );
     if (result != null) {
       onLotPackageSelected(idx, result);
-      // Wait for the UI to update, then focus the quantity field
       Future.delayed(const Duration(milliseconds: 50), () {
         item.quantityFocusNode.requestFocus();
       });
     }
   }
 
-  Widget _buildLotSelector(BuildContext context, int idx, MovItem item) {
-    return CofiTextInput(
-      controller: TextEditingController(text: item.lotNumber ?? ''),
-      labelText: 'Lote',
-      enabled: item.productId != null,
-      readOnly: true,
-      onTap: () => _showSelectorDialog(context, idx, item),
-      validator: (v) =>
-          item.productId != null && item.lotId == null ? 'Requerido' : null,
-    );
+  Widget _buildLotField(BuildContext context, int idx, MovItem item) {
+    if (movMode.isLotFreeText) {
+      return CofiTextInput(
+        controller: item.lotNumberController,
+        labelText: 'Lote',
+        enabled: item.productId != null,
+        textInputAction: TextInputAction.next,
+        onChanged: (_) => onItemChanged(),
+        validator: (v) =>
+            item.productId != null ? CofiValidators.required(v) : null,
+      );
+    } else if (movMode.usesDialog) {
+      return CofiTextInput(
+        controller: TextEditingController(text: item.lotNumber ?? ''),
+        labelText: 'Lote',
+        enabled: item.productId != null,
+        readOnly: true,
+        onTap: () => _showSelectorDialog(context, idx, item),
+        validator: (v) =>
+            item.productId != null && item.lotId == null ? 'Requerido' : null,
+      );
+    } else {
+      return CofiDropdownInput(
+        isLoading: item.lotsLoading,
+        items: item.lots,
+        label: 'Lote',
+        enabled: item.productId != null,
+        initialValue: item.lotId,
+        onChanged: (v) {
+          final label = item.lots
+              .firstWhere(
+                (e) => e.id == v,
+                orElse: () => const CofiDropdownItem(id: 0, label: ''),
+              )
+              .label;
+          onLotChanged(idx, v, label);
+        },
+      );
+    }
   }
 
-  Widget _buildPackageDropdown(int idx, MovItem item) {
-    // Excluir bultos que ya están seleccionados en otra fila con el MISMO lote.
-    // Un package en otro lote puede tener el mismo ID (son entidades distintas)
-    // por eso la clave es (lotId + packageId).
-    final availablePackages = item.packages.where((p) {
-      for (int i = 0; i < items.length; i++) {
-        if (i != idx &&
-            items[i].lotId == item.lotId &&
-            items[i].packageId == p.id) {
-          return false;
+  Widget _buildPackageField(int idx, MovItem item) {
+    final packageLabel =
+        movMode.packageLabelIsPartida ? 'Partida' : 'Bulto / Partida';
+    if (movMode.isLotFreeText) {
+      return CofiTextInput(
+        controller: item.packageNumberController,
+        labelText: packageLabel,
+        enabled: item.productId != null,
+        textInputAction: TextInputAction.next,
+        onChanged: (_) => onItemChanged(),
+        validator: (v) =>
+            item.productId != null ? CofiValidators.required(v) : null,
+      );
+    } else {
+      final availablePackages = item.packages.where((p) {
+        for (int i = 0; i < items.length; i++) {
+          if (i != idx &&
+              items[i].lotId == item.lotId &&
+              items[i].packageId == p.id) {
+            return false;
+          }
         }
-      }
-      return true;
-    }).toList();
+        return true;
+      }).toList();
 
-    return CofiDropdownInput(
-      isLoading: item.packagesLoading,
-      items: availablePackages,
-      label: 'Bulto / Partida',
-      enabled: item.lotId != null,
-      initialValue: item.packageId,
-      onChanged: (v) => onPackageChanged(idx, v),
-    );
+      return CofiDropdownInput(
+        isLoading: item.packagesLoading,
+        items: availablePackages,
+        label: packageLabel,
+        enabled: item.lotId != null,
+        initialValue: item.packageId,
+        onChanged: (v) => onPackageChanged(idx, v),
+      );
+    }
   }
 
   // ── Fila de un ítem ────────────────────────────────────────────────────
@@ -260,7 +294,6 @@ class MovItemsTable extends StatelessWidget {
     ThemeData theme,
   ) {
     final item = items[idx];
-    final hasCostField = _showCostColumn && showCostField;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -292,42 +325,40 @@ class MovItemsTable extends StatelessWidget {
               onChanged: (v) => onProductChanged(idx, v),
             ),
           ),
-          const SizedBox(width: 8),
 
-          // Lote (Input de texto en ingreso, selector en egreso/traspaso)
-          Expanded(
-            flex: 2,
-            child: isIncome
-                ? CofiTextInput(
-                    controller: item.lotNumberController,
-                    labelText: 'Lote',
-                    enabled: item.productId != null,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) => onItemChanged(),
-                    validator: (v) => item.productId != null
-                        ? CofiValidators.required(v)
-                        : null,
-                  )
-                : _buildLotSelector(context, idx, item),
-          ),
-          const SizedBox(width: 8),
+          // Máquina (solo repuestos)
+          if (movMode.hasMachine) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: CofiDropdownInput(
+                isLoading: isInitLoading,
+                items: machines,
+                label: 'Máquina',
+                initialValue: item.machineId,
+                onChanged: (v) => onMachineChanged(idx, v),
+              ),
+            ),
+          ],
 
-          // Bulto / Partida (Input de texto en ingreso, dropdown en egreso/traspaso)
-          Expanded(
-            flex: 2,
-            child: isIncome
-                ? CofiTextInput(
-                    controller: item.packageNumberController,
-                    labelText: 'Bulto / Partida',
-                    enabled: item.productId != null,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) => onItemChanged(),
-                    validator: (v) => item.productId != null
-                        ? CofiValidators.required(v)
-                        : null,
-                  )
-                : _buildPackageDropdown(idx, item),
-          ),
+          // Lote
+          if (movMode.hasLot) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: _buildLotField(context, idx, item),
+            ),
+          ],
+
+          // Bulto / Partida
+          if (movMode.hasPackage) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: _buildPackageField(idx, item),
+            ),
+          ],
+
           const SizedBox(width: 8),
 
           // Cantidad
@@ -338,18 +369,18 @@ class MovItemsTable extends StatelessWidget {
               focusNode: item.quantityFocusNode,
               labelText: 'Cantidad',
               keyboardType: TextInputType.number,
-              textInputAction: hasCostField
+              textInputAction: movMode.hasCost
                   ? TextInputAction.next
                   : TextInputAction.done,
               enabled: item.unitMeasure != null,
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                if (!isIncome && item.packageStock != null)
-                  _MaxQuantityFormatter(item.packageStock!),
+                if (movMode.limitStock && item.availableStock != null)
+                  _MaxQuantityFormatter(item.availableStock!),
               ],
               onChanged: (_) => onItemChanged(),
               onSubmitted: (_) {
-                if (!hasCostField) {
+                if (!movMode.hasCost) {
                   onAddItem();
                 }
               },
@@ -357,11 +388,10 @@ class MovItemsTable extends StatelessWidget {
                 if (item.unitMeasure == null) return null;
                 final required = CofiValidators.required(v);
                 if (required != null) return required;
-                // En egreso/traspaso: validar contra el stock del bulto
-                if (!isIncome && item.packageStock != null) {
+                if (movMode.limitStock && item.availableStock != null) {
                   final entered = double.tryParse(v!.replaceAll(',', '.')) ?? 0;
-                  if (entered > item.packageStock!) {
-                    return 'Máx: ${item.packageStock!.toStringAsFixed(2)}';
+                  if (entered > item.availableStock!) {
+                    return 'Máx: ${item.availableStock!.toStringAsFixed(2)}';
                   }
                 }
                 return null;
@@ -369,6 +399,8 @@ class MovItemsTable extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+
+          // U.M.
           Expanded(
             flex: 1,
             child: Align(
@@ -388,13 +420,13 @@ class MovItemsTable extends StatelessWidget {
           ),
 
           // Costo / Precio
-          if (hasCostField) ...[
+          if (movMode.hasCost) ...[
             const SizedBox(width: 8),
             Expanded(
               flex: 1,
               child: CofiTextInput(
                 controller: item.costController,
-                labelText: isIncome ? 'Costo' : 'Precio',
+                labelText: movMode.isInMode ? 'Costo' : 'Precio',
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -405,7 +437,6 @@ class MovItemsTable extends StatelessWidget {
                 onChanged: (_) => onItemChanged(),
                 onSubmitted: (_) => onAddItem(),
                 validator: (v) {
-                  if (isIncome && !includePrices) return null;
                   return CofiValidators.compose(v, [
                     CofiValidators.required,
                     CofiValidators.numeric,
@@ -473,7 +504,6 @@ class MovItemsTable extends StatelessWidget {
   Widget _buildTotalFooter(ColorScheme cs, ThemeData theme) {
     final totalQuantity = items.fold(0.0, (sum, item) => sum + item.quantity);
     final firstUM = items.isNotEmpty ? items.first.unitMeasure ?? '' : '';
-    final hasCostField = _showCostColumn && showCostField;
 
     return Container(
       decoration: BoxDecoration(
@@ -485,20 +515,35 @@ class MovItemsTable extends StatelessWidget {
         children: [
           const SizedBox(width: 38), // Counter padding
           Expanded(flex: 3, child: const SizedBox()), // Producto
-          const SizedBox(width: 8),
-          Expanded(flex: 2, child: const SizedBox()), // Lote
-          const SizedBox(width: 8),
-          // Bulto / Partida space (used for 'Totales:' label)
-          Expanded(
-            flex: 2,
-            child: Text(
-              'Totales:',
-              textAlign: TextAlign.right,
+          if (movMode.hasMachine) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: const SizedBox()),
+          ],
+          if (movMode.hasLot) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: const SizedBox()),
+          ],
+          if (movMode.hasPackage) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: Text(
+                'Totales:',
+                textAlign: TextAlign.right,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(width: 8),
+            Text(
+              'Totales: ',
               style: theme.textTheme.titleSmall?.copyWith(
                 color: cs.onSurfaceVariant,
               ),
             ),
-          ),
+          ],
           const SizedBox(width: 8),
 
           // Cantidad Total
@@ -516,7 +561,7 @@ class MovItemsTable extends StatelessWidget {
 
           Expanded(flex: 1, child: const SizedBox()), // U.M.
 
-          if (hasCostField) ...[
+          if (movMode.hasCost) ...[
             const SizedBox(width: 8),
             Expanded(flex: 1, child: const SizedBox()), // Costo
             const SizedBox(width: 8),
@@ -539,7 +584,6 @@ class MovItemsTable extends StatelessWidget {
   }
 }
 
-/// Formateador que impide ingresar una cantidad mayor al stock disponible del bulto.
 class _MaxQuantityFormatter extends TextInputFormatter {
   final double maxStock;
   _MaxQuantityFormatter(this.maxStock);
@@ -551,7 +595,6 @@ class _MaxQuantityFormatter extends TextInputFormatter {
   ) {
     if (newValue.text.isEmpty) return newValue;
 
-    // Permitir tipado intermedio como "." o "1."
     if (newValue.text == '.' || newValue.text.endsWith('.')) {
       return newValue;
     }

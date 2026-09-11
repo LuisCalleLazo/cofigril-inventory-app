@@ -213,7 +213,7 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final totalPackages = lots.fold<int>(0, (s, l) => s + l.packages.length);
+    final totalPackages = lots.fold<int>(0, (s, l) => s + l.totalPackages);
 
     return Container(
       decoration: BoxDecoration(
@@ -320,9 +320,6 @@ class _LotAccordion extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final lotCorrStr =
-        lot.lotCorrelative != null ? ' (N° ${lot.lotCorrelative})' : '';
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: ClipRRect(
@@ -350,18 +347,42 @@ class _LotAccordion extends StatelessWidget {
                 color: colorScheme.outline.withValues(alpha: 0.2),
               ),
             ),
-            leading: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.inventory_2_outlined,
-                size: 18,
-                color: colorScheme.primary,
-              ),
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Índice del lote
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    lot.number.toString(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Ícono del lote
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.inventory_2_outlined,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+                ),
+              ],
             ),
             title: Row(
               children: [
@@ -370,14 +391,14 @@ class _LotAccordion extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Lote ${lot.lotNumber}$lotCorrStr',
+                        'Lote ${lot.lotNumber}',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${lot.packages.length} bultos/partidas · ${lot.unitMeasure} · Stock: ${fmt(lot.stockQuantity)} / ${fmt(lot.quantity)}',
+                        '${lot.totalPackages} bultos/partidas · ${lot.unitMeasure} · Stock: ${fmt(lot.stockQuantity)} / ${fmt(lot.quantity)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -402,6 +423,20 @@ class _LotAccordion extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                   child: Row(
                     children: [
+                      // Columna # (número de bulto)
+                      SizedBox(
+                        width: 30,
+                        child: Text(
+                          '#',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Ícono placeholder
                       const SizedBox(width: 36),
                       Expanded(
                         flex: 3,
@@ -504,8 +539,6 @@ class _PackageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final pkgCorrStr =
-        pkg.packageCorrelative != null ? ' (N° ${pkg.packageCorrelative})' : '';
 
     return Column(
       children: [
@@ -513,6 +546,26 @@ class _PackageRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
+              // Índice del package
+              SizedBox(
+                width: 30,
+                child: Container(
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    pkg.number.toString(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 width: 28,
                 height: 28,
@@ -530,7 +583,7 @@ class _PackageRow extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: Text(
-                  '${pkg.packageNumber}$pkgCorrStr',
+                  pkg.packageNumber,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w500,
                   ),

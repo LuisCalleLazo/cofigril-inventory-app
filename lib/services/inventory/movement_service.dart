@@ -65,13 +65,13 @@ class MovementService {
   Future<int> createMovement({
     required int warehouseLocationId,
     required DateTime documentDate,
-    required int number,
+    int? number,
     String? folder,
     int? employeeId,
     int? voucherTypeId,
     required double exchangeRate,
     required String? reason,
-    int? refMov,
+    String? refMov,
     int? paymentTypeId,
     int? creditDays,
     int? personId,
@@ -94,6 +94,7 @@ class MovementService {
         'creditDays': creditDays ?? 0,
         'personId': personId,
         'details': details,
+        'folder': folder,
       },
       fromJson: (json) => 1,
     );

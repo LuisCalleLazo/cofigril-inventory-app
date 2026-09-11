@@ -159,11 +159,11 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       sortValue: (p) => p.number,
                     ),
                     AsaTableColumn(
-                      key: 'reason',
-                      label: 'Observaciones',
+                      key: 'voucherType',
+                      label: 'Tipo de documento',
                       align: TextAlign.center,
-                      valueGetter: (p) => p.reason,
-                      sortValue: (p) => p.reason,
+                      valueGetter: (p) => p.voucherType,
+                      sortValue: (p) => p.voucherType,
                     ),
                     AsaTableColumn(
                       key: 'documentDate',
@@ -171,13 +171,6 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       align: TextAlign.center,
                       valueGetter: (p) => p.documentDate,
                       sortValue: (p) => p.documentDate,
-                    ),
-                    AsaTableColumn(
-                      key: 'voucherType',
-                      label: 'Tipo de documento',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.voucherType,
-                      sortValue: (p) => p.voucherType,
                     ),
                     AsaTableColumn(
                       key: 'reason',
