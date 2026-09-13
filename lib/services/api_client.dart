@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -165,14 +164,12 @@ class AuthInterceptor extends Interceptor {
         final data = response.data as Map<String, dynamic>;
         if (data['success'] == true && data['data'] != null) {
           final authData = data['data'] as Map<String, dynamic>;
-          final userMap = await LocalStorageService.getUser();
-          if (userMap != null) {
-            await LocalStorageService.saveSession(
-              accessToken: authData['accessToken']?.toString() ?? '',
-              refreshToken: authData['refreshToken']?.toString() ?? '',
-              userJson: jsonEncode(userMap),
-            );
-          }
+          final userName = await LocalStorageService.getUserDisplayName();
+          await LocalStorageService.saveSession(
+            accessToken: authData['accessToken']?.toString() ?? '',
+            refreshToken: authData['refreshToken']?.toString() ?? '',
+            userJson: userName,
+          );
           debugPrint('[AuthInterceptor] ✅ Token refrescado correctamente.');
           return true;
         }
@@ -188,10 +185,7 @@ class AuthInterceptor extends Interceptor {
   Future<Response> _retry(RequestOptions options) async {
     final newToken = await LocalStorageService.getAccessToken();
     final newOptions = options.copyWith(
-      headers: {
-        ...options.headers,
-        'Authorization': 'Bearer $newToken',
-      },
+      headers: {...options.headers, 'Authorization': 'Bearer $newToken'},
     );
     return ApiClient.dio.fetch(newOptions);
   }

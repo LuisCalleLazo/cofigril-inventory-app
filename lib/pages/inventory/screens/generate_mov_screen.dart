@@ -16,8 +16,8 @@ import 'package:cofigril_app/services/inventory/product_lot_service.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/voucher_type_service.dart';
 import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
-import 'package:cofigril_app/services/local_storage_service.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -63,6 +63,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   VoucherTypeModel? _selectedVoucherType;
   WarehouseLocationsListModel? _selectedWarehouse;
   bool _isSubmitting = false;
+  bool _isPreviewing = false;
   String _currentUserEmail = '';
   int? _nextNumber;
 
@@ -76,6 +77,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   List<CofiDropdownItem> _products = [];
   List<CofiDropdownItem> _employees = [];
   List<CofiDropdownItem> _machines = [];
+  List<String> _spareParts = [];
 
   // ── Ítems ──────────────────────────────────────────────────────────────
   final List<MovItem> _items = [];
@@ -115,10 +117,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     if (code == 'TO' && category == ProductCategoryEnum.dyesAndAuxiliaries) {
       return MovMode.dyesOut;
     }
-    if (code == 'TC' && category == ProductCategoryEnum.sparePartsAndMaterials) {
+    if (code == 'TC' &&
+        category == ProductCategoryEnum.sparePartsAndMaterials) {
       return MovMode.spareIn;
     }
-    if (code == 'TO' && category == ProductCategoryEnum.sparePartsAndMaterials) {
+    if (code == 'TO' &&
+        category == ProductCategoryEnum.sparePartsAndMaterials) {
       return MovMode.spareOut;
     }
 
@@ -157,8 +161,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _supplierService.getList(),
         _customerService.getList(),
         _employeeService.getList(null),
-        LocalStorageService.getUserEmail(),
         _machineService.getList(),
+        _productService.getSpareParts(),
       ]);
 
       if (!mounted) return;
@@ -177,8 +181,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             .toList();
 
         _employees = results[4] as List<CofiDropdownItem>;
-        _currentUserEmail = results[5] as String;
-        _machines = results[6] as List<CofiDropdownItem>;
+        _machines = results[5] as List<CofiDropdownItem>;
+        _spareParts = results[6] as List<String>;
         _isInitLoading = false;
       });
     } catch (e) {
@@ -288,7 +292,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     setState(() => item.lotsLoading = true);
     try {
       if (mode == MovMode.finishedProductOut ||
-          mode == MovMode.finishedProductSale) {
+          mode == MovMode.finishedProductSale ||
+          mode == MovMode.rawMaterialOut) {
         final flatList = await _getFlatLotPackagesForProduct(item.productId!);
         if (mounted) {
           setState(() {
@@ -329,11 +334,13 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     setState(() => item.packagesLoading = true);
     try {
       if (mode == MovMode.finishedProductOut ||
-          mode == MovMode.finishedProductSale) {
+          mode == MovMode.finishedProductSale ||
+          mode == MovMode.rawMaterialOut) {
         if (item.productId != null) {
           final flatList = await _getFlatLotPackagesForProduct(item.productId!);
-          final lotPackages =
-              flatList.where((p) => p.lotId == item.lotId).toList();
+          final lotPackages = flatList
+              .where((p) => p.lotId == item.lotId)
+              .toList();
           if (mounted) {
             setState(() {
               item.packages = lotPackages
@@ -359,38 +366,85 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     final item = _items[idx];
     final mode = _movMode;
     if (!mode.limitStock) return;
+    // En modos de texto libre no hay lotId/packageId para consultar stock exacto
+    if (mode.isLotFreeText) return;
 
     try {
       double? stock;
-      if (mode.hasPackage && item.packageId != null) {
+      if (mode.hasPackage && item.packageId != null && item.packageId! > 0) {
         stock = await _lotService.getProductPackageStock(item.packageId!);
-      } else if (mode.hasLot && item.lotId != null) {
+      } else if (mode.hasLot && item.lotId != null && item.lotId! > 0) {
         stock = await _lotService.getProductLotStock(item.lotId!);
-      } else if (item.productId != null) {
+      } else if (item.productId != null && item.productId! > 0) {
         stock = await _productService.getStock(item.productId!);
       }
 
       if (mounted && stock != null) {
+        // Restar lo usado en otras filas para este mismo lote/bulto/producto
+        double usedInOtherRows = 0.0;
+        for (int i = 0; i < _items.length; i++) {
+          if (i == idx) continue;
+          final other = _items[i];
+          bool matches = false;
+          if (mode.hasPackage &&
+              item.packageId != null &&
+              item.packageId! > 0) {
+            matches = other.packageId == item.packageId;
+          } else if (item.lotId != null && item.lotId! > 0) {
+            matches =
+                other.lotId == item.lotId &&
+                (other.packageId == null || other.packageId == 0);
+          } else if (item.productId != null && item.productId! > 0) {
+            matches = other.productId == item.productId;
+          }
+          if (matches) {
+            final qty =
+                double.tryParse(
+                  other.quantityController.text.replaceAll(',', '.'),
+                ) ??
+                other.quantity;
+            usedInOtherRows += qty;
+          }
+        }
+
+        final liveStock = (stock - usedInOtherRows).clamp(0.0, double.infinity);
+
         setState(() {
-          item.availableStock = stock;
-          final stockStr = stock == stock!.truncateToDouble()
-              ? stock.toInt().toString()
-              : stock.toString();
+          item.availableStock = liveStock;
+          final stockStr = liveStock == liveStock.truncateToDouble()
+              ? liveStock.toInt().toString()
+              : liveStock.toString();
           if (item.quantityController.text.trim().isEmpty) {
             item.quantityController.text = stockStr;
-          } else if (item.quantity > stock) {
+          } else if (item.quantity > liveStock) {
             item.quantityController.text = stockStr;
           }
         });
       }
     } catch (_) {
-      if (mounted) setState(() => item.availableStock = null);
+      // Conservar item.availableStock si ya había sido establecido por el diálogo
     }
+  }
+
+  /// Carga el costo del lote en salida de Colores y Auxiliares (dyesOut)
+  Future<void> _loadLotCostForItem(int idx) async {
+    final item = _items[idx];
+    if (item.lotId == null || _movMode != MovMode.dyesOut) return;
+    try {
+      final cost = await _lotService.getProductLotCost(item.lotId!);
+      if (mounted) {
+        setState(() {
+          item.costController.text = cost == cost.truncateToDouble()
+              ? cost.toInt().toString()
+              : cost.toString();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadUnitMeasureForItem(int idx) async {
     final item = _items[idx];
-    if (item.productId == null) return;
+    if (item.productId == null || item.productId == 0) return;
     try {
       final unitMeasureId = await _productService.getUnitMeasureByProduct(
         item.productId!,
@@ -443,8 +497,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     if (_items.isNotEmpty) {
       final lastItem = _items.last;
 
-      // 1) Siempre heredar el producto de la fila anterior
-      if (lastItem.productId != null) {
+      // 1) Producto anterior o productId = 0 en spareIn
+      if (mode == MovMode.spareIn) {
+        newItem.productId = 0;
+      } else if (lastItem.productId != null) {
         newItem.productId = lastItem.productId;
       }
 
@@ -487,6 +543,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           newItem.lotNumber = lastItem.lotNumber;
         }
       }
+    } else if (mode == MovMode.spareIn) {
+      newItem.productId = 0;
     }
 
     setState(() {
@@ -495,7 +553,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
     final idx = _items.length - 1;
 
-    if (_items[idx].productId != null) {
+    if (_items[idx].productId != null && _items[idx].productId! > 0) {
       await _loadLots(idx);
       if (mode.hasPackage && !mode.isLotFreeText && _items[idx].lotId != null) {
         await _loadPackages(idx);
@@ -561,40 +619,67 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       }
     }
 
+    // Validar productos / repuestos según modo
+    if (mode == MovMode.spareIn) {
+      for (int i = 0; i < _items.length; i++) {
+        final name = _items[i].sparePartName?.trim() ?? '';
+        if (name.isEmpty) {
+          _showError('Ingresa o selecciona el repuesto en la fila ${i + 1}.');
+          return;
+        }
+      }
+    } else {
+      for (int i = 0; i < _items.length; i++) {
+        if (_items[i].productId == null || _items[i].productId == 0) {
+          _showError('Selecciona el producto en la fila ${i + 1}.');
+          return;
+        }
+      }
+    }
+
     // Validar duplicados de partidas/lotes según modo
     if (mode.isLotFreeText) {
-      final seen = <String>{};
-      for (int i = 0; i < _items.length; i++) {
-        final lot = _items[i].lotNumberController.text.trim().toLowerCase();
-        final pkg =
-            _items[i].packageNumberController.text.trim().toLowerCase();
-        if (pkg.isEmpty) {
-          _showError('Ingresa la partida en la fila ${i + 1}.');
-          return;
+      if (mode.hasPackage) {
+        final seen = <String>{};
+        for (int i = 0; i < _items.length; i++) {
+          final lot = _items[i].lotNumberController.text.trim().toLowerCase();
+          final pkg = _items[i].packageNumberController.text
+              .trim()
+              .toLowerCase();
+          if (pkg.isEmpty) {
+            _showError('Ingresa la partida en la fila ${i + 1}.');
+            return;
+          }
+          final key = '$lot|$pkg';
+          if (seen.contains(key)) {
+            _showError(
+              'El lote y partida de la fila ${i + 1} están duplicados.',
+            );
+            return;
+          }
+          seen.add(key);
         }
-        final key = '$lot|$pkg';
-        if (seen.contains(key)) {
-          _showError(
-            'El lote y partida de la fila ${i + 1} están duplicados.',
-          );
-          return;
+      } else {
+        for (int i = 0; i < _items.length; i++) {
+          final lot = _items[i].lotNumberController.text.trim();
+          if (lot.isEmpty) {
+            _showError('Ingresa el lote en la fila ${i + 1}.');
+            return;
+          }
         }
-        seen.add(key);
       }
     } else if (mode.hasPackage) {
       final seen = <String>{};
       for (int i = 0; i < _items.length; i++) {
         final pkgId = _items[i].packageId;
         final lotId = _items[i].lotId;
-        if (pkgId == null) {
-          _showError('Selecciona la partida en la fila ${i + 1}.');
+        if (lotId == null) {
+          _showError('Selecciona el lote en la fila ${i + 1}.');
           return;
         }
-        final key = '${lotId ?? 0}|$pkgId';
+        final key = '$lotId|${pkgId ?? 0}';
         if (seen.contains(key)) {
-          _showError(
-            'El lote y partida de la fila ${i + 1} están duplicados.',
-          );
+          _showError('El lote y partida de la fila ${i + 1} están duplicados.');
           return;
         }
         seen.add(key);
@@ -612,25 +697,30 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     final personId = _isIncome
         ? _supplierId
         : _isEgress
-            ? _customerId
-            : null;
+        ? _customerId
+        : null;
 
     // Construir detalles mapeando según modo
     final details = _items.map((item) {
+      final isSpareIn = mode == MovMode.spareIn;
       return {
-        'productId': item.productId ?? 0,
+        'productId': isSpareIn ? 0 : (item.productId ?? 0),
+        'sparePart': isSpareIn ? item.sparePartName : null,
         'quantity': item.quantity,
         'amount': mode.hasCost ? item.cost : 0.0,
         'description': _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
         'productLotId': mode.isLotFreeText ? null : item.lotId,
-        'productPackageId':
-            mode.hasPackage && !mode.isLotFreeText ? item.packageId : null,
-        'lotNumber':
-            mode.isLotFreeText ? item.lotNumberController.text.trim() : null,
-        'packageNumber':
-            mode.isLotFreeText ? item.packageNumberController.text.trim() : null,
+        'productPackageId': mode.hasPackage && !mode.isLotFreeText
+            ? item.packageId
+            : null,
+        'lotNumber': mode.isLotFreeText
+            ? item.lotNumberController.text.trim()
+            : null,
+        'packageNumber': mode.hasPackage && mode.isLotFreeText
+            ? item.packageNumberController.text.trim()
+            : null,
         'machineId': mode.hasMachine ? item.machineId : null,
         'quality': null,
       };
@@ -638,7 +728,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
     final exchangeRate =
         double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
-            1.0;
+        1.0;
     setState(() => _isSubmitting = true);
     try {
       int? nextNumber;
@@ -647,6 +737,17 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       } else {
         nextNumber = null;
       }
+      // generateProduct solo aplica para salida de Colores y Auxiliares (dyesOut)
+      Map<String, dynamic>? generateProduct;
+      if (mode == MovMode.dyesOut && _items.isNotEmpty) {
+        final firstItem = _items.first;
+        generateProduct = {
+          'productId': firstItem.productId ?? 0,
+          'lotNumber': firstItem.lotNumber ?? '',
+          'quantity': firstItem.quantity,
+        };
+      }
+
       await _movService.createMovement(
         warehouseLocationId: _warehouseId!,
         folder: _folderController.text,
@@ -663,6 +764,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         personId: personId,
         details: details,
         refMov: _refMovController.text,
+        generateProduct: generateProduct,
       );
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -678,6 +780,169 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // ── Helper: label por ID en una lista ─────────────────────────────────
+  String _labelById(List<CofiDropdownItem> list, int? id) {
+    if (id == null) return '';
+    try {
+      return list.firstWhere((e) => e.id == id).label;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  // ── Construir DTO de preview ───────────────────────────────────────────
+  Map<String, dynamic> _buildPreviewData() {
+    final mode = _movMode;
+
+    // Persona: proveedor en ingresos, cliente en egresos
+    final personLabel = _isIncome
+        ? _labelById(_suppliers, _supplierId)
+        : _isEgress
+        ? _labelById(_customers, _customerId)
+        : null;
+
+    final employeeLabel = _labelById(_employees, _employeeId);
+
+    // Number: siempre enviarlo (parseado o el nextNumber)
+    final number = int.tryParse(_numberController.text) ?? _nextNumber ?? 0;
+
+    final exchangeRate =
+        double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
+        1.0;
+
+    // Detalles con labels en lugar de IDs
+    final details = _items.map((item) {
+      final isSpareIn = mode == MovMode.spareIn;
+
+      // Label del producto
+      String productLabel;
+      if (isSpareIn) {
+        productLabel = item.sparePartName ?? '';
+      } else {
+        productLabel = _labelById(_products, item.productId);
+      }
+
+      // LotNumber: texto libre (rawMaterialIn/dyesIn) o label seleccionado
+      String? lotNumber;
+      if (mode.isLotFreeText) {
+        lotNumber = item.lotNumberController.text.trim();
+        if (lotNumber.isEmpty) lotNumber = null;
+      } else if (mode.hasLot && item.lotNumber != null) {
+        lotNumber = item.lotNumber;
+      }
+
+      // PackageNumber
+      String? packageNumber;
+      if (mode.hasPackage && mode.isLotFreeText) {
+        // Texto libre: leer del controller
+        packageNumber = item.packageNumberController.text.trim();
+        if (packageNumber.isEmpty) packageNumber = null;
+      } else if (mode.hasPackage && !mode.isLotFreeText) {
+        // Dropdown: buscar el label por packageId en la lista del ítem
+        packageNumber = _labelById(item.packages, item.packageId);
+        if (packageNumber.isEmpty) {
+          // Fallback: si la lista ya no está cargada, usar el controller
+          packageNumber = item.packageNumberController.text.trim();
+        }
+        if (packageNumber.isEmpty) packageNumber = null;
+      }
+
+      // Machine label
+      final machineLabel = mode.hasMachine
+          ? _labelById(_machines, item.machineId)
+          : null;
+
+      return {
+        'product': productLabel,
+        'lotNumber': lotNumber,
+        'packageNumber': packageNumber,
+        'quality': null,
+        'quantity': item.quantity,
+        'amount': mode.hasCost ? item.cost : 0.0,
+        'machine': machineLabel?.isEmpty ?? true ? null : machineLabel,
+      };
+    }).toList();
+
+    // generateProduct solo para dyesOut
+    Map<String, dynamic>? generateProduct;
+    if (mode == MovMode.dyesOut && _items.isNotEmpty) {
+      final firstItem = _items.first;
+      generateProduct = {
+        'product': _labelById(_products, firstItem.productId),
+        'lotNumber': firstItem.lotNumber ?? '',
+        'quantity': firstItem.quantity,
+      };
+    }
+
+    return {
+      'number': number,
+      'warehouseLocationId': _warehouseId ?? 0,
+      'documentDate': _date.toUtc().toIso8601String(),
+      'voucherTypeId': _voucherTypeId ?? 0,
+      'exchangeRate': exchangeRate,
+      'reason': _descriptionController.text.trim().isEmpty
+          ? null
+          : _descriptionController.text.trim(),
+      'refMovement': _refMovController.text.trim().isEmpty
+          ? null
+          : _refMovController.text.trim(),
+      'folder': _folderController.text.trim().isEmpty
+          ? null
+          : _folderController.text.trim(),
+      'creditDays': int.tryParse(_creditDaysController.text) ?? 0,
+      'paymentMethod': _paymentTypeId != null
+          ? _paymentMethodMap[_paymentTypeId!]
+          : null,
+      'employee': employeeLabel.isEmpty ? null : employeeLabel,
+      'person': personLabel?.isEmpty ?? true ? null : personLabel,
+      'generateProduct': generateProduct,
+      'details': details,
+    };
+  }
+
+  // ── Mapa de forma de pago (igual que en el servicio) ──────────────────
+  static const _paymentMethodMap = {1: 'CONTADO', 2: 'CREDITO'};
+
+  // ── Previsualización PDF ───────────────────────────────────────────────
+  Future<void> _preview() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_voucherTypeId == null) {
+      _showError('Selecciona el tipo de movimiento.');
+      return;
+    }
+    if (_warehouseId == null) {
+      _showError('Selecciona el almacén.');
+      return;
+    }
+    if (_movMode == MovMode.unknown) {
+      _showError(
+        'La combinación de tipo de comprobante y almacén no es válida.',
+      );
+      return;
+    }
+
+    setState(() => _isPreviewing = true);
+    try {
+      final previewData = _buildPreviewData();
+      final bytes = await _movService.getPreviewPdf(previewData);
+      if (!mounted) return;
+      await PdfFilterViewerDialog.show(
+        context,
+        title: 'Vista previa del movimiento',
+        fileName: 'preview_movimiento.pdf',
+        filterChild: const SizedBox.shrink(),
+        onGeneratePdf: () async => bytes,
+        initialBytes: bytes,
+        visualizeButtonText: 'Regenerar',
+        filterPanelWidth: 0,
+      );
+    } catch (e) {
+      if (mounted) _showError('Error al generar la vista previa: $e');
+    } finally {
+      if (mounted) setState(() => _isPreviewing = false);
+    }
   }
 
   // ── BUILD ──────────────────────────────────────────────────────────────
@@ -702,8 +967,20 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           appBar: AppBar(
             title: const Text('Generar movimiento'),
             actions: [
+              OutlinedButton.icon(
+                onPressed: (_isSubmitting || _isPreviewing) ? null : _preview,
+                icon: _isPreviewing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.visibility_outlined, size: 18),
+                label: Text(_isPreviewing ? 'Generando...' : 'Vista previa'),
+              ),
+              const SizedBox(width: 8),
               FilledButton.icon(
-                onPressed: _isSubmitting ? null : _submit,
+                onPressed: (_isSubmitting || _isPreviewing) ? null : _submit,
                 icon: _isSubmitting
                     ? const SizedBox(
                         width: 18,
@@ -766,6 +1043,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                         _selectedWarehouse = v;
                         for (final item in _items) {
                           item.productId = null;
+                          item.sparePartName = null;
                           item.lotId = null;
                           item.lotNumber = null;
                           item.packageId = null;
@@ -796,6 +1074,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                   items: _items,
                   products: _products,
                   machines: _machines,
+                  spareParts: _spareParts,
                   isInitLoading: _isInitLoading,
                   warehouseId: _warehouseId,
                   onAddItem: _onAddItem,
@@ -807,6 +1086,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                     setState(() {
                       final item = _items[idx];
                       item.productId = v;
+                      item.sparePartName = null;
                       item.unitMeasure = null;
                       item.lotId = null;
                       item.lotNumber = null;
@@ -819,6 +1099,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                       await _loadStockForItem(idx);
                       await _loadUnitMeasureForItem(idx);
                     }
+                  },
+                  onSparePartChanged: (idx, v) {
+                    setState(() {
+                      _items[idx].sparePartName = v;
+                      _items[idx].productId = 0;
+                    });
                   },
                   onMachineChanged: (idx, v) {
                     setState(() {
@@ -844,6 +1130,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                         });
                       }
                       await _loadStockForItem(idx);
+                      await _loadLotCostForItem(idx);
                     }
                   },
                   onPackageChanged: (idx, v) async {
@@ -856,21 +1143,31 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                     }
                   },
                   onLotPackageSelected: (idx, pkg) async {
+                    final item = _items[idx];
+                    final pkgId = pkg.packageId > 0 ? pkg.packageId : null;
+
                     setState(() {
-                      final item = _items[idx];
                       item.lotId = pkg.lotId;
                       item.lotNumber = pkg.lotNumber;
+                      item.packageId = pkgId;
+                      item.packageNumberController.text = pkg.packageNumber;
+                      item.availableStock = pkg.stock;
+                      final stockStr = pkg.stock == pkg.stock.truncateToDouble()
+                          ? pkg.stock.toInt().toString()
+                          : pkg.stock.toString();
+                      if (item.quantityController.text.trim().isEmpty ||
+                          item.quantity > pkg.stock) {
+                        item.quantityController.text = stockStr;
+                      }
                     });
 
-                    await _loadPackages(idx);
+                    if (_movMode.hasPackage && !_movMode.usesDialog) {
+                      await _loadPackages(idx);
+                    }
 
                     if (mounted) {
-                      setState(() {
-                        final item = _items[idx];
-                        item.packageId = pkg.packageId;
-                        item.packageNumberController.text = pkg.packageNumber;
-                      });
                       await _loadStockForItem(idx);
+                      await _loadLotCostForItem(idx);
                     }
                   },
                   onLoadLots: _loadLots,

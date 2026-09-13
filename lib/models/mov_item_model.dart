@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 class MovItem {
   // Valores seleccionados
   int? productId;
+  String? sparePartName; // para sparePartsAndMaterials en ingreso (TC)
   int? lotId;
   String? lotNumber; // para pasar al dialog de paquete
   int? packageId;

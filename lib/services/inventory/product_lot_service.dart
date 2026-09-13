@@ -124,4 +124,11 @@ class ProductLotService {
       fromJson: (json) => (json as num).toDouble(),
     );
   }
+  
+  Future<double> getProductLotCost(int lotId) {
+    return _baseService.get<double>(
+      endpoint: 'product-lot/lot-cost/$lotId',
+      fromJson: (json) => (json as num).toDouble(),
+    );
+  }
 }

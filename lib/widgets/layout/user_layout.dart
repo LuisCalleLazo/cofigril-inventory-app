@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Widget compacto del usuario para la app bar / header del layout.
 /// Muestra el avatar del usuario y un menú con opciones:
 /// - Notificaciones
-/// - Ver perfil
+/// - Sacar Backup
 /// - Ajustes
 /// - Cambiar tema claro/oscuro
 /// - Cerrar sesión
@@ -246,12 +246,12 @@ class _UserMenuButton extends StatelessWidget {
           ),
         ),
 
-        // ── Ver perfil ────────────────────────────────────────
+        // ── Sacar Backup ────────────────────────────────────────
         _buildMenuItem(
           context,
           action: _UserMenuAction.profile,
-          icon: Icons.person_outline_rounded,
-          label: 'Ver perfil',
+          icon: Icons.cloud_download_outlined,
+          label: 'Sacar Backup',
         ),
 
         // ── Ajustes ───────────────────────────────────────────

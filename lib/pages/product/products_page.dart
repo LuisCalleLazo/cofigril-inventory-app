@@ -195,7 +195,6 @@ class _ProductsPageState extends State<ProductsPage> {
     );
   }
 
-
   void _showKardexPdfDialog(BuildContext context) async {
     Set<int> selectedProducts = {};
     Set<int> selectedWarehouses = {};
@@ -467,8 +466,8 @@ class _ProductsPageState extends State<ProductsPage> {
                       AsaTableColumn(
                         key: "color",
                         label: "Color",
-                        valueGetter: (p) => p.color,
-                        sortValue: (p) => p.color,
+                        valueGetter: (p) => p.color ?? "Sin color",
+                        sortValue: (p) => p.color ?? "Sin color",
                         align: TextAlign.center,
                         backgroundColorGetter: (p) => colorFromHex(p.color),
                       ),

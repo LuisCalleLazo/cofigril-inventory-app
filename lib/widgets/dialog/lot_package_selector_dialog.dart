@@ -124,19 +124,29 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
     return groupsMap.values.toList();
   }
 
+  bool _hasValidPackages(_LotGroup group) {
+    return group.packages.any(
+      (p) => p.packageId > 0 && p.packageNumber.trim().isNotEmpty,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
     final lotGroups = _getGroupedPackages();
+    final totalStock = _packages.fold(0.0, (sum, p) => sum + p.stock);
+    final totalValidPackages = _packages
+        .where((p) => p.packageId > 0 && p.packageNumber.trim().isNotEmpty)
+        .length;
 
     return CofiDialog(
       title: 'Seleccionar Lote y Bulto',
       icon: Icons.inventory_2_outlined,
       showActions: false,
       showCloseButton: true,
-      maxWidth: 550,
+      maxWidth: 580,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,10 +159,10 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
           ),
           const SizedBox(height: 12),
 
-          // Tarjeta de resumen de lotes y bultos
+          // Tarjeta de resumen de lotes, bultos y stock total
           if (!_isLoading && _packages.isNotEmpty) ...[
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: cs.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
@@ -166,8 +176,8 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.layers_outlined, size: 18, color: cs.primary),
-                        const SizedBox(width: 8),
+                        Icon(Icons.layers_outlined, size: 16, color: cs.primary),
+                        const SizedBox(width: 6),
                         Text(
                           'Lotes: ',
                           style: theme.textTheme.labelMedium?.copyWith(
@@ -191,21 +201,51 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                       children: [
                         Icon(
                           Icons.inventory_2_outlined,
-                          size: 18,
+                          size: 16,
                           color: cs.secondary,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
-                          'Bultos/Partidas: ',
+                          'Bultos: ',
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
                         ),
                         Text(
-                          '${_packages.length}',
+                          '$totalValidPackages',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: cs.secondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(height: 20, width: 1, color: cs.outlineVariant),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.scale_outlined,
+                          size: 16,
+                          color: cs.tertiary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Stock Total: ',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            _fmt(totalStock),
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: cs.tertiary,
+                            ),
                           ),
                         ),
                       ],
@@ -225,7 +265,7 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
           else if (_packages.isEmpty)
             const Padding(
               padding: EdgeInsets.all(32.0),
-              child: Center(child: Text('No hay bultos disponibles')),
+              child: Center(child: Text('No hay lotes o bultos disponibles')),
             )
           else
             SizedBox(
@@ -235,12 +275,148 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                 itemCount: lotGroups.length,
                 itemBuilder: (context, groupIdx) {
                   final group = lotGroups[groupIdx];
+                  final hasPackages = _hasValidPackages(group);
 
                   final lotCorrStr =
                       group.lotCorrelative != null
                           ? ' (N° ${group.lotCorrelative})'
                           : '';
 
+                  // Si el lote NO tiene bultos/partidas, la tarjeta del Lote es el elemento seleccionable directamente
+                  if (!hasPackages) {
+                    double usedInOtherRows = 0.0;
+                    bool isUsedInOtherRow = false;
+
+                    if (widget.currentItems != null) {
+                      for (int i = 0; i < widget.currentItems!.length; i++) {
+                        final item = widget.currentItems![i];
+                        if (item.lotId == group.lotId &&
+                            (item.packageId == null || item.packageId == 0)) {
+                          final qty =
+                              double.tryParse(
+                                item.quantityController.text.replaceAll(
+                                  ',',
+                                  '.',
+                                ),
+                              ) ??
+                              item.quantity;
+                          if (i != widget.currentItemIndex) {
+                            usedInOtherRows += qty;
+                            isUsedInOtherRow = true;
+                          }
+                        }
+                      }
+                    }
+
+                    final double groupStockSum = group.packages.fold(
+                      0.0,
+                      (sum, p) => sum + p.stock,
+                    );
+                    final double liveStock = (groupStockSum - usedInOtherRows)
+                        .clamp(0.0, double.infinity);
+                    final bool isEnabled = !isUsedInOtherRow && liveStock > 0;
+
+                    return Container(
+                      margin: const EdgeInsets.only(top: 8, bottom: 4),
+                      decoration: BoxDecoration(
+                        color: isEnabled
+                            ? cs.primaryContainer.withValues(alpha: 0.35)
+                            : cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isEnabled
+                              ? cs.primary.withValues(alpha: 0.3)
+                              : cs.outlineVariant,
+                        ),
+                      ),
+                      child: ListTile(
+                        enabled: isEnabled,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        leading: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: isEnabled
+                                ? cs.primary.withValues(alpha: 0.15)
+                                : cs.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.inventory_2_outlined,
+                            size: 18,
+                            color: isEnabled
+                                ? cs.primary
+                                : cs.onSurface.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        title: Text(
+                          'Lote: ${group.lotNumber}$lotCorrStr',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: isEnabled
+                                ? cs.onSurface
+                                : cs.onSurface.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        subtitle: isUsedInOtherRow
+                            ? Text(
+                                'En uso en otra fila',
+                                style: TextStyle(
+                                  color: cs.error.withValues(alpha: 0.7),
+                                  fontSize: 11,
+                                ),
+                              )
+                            : Text(
+                                'Sin bultos / partidas',
+                                style: TextStyle(
+                                  color: cs.onSurfaceVariant.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                  fontSize: 11,
+                                ),
+                              ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isEnabled
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            'Stock: ${_fmt(liveStock)}',
+                            style: TextStyle(
+                              color: isEnabled
+                                  ? cs.onPrimaryContainer
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.5),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        onTap: isEnabled
+                            ? () {
+                                final selectedPkg = LotPackageModel(
+                                  lotId: group.lotId,
+                                  lotNumber: group.lotNumber,
+                                  lotCorrelative: group.lotCorrelative,
+                                  packageId: 0,
+                                  packageNumber: '',
+                                  stock: liveStock,
+                                );
+                                Navigator.of(context).pop(selectedPkg);
+                              }
+                            : null,
+                      ),
+                    );
+                  }
+
+                  // Si el lote TIENE bultos/partidas, se muestra el encabezado de Lote y la lista de bultos
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

@@ -385,6 +385,7 @@ class _DesktopLayoutState extends State<DesktopLayout>
           ),
         ...?widget.appBarActions,
         UserLayout(
+          showSettings: false,
           displayName: widget.userDisplayName,
           email: widget.userEmail,
           avatarUrl: widget.userAvatarUrl,
@@ -392,7 +393,6 @@ class _DesktopLayoutState extends State<DesktopLayout>
           isDarkMode: widget.isDarkMode,
           onViewNotifications: widget.onViewNotifications,
           onViewProfile: widget.onViewProfile,
-          onSettings: widget.onSettings,
           onToggleTheme: widget.onToggleTheme,
           onLogout: widget.onLogout,
         ),

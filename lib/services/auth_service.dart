@@ -42,14 +42,13 @@ class AuthService {
           await LocalStorageService.saveSession(
             accessToken: authData['accessToken'] ?? '',
             refreshToken: authData['refreshToken'] ?? '',
-            userJson: jsonEncode({'email': email, 'name': 'Usuario'}),
+            userJson: authData['userName'],
           );
 
           // Obtener el nombre del usuario desde el localStorage
           final userName = await LocalStorageService.getUserDisplayName();
-          final userEmail = await LocalStorageService.getUserEmail();
 
-          return AuthResult.success(userName: userName, userEmail: userEmail);
+          return AuthResult.success(userName: userName);
         } else {
           // Si la respuesta tiene error en el campo success
           return AuthResult.failure(
@@ -110,14 +109,13 @@ class AuthService {
           await LocalStorageService.saveSession(
             accessToken: authData['accessToken'] ?? '',
             refreshToken: authData['refreshToken'] ?? '',
-            userJson: jsonEncode({'email': email, 'name': '$name $lastName'}),
+            userJson: authData['userName'],
           );
 
           // Obtener el nombre del usuario desde el localStorage
           final userName = await LocalStorageService.getUserDisplayName();
-          final userEmail = await LocalStorageService.getUserEmail();
 
-          return AuthResult.success(userName: userName, userEmail: userEmail);
+          return AuthResult.success(userName: userName);
         } else {
           return AuthResult.failure(data['message'] ?? 'Error en el registro.');
         }
@@ -165,14 +163,13 @@ class AuthService {
           final authData = data['data'];
 
           // Actualizar los tokens
-          final userJson = await LocalStorageService.getUser();
-          if (userJson != null) {
-            await LocalStorageService.saveSession(
-              accessToken: authData['accessToken'] ?? '',
-              refreshToken: authData['refreshToken'] ?? '',
-              userJson: jsonEncode(userJson),
-            );
-          }
+          final userName = await LocalStorageService.getUserDisplayName();
+
+          await LocalStorageService.saveSession(
+            accessToken: authData['accessToken'] ?? '',
+            refreshToken: authData['refreshToken'] ?? '',
+            userJson: userName,
+          );
 
           return true;
         }
@@ -211,19 +208,9 @@ class AuthService {
     return await LocalStorageService.isAuthenticated();
   }
 
-  /// Obtener usuario actual
-  static Future<Map<String, dynamic>?> getCurrentUser() async {
-    return await LocalStorageService.getUser();
-  }
-
   /// Obtener nombre de usuario
   static Future<String> getUserName() async {
     return await LocalStorageService.getUserDisplayName();
-  }
-
-  /// Obtener email de usuario
-  static Future<String> getUserEmail() async {
-    return await LocalStorageService.getUserEmail();
   }
 }
 
@@ -231,19 +218,11 @@ class AuthResult {
   final bool success;
   final String? errorMessage;
   final String? userName;
-  final String? userEmail;
 
-  AuthResult._({
-    required this.success,
-    this.errorMessage,
-    this.userName,
-    this.userEmail,
-  });
+  AuthResult._({required this.success, this.errorMessage, this.userName});
 
-  factory AuthResult.success({
-    required String userName,
-    required String userEmail,
-  }) => AuthResult._(success: true, userName: userName, userEmail: userEmail);
+  factory AuthResult.success({required String userName}) =>
+      AuthResult._(success: true, userName: userName);
 
   factory AuthResult.failure(String message) =>
       AuthResult._(success: false, errorMessage: message);

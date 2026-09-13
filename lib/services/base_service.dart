@@ -1,4 +1,5 @@
 // base_service.dart
+import 'package:cofigril_app/models/file_response.dart';
 import 'package:cofigril_app/services/api_client.dart';
 import 'package:cofigril_app/services/api_exception.dart';
 import 'package:dio/dio.dart';
@@ -24,6 +25,30 @@ class BaseService {
     }
   }
 
+  Future<FileResponse> getFile({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+  }) async {
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: queryParams,
+        options: Options(responseType: ResponseType.bytes),
+      );
+
+      final contentDisposition = response.headers.value('content-disposition');
+
+      final fileName = _extractFileName(contentDisposition);
+
+      return FileResponse(
+        bytes: Uint8List.fromList(response.data as List<int>),
+        fileName: fileName,
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
   Future<Uint8List> getPdf({
     required String endpoint,
     Map<String, dynamic>? queryParams,
@@ -32,6 +57,19 @@ class BaseService {
       final response = await _dio.get(
         endpoint,
         queryParameters: queryParams,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data as List<int>);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<Uint8List> postPdf({required String endpoint, dynamic data}) async {
+    try {
+      final response = await _dio.post(
+        endpoint,
+        data: data,
         options: Options(responseType: ResponseType.bytes),
       );
       return Uint8List.fromList(response.data as List<int>);
@@ -120,5 +158,19 @@ class BaseService {
     }
 
     return fromJson(apiResponse.data);
+  }
+
+  String _extractFileName(String? contentDisposition) {
+    if (contentDisposition == null) {
+      return 'backup';
+    }
+
+    final match = RegExp(
+      r'filename\*?=(?:UTF-8'
+      ')?["]?([^";]+)["]?',
+      caseSensitive: false,
+    ).firstMatch(contentDisposition);
+
+    return match?.group(1) ?? 'backup';
   }
 }

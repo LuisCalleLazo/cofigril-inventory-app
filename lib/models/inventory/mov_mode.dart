@@ -4,10 +4,10 @@ enum MovMode {
   /// TC + rawMaterial → texto libre lote + partida, costo obligatorio
   rawMaterialIn,
 
-  /// TO + rawMaterial → texto libre lote + partida, sin costo
+  /// TO + rawMaterial → selector lote + partida (dialog), sin costo
   rawMaterialOut,
 
-  /// TA + finishedProduct → selector lote + partida (dropdown), sin costo
+  /// TA + finishedProduct → texto libre lote + partida, sin costo
   finishedProductOut,
 
   /// TK + finishedProduct → selector lote + partida (dialog + dropdown), costo
@@ -32,7 +32,9 @@ enum MovMode {
 extension MovModeX on MovMode {
   /// ¿El lote es texto libre (ingreso)?
   bool get isLotFreeText =>
-      this == MovMode.rawMaterialIn || this == MovMode.rawMaterialOut;
+      this == MovMode.rawMaterialIn ||
+      this == MovMode.finishedProductOut ||
+      this == MovMode.dyesIn;
 
   /// ¿Incluye lote?
   bool get hasLot =>
@@ -58,7 +60,10 @@ extension MovModeX on MovMode {
       this == MovMode.spareIn || this == MovMode.spareOut;
 
   /// ¿Usa el diálogo selector (LotPackageSelectorDialog)?
-  bool get usesDialog => this == MovMode.finishedProductSale;
+  bool get usesDialog =>
+      this == MovMode.finishedProductSale ||
+      this == MovMode.rawMaterialOut ||
+      this == MovMode.dyesOut;
 
   /// ¿La partida se llama "Partida" (vs "Bulto/Partida")?
   bool get packageLabelIsPartida => hasPackage;
@@ -72,6 +77,6 @@ extension MovModeX on MovMode {
   /// ¿Debe limitar la cantidad al stock disponible?
   bool get limitStock => !isInMode;
 
-  /// Etiqueta amigable del costo
-  String get costLabel => hasCost ? 'Costo' : '';
+  /// Etiqueta amigable del costo / precio
+  String get costLabel => hasCost ? (isInMode || this == MovMode.dyesOut ? 'Costo' : 'Precio') : '';
 }

@@ -11,8 +11,9 @@ import 'package:cofigril_app/router/sales_routes.dart';
 import 'package:cofigril_app/router/users_routes.dart';
 import 'package:cofigril_app/services/local_storage_service.dart';
 import 'package:cofigril_app/services/session_service.dart';
+import 'package:cofigril_app/widgets/dialog/backup_dialog.dart';
 import 'package:cofigril_app/widgets/layout/desktop_layout.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -75,19 +76,28 @@ final appRouter = GoRouter(
             return FutureBuilder<String>(
               future: LocalStorageService.getUserDisplayName(),
               builder: (context, snapshot) {
+                final displayName = snapshot.data ?? 'Usuario';
                 return DesktopLayout(
                   menuItems: sidebarMenu,
                   logoUrl: 'logo.png',
                   sidebarCollapsible: false,
                   activeRoute: state.uri.toString(),
                   titleLayout: 'Cofigril .Ltda',
-                  userDisplayName: snapshot.data ?? 'Usuario',
+                  userDisplayName: displayName,
                   onToggleTheme: () =>
                       ref.read(themeModeProvider.notifier).toggle(),
                   onLogout: () async {
                     SessionService.instance.stopTimer();
                     await LocalStorageService.clearSession();
                     if (context.mounted) context.go('/login');
+                  },
+                  onViewProfile: () async {
+                    await showDialog(
+                      context: context,
+                      builder: (context) {
+                        return const BackupDialog();
+                      },
+                    );
                   },
                   onNavigate: (route) => context.go(route),
                   child: child,

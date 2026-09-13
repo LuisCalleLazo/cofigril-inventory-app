@@ -76,6 +76,7 @@ class MovementService {
     int? creditDays,
     int? personId,
     required List<Map<String, dynamic>> details,
+    Map<String, dynamic>? generateProduct,
   }) {
     return _baseService.post<int>(
       endpoint: 'movement',
@@ -95,13 +96,24 @@ class MovementService {
         'personId': personId,
         'details': details,
         'folder': folder,
+        'generateProduct': generateProduct,
       },
       fromJson: (json) => 1,
     );
   }
 
-  /// Obtener nota de compra
-  /// Obtener PDF de la nota de compra
+  /// Vista previa de PDF antes de crear o actualizar un movimiento.
+  ///
+  /// Envía el DTO como body JSON (POST) al endpoint `movement/preview/pdf`.
+  /// El backend debe aceptar `[FromBody]` en ese endpoint.
+  Future<Uint8List> getPreviewPdf(Map<String, dynamic> data) {
+    return _baseService.postPdf(
+      endpoint: 'movement/preview/pdf',
+      data: data,
+    );
+  }
+
+  /// Obtener PDF del movimiento guardado.
   Future<Uint8List> getPdf(int id, {List<int>? unitMeasures}) {
     return _baseService.getPdf(
       endpoint: 'movement/pdf/$id',

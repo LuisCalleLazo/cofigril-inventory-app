@@ -186,4 +186,13 @@ class ProductService {
       fromJson: (json) => (json as num).toDouble(),
     );
   }
+  
+  Future<List<String>> getSpareParts() async {
+    return await _baseService.get<List<String>>(
+      endpoint: 'product/spare-parts',
+      fromJson: (json) {
+        return (json as List).map((e) => e.toString()).toList();
+      },
+    );
+  }
 }
