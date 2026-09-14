@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:cofigril_app/models/business/customer_account_model.dart';
+import 'package:cofigril_app/models/business/payment_document_list_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 
@@ -28,10 +29,13 @@ class CustomerAccountService {
     return _baseService.get<List<TransactionModel>>(
       endpoint: 'customer-account/transactions/$customerAccountId',
       queryParams: {
-        'search': search,
-        'type': type,
-        'startDate': startDate,
-        'endDate': endDate,
+        if (search != null && search.isNotEmpty) 'search': search,
+
+        'type': ?type,
+
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
       },
       fromJson: (json) {
         return (json as List)
@@ -53,6 +57,63 @@ class CustomerAccountService {
           'customersId': customersId,
         if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
         if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
+    );
+  }
+
+  Future<bool> registerDocumentPayment({
+    required int customerAccountId,
+    required int paymentMethod,
+    String? paymentRef,
+    required String currency,
+    required double exchangeRate,
+    required int typeTransaction,
+    required int employeeId,
+    required DateTime documentDate,
+    String? description,
+    required List<Map<String, dynamic>> transactions,
+  }) {
+    return _baseService.post<bool>(
+      endpoint: 'customer-account/payment-document',
+      data: {
+        'customerAccountId': customerAccountId,
+        'paymentMethod': paymentMethod,
+        'paymentRef': paymentRef,
+        'currency': currency,
+        'exchangeRate': exchangeRate,
+        'typeTransaction': typeTransaction,
+        'employeeId': employeeId,
+        'documentDate': documentDate.toUtc().toIso8601String(),
+        'description': description,
+        'transactions': transactions,
+      },
+      fromJson: (json) {
+        return json as bool;
+      },
+    );
+  }
+
+  Future<List<PaymentDocumentModel>> getPaymentDocuments(
+    int customerAccountId, {
+    String? search,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _baseService.get<List<PaymentDocumentModel>>(
+      endpoint: 'customer-account/payment-document/$customerAccountId',
+      queryParams: {
+        if (search != null && search.isNotEmpty) 'search': search,
+
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
+      fromJson: (json) {
+        return (json as List)
+            .map(
+              (e) => PaymentDocumentModel.fromJson(e as Map<String, dynamic>),
+            )
+            .toList();
       },
     );
   }

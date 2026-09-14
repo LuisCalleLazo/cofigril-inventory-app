@@ -1,15 +1,20 @@
 import 'package:cofigril_app/models/business/customer_account_model.dart';
+import 'package:cofigril_app/models/business/payment_document_list_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
+import 'package:cofigril_app/pages/organizations/dialogs/generate_payment_document_dialog.dart';
 import 'package:cofigril_app/services/business/customer_account_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/business/account_filters_bar.dart';
 import 'package:cofigril_app/widgets/business/account_summary_card.dart';
 import 'package:cofigril_app/widgets/business/account_transactions_table.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
+enum _AccountView { transactions, documents }
 
 class CustomerAccountScreen extends StatefulWidget {
   final String customerName;
@@ -31,9 +36,12 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
 
   CustomerAccountModel? _account;
   List<TransactionModel> _transactions = [];
+  List<PaymentDocumentModel> _documents = [];
   bool _isLoading = true;
+  bool _isLoadingList = false;
   String? _errorMessage;
   AccountFilters _filters = const AccountFilters();
+  _AccountView _view = _AccountView.transactions;
 
   @override
   void initState() {
@@ -48,19 +56,10 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     });
     try {
       final account = await _service.getAll(widget.customerId);
-      final transactions = await _service.getTransactions(
-        account.id,
-        search: _filters.searchText,
-        type: _filters.transactionType?.value,
-        startDate: _filters.dateRange?.start,
-        endDate: _filters.dateRange?.end,
-      );
       if (mounted) {
-        setState(() {
-          _account = account;
-          _transactions = transactions;
-        });
+        setState(() => _account = account);
       }
+      await _loadList();
     } catch (e) {
       if (mounted) {
         setState(
@@ -72,30 +71,42 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     }
   }
 
-  Future<void> _loadTransactions() async {
+  Future<void> _loadList() async {
     if (_account == null) return;
+    setState(() => _isLoadingList = true);
     try {
-      final transactions = await _service.getTransactions(
-        _account!.id,
-        search: _filters.searchText,
-        type: _filters.transactionType?.value,
-        startDate: _filters.dateRange?.start,
-        endDate: _filters.dateRange?.end,
-      );
-      if (mounted) {
-        setState(() {
-          _transactions = transactions;
-        });
+      switch (_view) {
+        case _AccountView.transactions:
+          final transactions = await _service.getTransactions(
+            _account!.id,
+            search: _filters.searchText,
+            type: _filters.transactionType?.value,
+            startDate: _filters.dateRange?.start,
+            endDate: _filters.dateRange?.end,
+          );
+          if (mounted) setState(() => _transactions = transactions);
+          break;
+        case _AccountView.documents:
+          final documents = await _service.getPaymentDocuments(
+            _account!.id,
+            search: _filters.searchText,
+            startDate: _filters.dateRange?.start,
+            endDate: _filters.dateRange?.end,
+          );
+          if (mounted) setState(() => _documents = documents);
+          break;
       }
     } catch (e) {
-      debugPrint('Error cargando transacciones: $e');
+      debugPrint('Error cargando lista: $e');
+    } finally {
+      if (mounted) setState(() => _isLoadingList = false);
     }
   }
 
-  List<TransactionModel> get _allTransactions {
-    final list = List<TransactionModel>.from(_transactions);
-    list.sort((a, b) => b.transactionDate.compareTo(a.transactionDate));
-    return list;
+  void _changeView(_AccountView view) {
+    if (view == _view) return;
+    setState(() => _view = view);
+    _loadList();
   }
 
   void _editTransaction(TransactionModel transaction) {
@@ -111,6 +122,10 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   void _viewDocument(TransactionModel transaction) {
     // TODO: abrir diálogo de edición del movimiento y refrescar con
     // _loadAccount() al guardar.
+  }
+
+  void _viewPaymentDocument(PaymentDocumentModel document) {
+    // TODO: aquí se agregará la lógica para ver el documento de pago.
   }
 
   Future<void> _viewMovement(TransactionModel transaction) async {
@@ -296,11 +311,34 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                     lastMovementDate: account.lastMovementDate,
                   ),
                   const SizedBox(height: 20),
-                  Text(
-                    'Historial de Movimientos',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _view == _AccountView.transactions
+                            ? 'Historial de Movimientos'
+                            : 'Documentos de Pago',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      SegmentedButton<_AccountView>(
+                        segments: const [
+                          ButtonSegment(
+                            value: _AccountView.transactions,
+                            label: Text('Transacciones'),
+                            icon: Icon(Icons.receipt_long_outlined),
+                          ),
+                          ButtonSegment(
+                            value: _AccountView.documents,
+                            label: Text('Documentos'),
+                            icon: Icon(Icons.description_outlined),
+                          ),
+                        ],
+                        selected: {_view},
+                        onSelectionChanged: (selection) =>
+                            _changeView(selection.first),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -308,38 +346,49 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                     children: [
                       AccountFiltersBar(
                         initialFilters: _filters,
+                        showTypeFilter: _view == _AccountView.transactions,
                         onChanged: (filters) {
                           setState(() => _filters = filters);
-                          _loadTransactions();
+                          _loadList();
                         },
                       ),
-                      Row(
-                        children: [
-                          CofiActionButton(
-                            text: 'Agregar pago',
-                            icon: Icons.add_circle_outline,
-                            onPressed: () {},
-                          ),
-                          SizedBox(width: 15),
-                          CofiActionButton(
-                            text: 'Generar Documento',
-                            icon: Icons.receipt_long_rounded,
-                            onPressed: () {},
-                          ),
-                        ],
-                      ),
+                      if (_view == _AccountView.transactions)
+                        CofiActionButton(
+                          text: 'Generar Documento',
+                          icon: Icons.receipt_long_rounded,
+                          onPressed: () async {
+                            await showDialog(
+                              context: context,
+                              builder: (_) => GeneratePaymentDocumentDialog(
+                                customerId: widget.customerId,
+                                customerAccountId: _account!.id,
+                              ),
+                            );
+                            await _loadList();
+                          },
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 300),
-                    child: AccountTransactionsTable(
-                      transactions: _allTransactions,
-                      onEdit: _editTransaction,
-                      onDelete: _deleteTransaction,
-                      onViewDocument: _viewDocument,
-                      onViewMovement: _viewMovement,
-                    ),
+                    child: _isLoadingList
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 40),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : _view == _AccountView.transactions
+                        ? AccountTransactionsTable(
+                            transactions: _transactions,
+                            onEdit: _editTransaction,
+                            onDelete: _deleteTransaction,
+                            onViewDocument: _viewDocument,
+                            onViewMovement: _viewMovement,
+                          )
+                        : _PaymentDocumentsTable(
+                            documents: _documents,
+                            onViewDocument: _viewPaymentDocument,
+                          ),
                   ),
                   const SizedBox(height: 80), // espacio para el FAB
                 ],
@@ -348,6 +397,79 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _PaymentDocumentsTable extends StatelessWidget {
+  final List<PaymentDocumentModel> documents;
+  final void Function(PaymentDocumentModel document) onViewDocument;
+
+  const _PaymentDocumentsTable({
+    required this.documents,
+    required this.onViewDocument,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final currencyFormat = NumberFormat.currency(symbol: '');
+
+    return AsaPaginatedTable<PaymentDocumentModel>(
+      data: documents,
+      maxHeight: 800,
+      idGetter: (d) => d.id,
+      columns: [
+        AsaTableColumn(
+          key: 'number',
+          label: 'N°',
+          textStyle: const TextStyle(fontWeight: FontWeight.bold),
+          valueGetter: (d) => d.number.toString(),
+          sortValue: (d) => d.number,
+          align: TextAlign.center,
+        ),
+        AsaTableColumn(
+          key: 'documentDate',
+          label: 'Fecha',
+          valueGetter: (d) => DateFormat('dd/MM/yyyy').format(d.documentDate),
+          sortValue: (d) => d.documentDate,
+          align: TextAlign.center,
+        ),
+        AsaTableColumn(
+          key: 'paymentMethod',
+          label: 'Método de Pago',
+          valueGetter: (d) => d.paymentMethod.label,
+          sortValue: (d) => d.paymentMethod.label,
+          align: TextAlign.center,
+        ),
+        AsaTableColumn(
+          key: 'currency',
+          label: 'Moneda',
+          valueGetter: (d) => d.currency,
+          sortValue: (d) => d.currency,
+          align: TextAlign.center,
+        ),
+        AsaTableColumn(
+          key: 'totalAmount',
+          label: 'Total',
+          valueGetter: (d) => currencyFormat.format(d.total),
+          sortValue: (d) => d.total,
+          align: TextAlign.center,
+        ),
+        AsaTableColumn(
+          key: 'observation',
+          label: 'Observación',
+          valueGetter: (d) => d.observation ?? '-',
+          sortValue: (d) => d.observation ?? '',
+          align: TextAlign.center,
+        ),
+      ],
+      actions: [
+        AsaTableAction(
+          label: 'Ver documento',
+          icon: Icons.visibility_outlined,
+          onPressed: (d) => onViewDocument(d),
+        ),
+      ],
     );
   }
 }

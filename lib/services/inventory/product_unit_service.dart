@@ -44,17 +44,18 @@ class ProductUnitService {
   }
 
   Future<bool> createGeneral({
-    int? warehouseId,
+    int? category,
     required int fromUnitMeasureId,
     required int toUnitMeasureId,
     required double factorToBase,
   }) {
     return _baseService.post<bool>(
-      endpoint: 'product-unit/global/$warehouseId',
+      endpoint: 'product-unit/global',
       data: {
         'fromUnitMeasureId': fromUnitMeasureId,
         'toUnitMeasureId': toUnitMeasureId,
         'factorToBase': factorToBase,
+        'category': category,
       },
       fromJson: (_) => true,
     );

@@ -1,6 +1,6 @@
 import 'package:cofigril_app/services/inventory/product_unit_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
-import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
@@ -20,42 +20,19 @@ class _AssignGlobalUnitMeasureDialogState
   final _formKey = GlobalKey<FormState>();
   final UnitMeasureService _unitMeasureService = UnitMeasureService();
   final ProductUnitService _productUnitService = ProductUnitService();
-  final WarehouseLocationService _warehouseService = WarehouseLocationService();
   final _factorController = TextEditingController();
 
   int? _selectedFromUnitMeasureId;
   int? _selectedToUnitMeasureId;
-  int? _selectedWarehouseId;
+  int? _selectedCategory;
 
   List<CofiDropdownItem> _unitMeasures = [];
   bool _loadingUnitMeasures = true;
-
-  List<CofiDropdownItem> _warehouses = [];
-  bool _loadingWarehouses = true;
 
   @override
   void initState() {
     super.initState();
     _loadUnitMeasures();
-    _loadWarehouses();
-  }
-
-  Future<void> _loadWarehouses() async {
-    if (!mounted) return;
-
-    try {
-      final warehouses = await _warehouseService.getList();
-      if (mounted) {
-        setState(() {
-          _warehouses = warehouses;
-          _loadingWarehouses = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingWarehouses = false);
-      }
-    }
   }
 
   Future<void> _loadUnitMeasures() async {
@@ -85,7 +62,7 @@ class _AssignGlobalUnitMeasureDialogState
         fromUnitMeasureId: _selectedFromUnitMeasureId ?? 0,
         toUnitMeasureId: _selectedToUnitMeasureId ?? 0,
         factorToBase: double.parse(_factorController.text),
-        warehouseId: _selectedWarehouseId,
+        category: _selectedCategory,
       );
     }
   }
@@ -108,7 +85,7 @@ class _AssignGlobalUnitMeasureDialogState
           children: [
             // --- Sección: Filtro por almacén ---
             Text(
-              'Filtrar por almacén',
+              'Filtrar por categoria',
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
@@ -122,12 +99,11 @@ class _AssignGlobalUnitMeasureDialogState
             ),
             const SizedBox(height: 12),
             CofiDropdownInput(
-              items: _warehouses,
+              items: inventoryCategory,
               prefixIcon: Icons.warehouse,
-              isLoading: _loadingWarehouses,
-              label: 'Selecciona un almacen (Opcional)',
+              label: 'Selecciona una categoria',
               onChanged: (id) {
-                setState(() => _selectedWarehouseId = id);
+                setState(() => _selectedCategory = id);
               },
             ),
 

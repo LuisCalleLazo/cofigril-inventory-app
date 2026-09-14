@@ -102,23 +102,23 @@ class AccountSummaryCard extends StatelessWidget {
                   valueColor: isOverLimit ? colorScheme.error : null,
                   emphasize: true,
                 ),
-                if (creditLimit != null)
-                  _MetricTile(
-                    label: 'Límite de Crédito',
-                    value: CurrencyFormatter.format(creditLimit!),
-                  ),
+                // if (creditLimit != null)
+                //   _MetricTile(
+                //     label: 'Límite de Crédito',
+                //     value: CurrencyFormatter.format(creditLimit!),
+                //   ),
 
-                if (creditLimit != null)
-                  _MetricTile(
-                    label: 'Disponible',
-                    value: CurrencyFormatter.format(
-                      (creditLimit! - currentBalance).clamp(
-                        double.negativeInfinity,
-                        creditLimit!,
-                      ),
-                    ),
-                    valueColor: isOverLimit ? colorScheme.error : null,
-                  ),
+                // if (creditLimit != null)
+                //   _MetricTile(
+                //     label: 'Disponible',
+                //     value: CurrencyFormatter.format(
+                //       (creditLimit! - currentBalance).clamp(
+                //         double.negativeInfinity,
+                //         creditLimit!,
+                //       ),
+                //     ),
+                //     valueColor: isOverLimit ? colorScheme.error : null,
+                //   ),
                 if (lastMovementDate != null)
                   _MetricTile(
                     label: 'Último Movimiento',

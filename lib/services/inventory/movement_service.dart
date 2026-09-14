@@ -1,4 +1,5 @@
 import 'package:cofigril_app/models/inventory/movement_model.dart';
+import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
 // lib/services/note_service.dart
 import 'dart:typed_data';
 import '../base_service.dart';
@@ -38,8 +39,9 @@ class MovementService {
     if (from != null) params['from'] = from.toUtc().toIso8601String();
     if (to != null) params['to'] = to.toUtc().toIso8601String();
     if (employeeId != null) params['employeeId'] = employeeId.toString();
-    if (voucherTypeId != null)
+    if (voucherTypeId != null) {
       params['voucherTypeId'] = voucherTypeId.toString();
+    }
 
     final query = params.entries
         .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
@@ -107,10 +109,7 @@ class MovementService {
   /// Envía el DTO como body JSON (POST) al endpoint `movement/preview/pdf`.
   /// El backend debe aceptar `[FromBody]` en ese endpoint.
   Future<Uint8List> getPreviewPdf(Map<String, dynamic> data) {
-    return _baseService.postPdf(
-      endpoint: 'movement/preview/pdf',
-      data: data,
-    );
+    return _baseService.postPdf(endpoint: 'movement/preview/pdf', data: data);
   }
 
   /// Obtener PDF del movimiento guardado.
@@ -125,6 +124,19 @@ class MovementService {
     await _baseService.delete<bool>(
       endpoint: 'movement/$id',
       fromJson: (_) => true,
+    );
+  }
+
+  Future<List<MovementWithDebtModel>> getMovementsWithDebt(int customerId) {
+    return _baseService.get<List<MovementWithDebtModel>>(
+      endpoint: 'movement/with-debt/list/$customerId',
+      fromJson: (json) {
+        return (json as List)
+            .map(
+              (e) => MovementWithDebtModel.fromJson(e as Map<String, dynamic>),
+            )
+            .toList();
+      },
     );
   }
 }

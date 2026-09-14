@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
+import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 import 'package:cofigril_app/pages/inventory/screens/generate_mov_screen.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
+import 'package:cofigril_app/services/inventory/voucher_type_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
@@ -10,6 +12,8 @@ import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
+import 'package:cofigril_app/widgets/input/cofi_object_dropdown_base.dart';
+import 'package:cofigril_app/widgets/input/cofi_object_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -26,6 +30,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   // ── Servicios ────────────────────────────────────────────────────────────
   final _movementService = MovementService();
   final _employeeService = EmployeeService();
+  final _voucherTypeService = VoucherTypeService();
   final _unitMeasureService = UnitMeasureService();
 
   List<CofiDropdownItem> _unitMeasures = [];
@@ -39,8 +44,11 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   DateTime? _fromDate;
   DateTime? _toDate;
   int? _selectedEmployeeId;
+  int _selectedVoucherId = 1;
   List<CofiDropdownItem> _employees = [];
+  List<VoucherTypeModel> _voucherTypes = [];
   bool _employeesLoading = true;
+  bool _voucherTypesLoading = true;
 
   Timer? _debounce;
 
@@ -51,6 +59,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     _loadEmployees();
     _loadUnitMeasures();
     _loadMovements();
+    _loadVoucherTypes();
   }
 
   @override
@@ -67,6 +76,15 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       if (mounted) setState(() => _employees = list);
     } finally {
       if (mounted) setState(() => _employeesLoading = false);
+    }
+  }
+
+  Future<void> _loadVoucherTypes() async {
+    try {
+      final list = await _voucherTypeService.getAll();
+      if (mounted) setState(() => _voucherTypes = list);
+    } finally {
+      if (mounted) setState(() => _voucherTypesLoading = false);
     }
   }
 
@@ -90,6 +108,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         from: _fromDate,
         to: _toDate,
         employeeId: _selectedEmployeeId,
+        voucherTypeId: _selectedVoucherId,
       );
       if (mounted) setState(() => _movements = data);
     } catch (_) {
@@ -102,6 +121,12 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   void _onSearchChanged(String _) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), _loadMovements);
+  }
+
+  void _onVoucherTypeChanged(VoucherTypeModel voucherType) {
+    setState(() {
+      _selectedVoucherId = voucherType.id;
+    });
   }
 
   // ── Selector de fecha ────────────────────────────────────────────────────
@@ -301,6 +326,27 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
               ),
             ),
             onChanged: _onSearchChanged,
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 300,
+          child: CofiObjectDropdownInput<VoucherTypeModel>(
+            items: CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
+              _voucherTypes,
+              idSelector: (p) => p.id,
+              labelSelector: (p) => "${p.code} - ${p.name}",
+              subtitleSelector: (p) =>
+                  p.voucherCategory == VoucherCategoryEnum.income
+                  ? "INGRESO"
+                  : "SALIDA",
+            ),
+            label: 'Tipo de movimiento *',
+            isLoading: _voucherTypesLoading,
+            onChanged: (item) {
+              _onVoucherTypeChanged(item!.object);
+              _loadMovements();
+            },
           ),
         ),
         const SizedBox(width: 10),

@@ -1,6 +1,6 @@
 import 'package:cofigril_app/models/business/transaction.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
-import 'package:cofigril_app/utils/transaction_type_extension.dart';
+// import 'package:cofigril_app/utils/transaction_type_extension.dart';
 import 'package:flutter/material.dart';
 
 /// Filtros aplicados al historial de movimientos de una cuenta.
@@ -75,10 +75,15 @@ class AccountFiltersBar extends StatefulWidget {
   final AccountFilters initialFilters;
   final ValueChanged<AccountFilters> onChanged;
 
+  /// Muestra el filtro por tipo de movimiento. Solo aplica a la vista de
+  /// transacciones; en documentos no existe ese campo, así que se oculta.
+  final bool showTypeFilter;
+
   const AccountFiltersBar({
     super.key,
     this.initialFilters = const AccountFilters(),
     required this.onChanged,
+    this.showTypeFilter = true,
   });
 
   @override
@@ -94,6 +99,17 @@ class _AccountFiltersBarState extends State<AccountFiltersBar> {
     super.initState();
     _filters = widget.initialFilters;
     _searchController.text = _filters.searchText;
+  }
+
+  @override
+  void didUpdateWidget(covariant AccountFiltersBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Si el tipo de movimiento queda oculto (p. ej. al cambiar a la vista
+    // de documentos) y había un filtro de tipo activo, lo limpiamos.
+    if (!widget.showTypeFilter && _filters.transactionType != null) {
+      _filters = _filters.copyWith(clearType: true);
+      widget.onChanged(_filters);
+    }
   }
 
   @override
@@ -153,39 +169,40 @@ class _AccountFiltersBarState extends State<AccountFiltersBar> {
               },
             ),
           ),
-          SizedBox(
-            width: 220,
-            child: DropdownButtonFormField<TransactionEnum?>(
-              initialValue: _filters.transactionType,
-              isExpanded: true,
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: 'Tipo de movimiento',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              items: [
-                const DropdownMenuItem<TransactionEnum?>(
-                  value: null,
-                  child: Text('Todos'),
-                ),
-                ...TransactionEnum.values.map(
-                  (type) => DropdownMenuItem<TransactionEnum?>(
-                    value: type,
-                    child: Text(type.label),
-                  ),
-                ),
-              ],
-              onChanged: (value) {
-                if (value == null) {
-                  _emit(_filters.copyWith(clearType: true));
-                } else {
-                  _emit(_filters.copyWith(transactionType: value));
-                }
-              },
-            ),
-          ),
+          // if (widget.showTypeFilter)
+          //   SizedBox(
+          //     width: 220,
+          //     child: DropdownButtonFormField<TransactionEnum?>(
+          //       initialValue: _filters.transactionType,
+          //       isExpanded: true,
+          //       decoration: InputDecoration(
+          //         isDense: true,
+          //         labelText: 'Tipo de movimiento',
+          //         border: OutlineInputBorder(
+          //           borderRadius: BorderRadius.circular(10),
+          //         ),
+          //       ),
+          //       items: [
+          //         const DropdownMenuItem<TransactionEnum?>(
+          //           value: null,
+          //           child: Text('Todos'),
+          //         ),
+          //         ...TransactionEnum.values.map(
+          //           (type) => DropdownMenuItem<TransactionEnum?>(
+          //             value: type,
+          //             child: Text(type.label),
+          //           ),
+          //         ),
+          //       ],
+          //       onChanged: (value) {
+          //         if (value == null) {
+          //           _emit(_filters.copyWith(clearType: true));
+          //         } else {
+          //           _emit(_filters.copyWith(transactionType: value));
+          //         }
+          //       },
+          //     ),
+          //   ),
           OutlinedButton.icon(
             onPressed: _pickDateRange,
             icon: const Icon(Icons.date_range, size: 18),
