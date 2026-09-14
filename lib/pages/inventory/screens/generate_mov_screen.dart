@@ -461,11 +461,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   ) {
     if (flatPackages.isEmpty) return;
 
-    if (lastItem.packageId == null) {
+    if (lastItem.packageId == null || lastItem.packageId == 0) {
       final first = flatPackages.first;
       newItem.lotId = first.lotId;
       newItem.lotNumber = first.lotNumber;
-      newItem.packageId = first.packageId;
+      newItem.packageId = first.packageId > 0 ? first.packageId : null;
+      newItem.packageNumberController.text = first.packageNumber;
       return;
     }
 
@@ -477,15 +478,19 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       final next = flatPackages[currentIndex + 1];
       newItem.lotId = next.lotId;
       newItem.lotNumber = next.lotNumber;
-      newItem.packageId = next.packageId;
+      newItem.packageId = next.packageId > 0 ? next.packageId : null;
+      newItem.packageNumberController.text = next.packageNumber;
     } else if (currentIndex == -1) {
       final first = flatPackages.first;
       newItem.lotId = first.lotId;
       newItem.lotNumber = first.lotNumber;
-      newItem.packageId = first.packageId;
+      newItem.packageId = first.packageId > 0 ? first.packageId : null;
+      newItem.packageNumberController.text = first.packageNumber;
     } else {
       newItem.lotId = lastItem.lotId;
       newItem.lotNumber = lastItem.lotNumber;
+      newItem.packageId = null;
+      newItem.packageNumberController.text = '';
     }
   }
 
@@ -527,8 +532,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             newItem.packageNumberController.text = nextPackageStr;
           }
         }
-      } else if (mode == MovMode.finishedProductOut ||
-          mode == MovMode.finishedProductSale) {
+      } else if (mode.hasPackage && !mode.isLotFreeText) {
         if (lastItem.productId != null) {
           final flatPackages = await _getFlatLotPackagesForProduct(
             lastItem.productId!,
