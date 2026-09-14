@@ -1,6 +1,5 @@
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 import 'package:cofigril_app/models/inventory/warehouse_locations_list_model.dart';
-import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -40,6 +39,7 @@ class MovHeaderForm extends StatefulWidget {
   final List<CofiDropdownItem> customers;
   final List<CofiDropdownItem> employees;
   final List<CofiDropdownItem> paymentOptions;
+  final List<CofiDropdownItem> finishedProducts;
 
   // Flags del tipo de comprobante
   final bool isIncome;
@@ -52,6 +52,7 @@ class MovHeaderForm extends StatefulWidget {
   final ValueChanged<int?> onCustomerChanged;
   final ValueChanged<int?> onPaymentTypeChanged;
   final ValueChanged<int?> onEmployeeChanged;
+  final ValueChanged<int?> onProductChanged;
   final ValueChanged<VoucherTypeModel?> onVoucherTypeChanged;
   final ValueChanged<WarehouseLocationsListModel?> onWarehouseChanged;
 
@@ -62,6 +63,7 @@ class MovHeaderForm extends StatefulWidget {
     super.key,
     required this.numberController,
     required this.exchangeRateController,
+    required this.finishedProducts,
     required this.descriptionController,
     required this.creditDaysController,
     required this.folderController,
@@ -91,6 +93,7 @@ class MovHeaderForm extends StatefulWidget {
     this.warehouseSelected,
     required this.lotController,
     required this.amountController,
+    required this.onProductChanged,
   });
 
   @override
@@ -98,28 +101,9 @@ class MovHeaderForm extends StatefulWidget {
 }
 
 class _MovHeaderFormState extends State<MovHeaderForm> {
-  final _productService = ProductService();
-  List<CofiDropdownItem> _products = [];
-
   @override
   void initState() {
     super.initState();
-    _getProductsFinished();
-  }
-
-  Future<void> _getProductsFinished() async {
-    try {
-      final products = await _productService.getList(
-        ProductCategoryEnum.finishedProduct,
-      );
-
-      if (!mounted) return;
-      setState(() {
-        _products = products;
-      });
-    } catch (e) {
-      debugPrint('Error cargando datos: $e');
-    }
   }
 
   @override
@@ -467,10 +451,10 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
           flex: 1,
           child: CofiDropdownInput(
             isLoading: widget.isInitLoading,
-            items: _products,
+            items: widget.finishedProducts,
             label: 'PRODUCTO TERMINADO *',
             prefixIcon: Icons.inventory_2_outlined,
-            onChanged: widget.onEmployeeChanged,
+            onChanged: widget.onProductChanged,
           ),
         ),
         SizedBox(width: 14),
@@ -488,7 +472,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
         Expanded(
           flex: 1,
           child: CofiTextInput(
-            labelText: "Cantidad [KG]",
+            labelText: "Cantidad [Madejas]",
             prefixIcon: Icons.numbers_outlined,
             controller: widget.amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),

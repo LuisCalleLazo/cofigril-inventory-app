@@ -48,8 +48,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   final _folderController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _creditDaysController = TextEditingController();
-  final _lotController = TextEditingController();
-  final _amountController = TextEditingController();
+  final _lotProductController = TextEditingController();
+  final _amountProductController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   // ── Estado cabecera ────────────────────────────────────────────────────
@@ -59,12 +59,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   int? _supplierId;
   int? _customerId;
   int? _employeeId;
+  int? _finishProductId;
   int? _paymentTypeId;
   VoucherTypeModel? _selectedVoucherType;
   WarehouseLocationsListModel? _selectedWarehouse;
   bool _isSubmitting = false;
   bool _isPreviewing = false;
-  String _currentUserEmail = '';
   int? _nextNumber;
 
   // ── Listas para dropdowns ──────────────────────────────────────────────
@@ -75,6 +75,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   List<CofiDropdownItem> _suppliers = [];
   List<CofiDropdownItem> _customers = [];
   List<CofiDropdownItem> _products = [];
+  List<CofiDropdownItem> _finishedProducts = [];
   List<CofiDropdownItem> _employees = [];
   List<CofiDropdownItem> _machines = [];
   List<String> _spareParts = [];
@@ -165,6 +166,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _productService.getSpareParts(),
       ]);
 
+      final products = await _productService.getList(
+        ProductCategoryEnum.finishedProduct,
+      );
+
       if (!mounted) return;
       setState(() {
         _exchangeRateController.text = (results[0] as double).toString();
@@ -183,6 +188,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _employees = results[4] as List<CofiDropdownItem>;
         _machines = results[5] as List<CofiDropdownItem>;
         _spareParts = results[6] as List<String>;
+
+        _finishedProducts = products;
         _isInitLoading = false;
       });
     } catch (e) {
@@ -744,11 +751,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       // generateProduct solo aplica para salida de Colores y Auxiliares (dyesOut)
       Map<String, dynamic>? generateProduct;
       if (mode == MovMode.dyesOut && _items.isNotEmpty) {
-        final firstItem = _items.first;
         generateProduct = {
-          'productId': firstItem.productId ?? 0,
-          'lotNumber': firstItem.lotNumber ?? '',
-          'quantity': firstItem.quantity,
+          'productId': _finishProductId,
+          'lotNumber': _lotProductController.text,
+          'quantity': double.tryParse(_amountProductController.text) ?? 0.0,
         };
       }
 
@@ -872,11 +878,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     // generateProduct solo para dyesOut
     Map<String, dynamic>? generateProduct;
     if (mode == MovMode.dyesOut && _items.isNotEmpty) {
-      final firstItem = _items.first;
       generateProduct = {
-        'product': _labelById(_products, firstItem.productId),
-        'lotNumber': firstItem.lotNumber ?? '',
-        'quantity': firstItem.quantity,
+        'product': _labelById(_finishedProducts, _finishProductId),
+        'lotNumber': _lotProductController.text,
+        'quantity': double.tryParse(_amountProductController.text) ?? 0.0,
       };
     }
 
@@ -1007,14 +1012,15 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                   title: 'Cabecera del movimiento',
                   icon: Icons.receipt_long_outlined,
                   child: MovHeaderForm(
+                    finishedProducts: _finishedProducts,
                     folderController: _folderController,
                     numberController: _numberController,
                     exchangeRateController: _exchangeRateController,
                     refMovController: _refMovController,
                     descriptionController: _descriptionController,
                     creditDaysController: _creditDaysController,
-                    lotController: _lotController,
-                    amountController: _amountController,
+                    lotController: _lotProductController,
+                    amountController: _amountProductController,
                     date: _date,
                     voucherTypeSelected: _selectedVoucherType,
                     warehouseSelected: _selectedWarehouse,
@@ -1029,7 +1035,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                     isIncome: _isIncome,
                     isEgress: _isEgress,
                     withDetails: _withDetails,
-                    currentUserEmail: _currentUserEmail,
                     onSelectDate: _selectDate,
                     onVoucherTypeChanged: (v) {
                       setState(() {
@@ -1066,6 +1071,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                         setState(() => _paymentTypeId = v),
                     onEmployeeChanged: (v) => setState(() => _employeeId = v),
                     voucherTypes: _voucherTypes,
+                    onProductChanged: (v) =>
+                        setState(() => _finishProductId = v),
                   ),
                 ),
                 const SizedBox(height: 16),
