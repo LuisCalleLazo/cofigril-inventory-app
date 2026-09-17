@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
-import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
+// import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
 import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_screen.dart';
 import './screens/generate_mov/generate_mov_screen.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
@@ -335,48 +335,48 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                         }
                       },
                     ),
-                    AsaTableAction(
-                      label: 'Ver historicos',
-                      icon: Icons.history,
-                      onPressed: (p) async {
-                        final result = await Navigator.of(context).push<bool>(
-                          PageRouteBuilder(
-                            pageBuilder:
-                                (context, animation, secondaryAnimation) {
-                                  return HistoricMovScreen(
-                                    movementId: p.id,
-                                    number: p.number,
-                                    voucherType: p.voucherType,
-                                  );
-                                },
-                            transitionsBuilder:
-                                (
-                                  context,
-                                  animation,
-                                  secondaryAnimation,
-                                  child,
-                                ) {
-                                  const begin = Offset(1.0, 0.0);
-                                  const end = Offset.zero;
-                                  final tween = Tween(
-                                    begin: begin,
-                                    end: end,
-                                  ).chain(CurveTween(curve: Curves.easeInOut));
-                                  return SlideTransition(
-                                    position: animation.drive(tween),
-                                    child: child,
-                                  );
-                                },
-                            transitionDuration: const Duration(
-                              milliseconds: 350,
-                            ),
-                          ),
-                        );
-                        if (result == true) {
-                          _loadMovements();
-                        }
-                      },
-                    ),
+                    // AsaTableAction(
+                    //   label: 'Ver historicos',
+                    //   icon: Icons.history,
+                    //   onPressed: (p) async {
+                    //     final result = await Navigator.of(context).push<bool>(
+                    //       PageRouteBuilder(
+                    //         pageBuilder:
+                    //             (context, animation, secondaryAnimation) {
+                    //               return HistoricMovScreen(
+                    //                 movementId: p.id,
+                    //                 number: p.number,
+                    //                 voucherType: p.voucherType,
+                    //               );
+                    //             },
+                    //         transitionsBuilder:
+                    //             (
+                    //               context,
+                    //               animation,
+                    //               secondaryAnimation,
+                    //               child,
+                    //             ) {
+                    //               const begin = Offset(1.0, 0.0);
+                    //               const end = Offset.zero;
+                    //               final tween = Tween(
+                    //                 begin: begin,
+                    //                 end: end,
+                    //               ).chain(CurveTween(curve: Curves.easeInOut));
+                    //               return SlideTransition(
+                    //                 position: animation.drive(tween),
+                    //                 child: child,
+                    //               );
+                    //             },
+                    //         transitionDuration: const Duration(
+                    //           milliseconds: 350,
+                    //         ),
+                    //       ),
+                    //     );
+                    //     if (result == true) {
+                    //       _loadMovements();
+                    //     }
+                    //   },
+                    // ),
                   ],
                 ),
         ],
