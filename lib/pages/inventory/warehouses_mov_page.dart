@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
-import 'package:cofigril_app/pages/inventory/screens/generate_mov_screen.dart';
+import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
+import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_screen.dart';
+import './screens/generate_mov/generate_mov_screen.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/services/inventory/voucher_type_service.dart';
@@ -230,6 +232,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                     AsaTableAction(
                       label: 'Ver Documento',
                       icon: Icons.picture_as_pdf,
+                      color: Colors.orange,
                       onPressed: (p) async {
                         // Si aún no se cargaron las unidades, cargar ahora
                         if (_unitMeasures.isEmpty) {
@@ -276,6 +279,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                     AsaTableAction(
                       label: 'Eliminar',
                       icon: Icons.delete,
+                      color: Colors.red,
                       onPressed: (p) async {
                         final delete = await CofiDialog.confirm(
                           context,
@@ -288,6 +292,91 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                         await _loadMovements();
                       },
                     ),
+                    AsaTableAction(
+                      label: 'Editar',
+                      icon: Icons.edit,
+                      color: Colors.blueAccent,
+                      onPressed: (p) async {
+                        final result = await Navigator.of(context).push<bool>(
+                          PageRouteBuilder(
+                            pageBuilder:
+                                (context, animation, secondaryAnimation) {
+                                  return UpdateMovScreen(
+                                    movementId: p.id,
+                                    number: p.number,
+                                    voucherType: p.voucherType,
+                                  );
+                                },
+                            transitionsBuilder:
+                                (
+                                  context,
+                                  animation,
+                                  secondaryAnimation,
+                                  child,
+                                ) {
+                                  const begin = Offset(1.0, 0.0);
+                                  const end = Offset.zero;
+                                  final tween = Tween(
+                                    begin: begin,
+                                    end: end,
+                                  ).chain(CurveTween(curve: Curves.easeInOut));
+                                  return SlideTransition(
+                                    position: animation.drive(tween),
+                                    child: child,
+                                  );
+                                },
+                            transitionDuration: const Duration(
+                              milliseconds: 350,
+                            ),
+                          ),
+                        );
+                        if (result == true) {
+                          _loadMovements();
+                        }
+                      },
+                    ),
+                    AsaTableAction(
+                      label: 'Ver historicos',
+                      icon: Icons.history,
+                      onPressed: (p) async {
+                        final result = await Navigator.of(context).push<bool>(
+                          PageRouteBuilder(
+                            pageBuilder:
+                                (context, animation, secondaryAnimation) {
+                                  return HistoricMovScreen(
+                                    movementId: p.id,
+                                    number: p.number,
+                                    voucherType: p.voucherType,
+                                  );
+                                },
+                            transitionsBuilder:
+                                (
+                                  context,
+                                  animation,
+                                  secondaryAnimation,
+                                  child,
+                                ) {
+                                  const begin = Offset(1.0, 0.0);
+                                  const end = Offset.zero;
+                                  final tween = Tween(
+                                    begin: begin,
+                                    end: end,
+                                  ).chain(CurveTween(curve: Curves.easeInOut));
+                                  return SlideTransition(
+                                    position: animation.drive(tween),
+                                    child: child,
+                                  );
+                                },
+                            transitionDuration: const Duration(
+                              milliseconds: 350,
+                            ),
+                          ),
+                        );
+                        if (result == true) {
+                          _loadMovements();
+                        }
+                      },
+                    ),
                   ],
                 ),
         ],
@@ -296,150 +385,178 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   }
 
   Widget _buildFilterBar(ColorScheme cs) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 768;
+        return isWide ? _buildWideFilterBar(cs) : _buildNarrowFilterBar(cs);
+      },
+    );
+  }
+
+  // ── Versión ancha (desktop) ──────────────────────────────────────────────
+  Widget _buildWideFilterBar(ColorScheme cs) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Búsqueda por texto
-        Expanded(
-          flex: 2,
-          child: TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Buscar movimiento...',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              isDense: true,
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        _loadMovements();
-                      },
-                    )
-                  : null,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-            ),
-            onChanged: _onSearchChanged,
-          ),
-        ),
+        Expanded(flex: 2, child: _searchField()),
         const SizedBox(width: 10),
-        SizedBox(
-          width: 300,
-          child: CofiObjectDropdownInput<VoucherTypeModel>(
-            items: CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
-              _voucherTypes,
-              idSelector: (p) => p.id,
-              labelSelector: (p) => "${p.code} - ${p.name}",
-              subtitleSelector: (p) =>
-                  p.voucherCategory == VoucherCategoryEnum.income
-                  ? "INGRESO"
-                  : "SALIDA",
-            ),
-            label: 'Tipo de movimiento *',
-            isLoading: _voucherTypesLoading,
-            onChanged: (item) {
-              _onVoucherTypeChanged(item!.object);
-              _loadMovements();
-            },
-          ),
-        ),
+        SizedBox(width: 300, child: _voucherTypeDropdown()),
         const SizedBox(width: 10),
-
-        // Desde
-        Expanded(
-          flex: 1,
-          child: _DateFilterChip(
-            label: 'Desde',
-            value: _fmtDate(_fromDate),
-            icon: Icons.calendar_today_outlined,
-            onTap: () => _pickDate(isFrom: true),
-            onClear: _fromDate != null
-                ? () {
-                    setState(() => _fromDate = null);
-                    _loadMovements();
-                  }
-                : null,
-            cs: cs,
-          ),
-        ),
+        Expanded(flex: 1, child: _fromDateChip(cs)),
         const SizedBox(width: 8),
-
-        // Hasta
-        Expanded(
-          flex: 1,
-          child: _DateFilterChip(
-            label: 'Hasta',
-            value: _fmtDate(_toDate),
-            icon: Icons.calendar_month_outlined,
-            onTap: () => _pickDate(isFrom: false),
-            onClear: _toDate != null
-                ? () {
-                    setState(() => _toDate = null);
-                    _loadMovements();
-                  }
-                : null,
-            cs: cs,
-          ),
-        ),
+        Expanded(flex: 1, child: _toDateChip(cs)),
         const SizedBox(width: 10),
-
-        // Empleado
-        SizedBox(
-          width: 300,
-          child: CofiDropdownInput(
-            isLoading: _employeesLoading,
-            items: _employees,
-            label: 'Empleado',
-            prefixIcon: Icons.person_outline,
-            showClearButton: true,
-            onChanged: (v) {
-              setState(() => _selectedEmployeeId = v);
-              _loadMovements();
-            },
-          ),
-        ),
+        SizedBox(width: 300, child: _employeeDropdown()),
         const SizedBox(width: 10),
+        _addButton(),
+      ],
+    );
+  }
 
-        // Botón agregar
-        CofiActionButton(
-          icon: Icons.add,
-          text: 'Agregar',
-          onPressed: () async {
-            final result = await Navigator.of(context).push<bool>(
-              PageRouteBuilder(
-                pageBuilder: (context, animation, secondaryAnimation) {
-                  return const GenerateMovScreen();
+  Widget _buildNarrowFilterBar(ColorScheme cs) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _searchField(),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            SizedBox(width: 260, child: _voucherTypeDropdown()),
+            SizedBox(width: 160, child: _fromDateChip(cs)),
+            SizedBox(width: 160, child: _toDateChip(cs)),
+            SizedBox(width: 260, child: _employeeDropdown()),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, child: _addButton()),
+      ],
+    );
+  }
+
+  // ── Sub-widgets extraídos para reusar en ambos layouts ───────────────────
+  Widget _searchField() {
+    return TextField(
+      controller: _searchController,
+      decoration: InputDecoration(
+        hintText: 'Buscar movimiento...',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        isDense: true,
+        suffixIcon: _searchController.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                onPressed: () {
+                  _searchController.clear();
+                  _loadMovements();
                 },
-                transitionsBuilder:
-                    (context, animation, secondaryAnimation, child) {
-                      const begin = Offset(1.0, 0.0);
-                      const end = Offset.zero;
-                      final tween = Tween(
-                        begin: begin,
-                        end: end,
-                      ).chain(CurveTween(curve: Curves.easeInOut));
-                      return SlideTransition(
-                        position: animation.drive(tween),
-                        child: child,
-                      );
-                    },
-                transitionDuration: const Duration(milliseconds: 350),
-              ),
-            );
+              )
+            : null,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+      ),
+      onChanged: _onSearchChanged,
+    );
+  }
 
-            // Recargar lista si el movimiento fue creado exitosamente
-            if (result == true) {
+  Widget _voucherTypeDropdown() {
+    return CofiObjectDropdownInput<VoucherTypeModel>(
+      items: CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
+        _voucherTypes,
+        idSelector: (p) => p.id,
+        labelSelector: (p) => "${p.code} - ${p.name}",
+        subtitleSelector: (p) => p.voucherCategory == VoucherCategoryEnum.income
+            ? "INGRESO"
+            : "SALIDA",
+      ),
+      label: 'Tipo de movimiento *',
+      isLoading: _voucherTypesLoading,
+      onChanged: (item) {
+        _onVoucherTypeChanged(item!.object);
+        _loadMovements();
+      },
+    );
+  }
+
+  Widget _fromDateChip(ColorScheme cs) {
+    return _DateFilterChip(
+      label: 'Desde',
+      value: _fmtDate(_fromDate),
+      icon: Icons.calendar_today_outlined,
+      onTap: () => _pickDate(isFrom: true),
+      onClear: _fromDate != null
+          ? () {
+              setState(() => _fromDate = null);
               _loadMovements();
             }
-          },
-        ),
-      ],
+          : null,
+      cs: cs,
+    );
+  }
+
+  Widget _toDateChip(ColorScheme cs) {
+    return _DateFilterChip(
+      label: 'Hasta',
+      value: _fmtDate(_toDate),
+      icon: Icons.calendar_month_outlined,
+      onTap: () => _pickDate(isFrom: false),
+      onClear: _toDate != null
+          ? () {
+              setState(() => _toDate = null);
+              _loadMovements();
+            }
+          : null,
+      cs: cs,
+    );
+  }
+
+  Widget _employeeDropdown() {
+    return CofiDropdownInput(
+      isLoading: _employeesLoading,
+      items: _employees,
+      label: 'Empleado',
+      prefixIcon: Icons.person_outline,
+      showClearButton: true,
+      onChanged: (v) {
+        setState(() => _selectedEmployeeId = v);
+        _loadMovements();
+      },
+    );
+  }
+
+  Widget _addButton() {
+    return CofiActionButton(
+      icon: Icons.add,
+      text: 'Agregar',
+      onPressed: () async {
+        final result = await Navigator.of(context).push<bool>(
+          PageRouteBuilder(
+            pageBuilder: (context, animation, secondaryAnimation) {
+              return const GenerateMovScreen();
+            },
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+                  const begin = Offset(1.0, 0.0);
+                  const end = Offset.zero;
+                  final tween = Tween(
+                    begin: begin,
+                    end: end,
+                  ).chain(CurveTween(curve: Curves.easeInOut));
+                  return SlideTransition(
+                    position: animation.drive(tween),
+                    child: child,
+                  );
+                },
+            transitionDuration: const Duration(milliseconds: 350),
+          ),
+        );
+        if (result == true) {
+          _loadMovements();
+        }
+      },
     );
   }
 }

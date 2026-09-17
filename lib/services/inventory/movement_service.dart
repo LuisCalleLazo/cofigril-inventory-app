@@ -1,3 +1,4 @@
+import 'package:cofigril_app/models/inventory/movement_by_id_model.dart';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
 // lib/services/note_service.dart
@@ -137,6 +138,59 @@ class MovementService {
             )
             .toList();
       },
+    );
+  }
+
+  Future<MovementByIdModel> getMovementById(int id, {List<int>? unitMeasures}) {
+    return _baseService.get<MovementByIdModel>(
+      endpoint: 'movement/$id',
+      queryParams: unitMeasures == null ? null : {'unitMeasures': unitMeasures},
+      fromJson: (json) =>
+          MovementByIdModel.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  /// Actualiza un movimiento existente (`UpdateMovementDto`).
+  ///
+  /// A diferencia de [createMovement], aquí `number`, `voucherTypeId` y
+  /// `warehouseLocationId` NO se envían: el backend ya los conoce por [id]
+  /// y no son editables desde la pantalla de actualización.
+  ///
+  /// [reasonUpdate] es obligatorio: motivo de la actualización.
+  Future<void> updateMovement({
+    required int id,
+    required DateTime documentDate,
+    int? paymentTypeId,
+    String? refMov,
+    int? creditDays,
+    required String? reason,
+    required String reasonUpdate,
+    required double exchangeRate,
+    String? folder,
+    int? employeeId,
+    int? personId,
+    required List<Map<String, dynamic>> details,
+    Map<String, dynamic>? generateProduct,
+  }) async {
+    await _baseService.put<bool>(
+      endpoint: 'movement/$id',
+      data: {
+        'documentDate': documentDate.toUtc().toIso8601String(),
+        'paymentMethod': paymentTypeId != null
+            ? _paymentMethodMap[paymentTypeId]
+            : null,
+        'refMovement': refMov,
+        'creditDays': creditDays ?? 0,
+        'reason': reason,
+        'reasonUpdate': reasonUpdate,
+        'exchangeRate': exchangeRate,
+        'folder': folder,
+        'employeeId': employeeId,
+        'personId': personId,
+        'generateProduct': generateProduct,
+        'details': details,
+      },
+      fromJson: (json) => json as bool,
     );
   }
 }

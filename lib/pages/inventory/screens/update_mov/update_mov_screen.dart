@@ -1,12 +1,13 @@
 import 'package:cofigril_app/models/dropdown_option_model.dart';
 import 'package:cofigril_app/models/inventory/lot_package_model.dart';
 import 'package:cofigril_app/models/inventory/mov_mode.dart';
+import 'package:cofigril_app/models/inventory/movement_by_id_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 import 'package:cofigril_app/models/inventory/warehouse_locations_list_model.dart';
 import 'package:cofigril_app/models/mov_item_model.dart';
-import 'package:cofigril_app/pages/inventory/screens/generate_mov_header.dart';
-import 'package:cofigril_app/pages/inventory/screens/generate_mov_items_table.dart';
-import 'package:cofigril_app/pages/inventory/screens/generate_mov_widgets.dart';
+import 'package:cofigril_app/pages/inventory/screens/generate_mov/generate_mov_widgets.dart';
+import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_header.dart';
+import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_items_table.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/business/supplier_service.dart';
@@ -22,14 +23,23 @@ import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class GenerateMovScreen extends StatefulWidget {
-  const GenerateMovScreen({super.key});
+class UpdateMovScreen extends StatefulWidget {
+  final int movementId;
+  final int number;
+  final String voucherType;
+
+  const UpdateMovScreen({
+    super.key,
+    required this.movementId,
+    required this.number,
+    required this.voucherType,
+  });
 
   @override
-  State<GenerateMovScreen> createState() => _GenerateMovScreenState();
+  State<UpdateMovScreen> createState() => _UpdateMovScreenState();
 }
 
-class _GenerateMovScreenState extends State<GenerateMovScreen> {
+class _UpdateMovScreenState extends State<UpdateMovScreen> {
   // ── Servicios ──────────────────────────────────────────────────────────
   final _movService = MovementService();
   final _voucherTypeService = VoucherTypeService();
@@ -42,36 +52,31 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   final _machineService = MachineService();
 
   // ── Controllers cabecera ──────────────────────────────────────────────
-  final _numberController = TextEditingController();
   final _exchangeRateController = TextEditingController();
   final _refMovController = TextEditingController();
   final _folderController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _reasonUpdateController = TextEditingController();
   final _creditDaysController = TextEditingController();
   final _lotProductController = TextEditingController();
   final _amountProductController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   // ── Estado cabecera ────────────────────────────────────────────────────
+  MovementByIdModel? _movement;
+  VoucherTypeModel? _voucherTypeModel;
+  WarehouseLocationsListModel? _warehouseModel;
   DateTime _date = DateTime.now();
-  int? _voucherTypeId;
-  int? _warehouseId;
   int? _supplierId;
   int? _customerId;
   int? _employeeId;
   int? _finishProductId;
   int? _paymentTypeId;
-  VoucherTypeModel? _selectedVoucherType;
-  WarehouseLocationsListModel? _selectedWarehouse;
+  bool _isLoading = true;
   bool _isSubmitting = false;
   bool _isPreviewing = false;
-  int? _nextNumber;
 
   // ── Listas para dropdowns ──────────────────────────────────────────────
-  bool _isInitLoading = true;
-  bool _isLoadingWarehouses = true;
-  List<VoucherTypeModel> _voucherTypes = [];
-  List<WarehouseLocationsListModel> _warehouses = [];
   List<CofiDropdownItem> _suppliers = [];
   List<CofiDropdownItem> _customers = [];
   List<CofiDropdownItem> _products = [];
@@ -90,14 +95,14 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
   // ── Helpers de tipo de comprobante y modo ──────────────────────────────
   bool get _isIncome =>
-      _selectedVoucherType?.voucherCategory == VoucherCategoryEnum.income;
+      _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.income;
   bool get _isEgress =>
-      _selectedVoucherType?.voucherCategory == VoucherCategoryEnum.egress;
-  bool get _withDetails => _selectedVoucherType?.withDetails ?? false;
+      _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.egress;
+  bool get _withDetails => _voucherTypeModel?.withDetails ?? false;
 
   MovMode get _movMode {
-    final code = _selectedVoucherType?.code;
-    final category = _selectedWarehouse?.category;
+    final code = _voucherTypeModel?.code;
+    final category = _warehouseModel?.category;
     if (code == null || category == null) return MovMode.unknown;
 
     if (code == 'TC' && category == ProductCategoryEnum.rawMaterial) {
@@ -134,19 +139,19 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   @override
   void initState() {
     super.initState();
-    _getInitData();
-    _loadWarehouses();
-    _items.add(MovItem());
+    _loadData();
   }
 
   @override
   void dispose() {
-    _numberController.dispose();
     _exchangeRateController.dispose();
     _refMovController.dispose();
     _folderController.dispose();
     _descriptionController.dispose();
+    _reasonUpdateController.dispose();
     _creditDaysController.dispose();
+    _lotProductController.dispose();
+    _amountProductController.dispose();
     for (final item in _items) {
       item.dispose();
     }
@@ -154,108 +159,154 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   }
 
   // ── Carga inicial ──────────────────────────────────────────────────────
-  Future<void> _getInitData() async {
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
     try {
       final results = await Future.wait([
-        _movService.getExchangeRate(),
+        _movService.getMovementById(widget.movementId),
         _voucherTypeService.getAll(),
         _supplierService.getList(),
         _customerService.getList(),
         _employeeService.getList(null),
         _machineService.getList(),
         _productService.getSpareParts(),
+        _productService.getList(ProductCategoryEnum.finishedProduct),
       ]);
 
-      final products = await _productService.getList(
-        ProductCategoryEnum.finishedProduct,
+      final movement = results[0] as MovementByIdModel;
+      _movement = movement;
+
+      final voucherTypes = results[1] as List<VoucherTypeModel>;
+      _voucherTypeModel = voucherTypes.firstWhere(
+        (v) => v.id == movement.voucherTypeId,
+        orElse: () => voucherTypes.isNotEmpty
+            ? voucherTypes.first
+            : VoucherTypeModel(
+                id: 0,
+                code: '',
+                name: '',
+                voucherCategory: VoucherCategoryEnum.income,
+                withDetails: true,
+              ),
       );
 
-      if (!mounted) return;
-      setState(() {
-        _exchangeRateController.text = (results[0] as double).toString();
-        _voucherTypes = results[1] as List<VoucherTypeModel>;
+      final warehouses = await _warehouseService.getListVoucherType(
+        movement.voucherTypeId,
+      );
+      _warehouseModel = warehouses.firstWhere(
+        (w) => w.id == movement.warehouseLocationId,
+        orElse: () => warehouses.isNotEmpty
+            ? warehouses.first
+            : WarehouseLocationsListModel(
+                id: 0,
+                name: '',
+                category: ProductCategoryEnum.rawMaterial,
+              ),
+      );
 
-        final supplierList = results[2] as List<DropdownOptionModel>;
-        _suppliers = supplierList
-            .map((s) => CofiDropdownItem(id: s.id, label: s.name))
-            .toList();
+      final products = await _productService.getList(
+        _warehouseModel!.category,
+      );
 
-        final customerList = results[3] as List<DropdownOptionModel>;
-        _customers = customerList
-            .map((c) => CofiDropdownItem(id: c.id, label: c.name))
-            .toList();
+      final supplierList = results[2] as List<DropdownOptionModel>;
+      _suppliers = supplierList
+          .map((s) => CofiDropdownItem(id: s.id, label: s.name))
+          .toList();
 
-        _employees = results[4] as List<CofiDropdownItem>;
-        _machines = results[5] as List<CofiDropdownItem>;
-        _spareParts = results[6] as List<String>;
+      final customerList = results[3] as List<DropdownOptionModel>;
+      _customers = customerList
+          .map((c) => CofiDropdownItem(id: c.id, label: c.name))
+          .toList();
 
-        _finishedProducts = products;
-        _isInitLoading = false;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _isInitLoading = false);
-      debugPrint('Error cargando datos: $e');
-    }
-  }
+      _employees = results[4] as List<CofiDropdownItem>;
+      _machines = results[5] as List<CofiDropdownItem>;
+      _spareParts = results[6] as List<String>;
+      _finishedProducts = results[7] as List<CofiDropdownItem>;
+      _products = products;
 
-  Future<void> _loadWarehouses() async {
-    try {
-      _isLoadingWarehouses = true;
+      // Asignar datos de la cabecera
+      _date = DateTime.tryParse(movement.documentDate) ?? DateTime.now();
+      _exchangeRateController.text =
+          movement.exchangeRate == movement.exchangeRate.truncateToDouble()
+              ? movement.exchangeRate.toInt().toString()
+              : movement.exchangeRate.toString();
+      _folderController.text = movement.folder ?? '';
+      _refMovController.text = movement.refMovement ?? '';
+      _creditDaysController.text = movement.creditDays.toString();
+      _descriptionController.text = movement.reason;
+      _employeeId = movement.employeeId > 0 ? movement.employeeId : null;
+      _paymentTypeId = movement.paymentMethod == 'CREDITO'
+          ? 2
+          : (movement.paymentMethod == 'CONTADO' ? 1 : null);
 
-      if (_voucherTypeId != null) {
-        final warehouses = await _warehouseService.getListVoucherType(
-          _voucherTypeId,
-        );
-
-        if (!mounted) return;
-        setState(() {
-          _warehouses = warehouses;
-          _isLoadingWarehouses = false;
-        });
-      } else {
-        if (!mounted) return;
-        setState(() {
-          _warehouses = [];
-          _isLoadingWarehouses = false;
-        });
+      if (movement.personId != null && movement.personId! > 0) {
+        if (_isIncome) {
+          _supplierId = movement.personId;
+        } else {
+          _customerId = movement.personId;
+        }
       }
-    } catch (e) {
-      if (mounted) setState(() => _isInitLoading = false);
-      debugPrint('Error cargando datos: $e');
-    }
-  }
 
-  Future<void> _getProductsWarehouse() async {
-    if (_selectedWarehouse == null) return;
-    try {
-      final products = await _productService.getList(
-        _selectedWarehouse!.category,
-      );
+      if (movement.movementProduct != null) {
+        _finishProductId = movement.movementProduct!.productId;
+        _lotProductController.text = movement.movementProduct!.lotNumber;
+        final qty = movement.movementProduct!.quantity;
+        _amountProductController.text = qty == qty.truncateToDouble()
+            ? qty.toInt().toString()
+            : qty.toString();
+      }
 
-      if (!mounted) return;
-      setState(() {
-        _products = products;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _isInitLoading = false);
-      debugPrint('Error cargando datos: $e');
-    }
-  }
+      // Asignar ítems de los detalles
+      _items.clear();
+      for (final d in movement.details) {
+        final item = MovItem();
+        item.productId = d.productId == 0 ? null : d.productId;
+        item.sparePartName = d.productId == 0 ? d.description : null;
+        item.lotId = d.productLotId;
+        item.lotNumber = d.lotNumber;
+        item.packageId = d.productPackageId;
+        item.lotNumberController.text = d.lotNumber;
+        item.packageNumberController.text = d.packageNumber;
+        final q = d.quantity;
+        item.quantityController.text = q == q.truncateToDouble()
+            ? q.toInt().toString()
+            : q.toString();
+        final a = d.amount;
+        item.costController.text = a == a.truncateToDouble()
+            ? a.toInt().toString()
+            : a.toString();
+        item.machineId = d.machineId;
+        _items.add(item);
+      }
 
-  Future<void> _getNextNumber() async {
-    if (_voucherTypeId == null) {
-      _numberController.clear();
-      return;
-    }
-    try {
-      final next = await _movService.getNextNumber(_voucherTypeId!);
+      if (_items.isEmpty) {
+        _items.add(MovItem());
+      }
+
       if (mounted) {
-        setState(() {
-          _numberController.text = next.toString();
-          _nextNumber = next;
-        });
+        setState(() => _isLoading = false);
       }
-    } catch (_) {}
+
+      // Cargar lotes, paquetes, stock y U.M. para cada ítem
+      for (int i = 0; i < _items.length; i++) {
+        final item = _items[i];
+        if (item.productId != null && item.productId! > 0) {
+          _loadLots(i);
+          if (_movMode.hasPackage &&
+              !_movMode.isLotFreeText &&
+              item.lotId != null) {
+            _loadPackages(i);
+          }
+          _loadStockForItem(i);
+          _loadUnitMeasureForItem(i);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _showError('Error al cargar datos del movimiento: $e');
+      }
+    }
   }
 
   Future<void> _selectDate() async {
@@ -345,9 +396,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           mode == MovMode.rawMaterialOut) {
         if (item.productId != null) {
           final flatList = await _getFlatLotPackagesForProduct(item.productId!);
-          final lotPackages = flatList
-              .where((p) => p.lotId == item.lotId)
-              .toList();
+          final lotPackages =
+              flatList.where((p) => p.lotId == item.lotId).toList();
           if (mounted) {
             setState(() {
               item.packages = lotPackages
@@ -373,7 +423,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     final item = _items[idx];
     final mode = _movMode;
     if (!mode.limitStock) return;
-    // En modos de texto libre no hay lotId/packageId para consultar stock exacto
     if (mode.isLotFreeText) return;
 
     try {
@@ -387,7 +436,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       }
 
       if (mounted && stock != null) {
-        // Restar lo usado en otras filas para este mismo lote/bulto/producto
         double usedInOtherRows = 0.0;
         for (int i = 0; i < _items.length; i++) {
           if (i == idx) continue;
@@ -398,15 +446,13 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
               item.packageId! > 0) {
             matches = other.packageId == item.packageId;
           } else if (item.lotId != null && item.lotId! > 0) {
-            matches =
-                other.lotId == item.lotId &&
+            matches = other.lotId == item.lotId &&
                 (other.packageId == null || other.packageId == 0);
           } else if (item.productId != null && item.productId! > 0) {
             matches = other.productId == item.productId;
           }
           if (matches) {
-            final qty =
-                double.tryParse(
+            final qty = double.tryParse(
                   other.quantityController.text.replaceAll(',', '.'),
                 ) ??
                 other.quantity;
@@ -428,12 +474,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           }
         });
       }
-    } catch (_) {
-      // Conservar item.availableStock si ya había sido establecido por el diálogo
-    }
+    } catch (_) {}
   }
 
-  /// Carga el costo del lote en salida de Colores y Auxiliares (dyesOut)
   Future<void> _loadLotCostForItem(int idx) async {
     final item = _items[idx];
     if (item.lotId == null || _movMode != MovMode.dyesOut) return;
@@ -460,7 +503,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     } catch (_) {}
   }
 
-  /// Auto-avanza al siguiente bulto del mismo lote, o al siguiente lote si ya no quedan bultos.
   void _autoAdvancePackageAndLot(
     MovItem lastItem,
     MovItem newItem,
@@ -501,7 +543,18 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     }
   }
 
-  // ── Agregar ítem con auto-incremento y herencia de valores ─────────────────
+  String _incrementPackageString(String text) {
+    final match = RegExp(r'^(.*?)(\d+)$').firstMatch(text.trim());
+    if (match != null) {
+      final prefix = match.group(1) ?? '';
+      final numStr = match.group(2)!;
+      final nextNum = int.parse(numStr) + 1;
+      final paddedNumStr = nextNum.toString().padLeft(numStr.length, '0');
+      return '$prefix$paddedNumStr';
+    }
+    return '';
+  }
+
   Future<void> _onAddItem() async {
     final newItem = MovItem();
     final mode = _movMode;
@@ -509,19 +562,16 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     if (_items.isNotEmpty) {
       final lastItem = _items.last;
 
-      // 1) Producto anterior o productId = 0 en spareIn
       if (mode == MovMode.spareIn) {
         newItem.productId = 0;
       } else if (lastItem.productId != null) {
         newItem.productId = lastItem.productId;
       }
 
-      // 2) Repetir máquina anterior si aplica
       if (mode.hasMachine && lastItem.machineId != null) {
         newItem.machineId = lastItem.machineId;
       }
 
-      // 3) Repetir costo/precio anterior si el modo lo incluye
       if (mode.hasCost) {
         final lastCostStr = lastItem.costController.text.trim();
         if (lastCostStr.isNotEmpty) {
@@ -529,7 +579,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         }
       }
 
-      // 4) Lote y partida según el modo
       if (mode.isLotFreeText) {
         newItem.lotNumberController.text = lastItem.lotNumberController.text;
         final lastPackageStr = lastItem.packageNumberController.text.trim();
@@ -580,54 +629,14 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     });
   }
 
-  String _incrementPackageString(String text) {
-    final match = RegExp(r'^(.*?)(\d+)$').firstMatch(text.trim());
-    if (match != null) {
-      final prefix = match.group(1) ?? '';
-      final numStr = match.group(2)!;
-      final nextNum = int.parse(numStr) + 1;
-      final paddedNumStr = nextNum.toString().padLeft(numStr.length, '0');
-      return '$prefix$paddedNumStr';
-    }
-    return '';
-  }
-
-  // ── Enviar movimiento ───────────────────────────────────────────────
+  // ── Enviar actualización de movimiento ────────────────────────────────────
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_voucherTypeId == null) {
-      _showError('Selecciona el tipo de movimiento.');
-      return;
-    }
-    if (_warehouseId == null) {
-      _showError('Selecciona el almacén.');
-      return;
-    }
-
     final mode = _movMode;
-    if (mode == MovMode.unknown) {
-      _showError(
-        'La combinación de tipo de comprobante y almacén no es válida.',
-      );
-      return;
-    }
 
-    // Validaciones de cabecera solo cuando el tipo exige detalles
-    if (_withDetails) {
-      if (_employeeId == null) {
-        _showError('Selecciona el empleado.');
-        return;
-      }
-      if (_isIncome && _supplierId == null) {
-        _showError('Selecciona el proveedor.');
-        return;
-      }
-      if (_isEgress &&
-          _selectedVoucherType?.code == "TK" &&
-          _customerId == null) {
-        _showError('Selecciona el cliente.');
-        return;
-      }
+    if (_reasonUpdateController.text.trim().isEmpty) {
+      _showError('Ingresa el motivo de la actualización.');
+      return;
     }
 
     // Validar productos / repuestos según modo
@@ -648,70 +657,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       }
     }
 
-    // Validar duplicados de partidas/lotes según modo
-    if (mode.isLotFreeText) {
-      if (mode.hasPackage) {
-        final seen = <String>{};
-        for (int i = 0; i < _items.length; i++) {
-          final lot = _items[i].lotNumberController.text.trim().toLowerCase();
-          final pkg = _items[i].packageNumberController.text
-              .trim()
-              .toLowerCase();
-          if (pkg.isEmpty) {
-            _showError('Ingresa la partida en la fila ${i + 1}.');
-            return;
-          }
-          final key = '$lot|$pkg';
-          if (seen.contains(key)) {
-            _showError(
-              'El lote y partida de la fila ${i + 1} están duplicados.',
-            );
-            return;
-          }
-          seen.add(key);
-        }
-      } else {
-        for (int i = 0; i < _items.length; i++) {
-          final lot = _items[i].lotNumberController.text.trim();
-          if (lot.isEmpty) {
-            _showError('Ingresa el lote en la fila ${i + 1}.');
-            return;
-          }
-        }
-      }
-    } else if (mode.hasPackage) {
-      final seen = <String>{};
-      for (int i = 0; i < _items.length; i++) {
-        final pkgId = _items[i].packageId;
-        final lotId = _items[i].lotId;
-        if (lotId == null) {
-          _showError('Selecciona el lote en la fila ${i + 1}.');
-          return;
-        }
-        final key = '$lotId|${pkgId ?? 0}';
-        if (seen.contains(key)) {
-          _showError('El lote y partida de la fila ${i + 1} están duplicados.');
-          return;
-        }
-        seen.add(key);
-      }
-    } else if (mode.hasLot) {
-      for (int i = 0; i < _items.length; i++) {
-        if (_items[i].lotId == null) {
-          _showError('Selecciona el lote en la fila ${i + 1}.');
-          return;
-        }
-      }
-    }
-
-    // personId: proveedor en ingresos, cliente en egresos, null en traspasos
     final personId = _isIncome
         ? _supplierId
         : _isEgress
-        ? _customerId
-        : null;
+            ? _customerId
+            : null;
 
-    // Construir detalles mapeando según modo
     final details = _items.map((item) {
       final isSpareIn = mode == MovMode.spareIn;
       return {
@@ -724,11 +675,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             : _descriptionController.text.trim(),
         'productLotId': mode.isLotFreeText ? null : item.lotId,
         'productPackageId': mode.hasPackage && !mode.isLotFreeText
-            ? item.packageId
+            ? (item.packageId != null && item.packageId! > 0 ? item.packageId : null)
             : null,
-        'lotNumber': mode.isLotFreeText
-            ? item.lotNumberController.text.trim()
-            : null,
+        'lotNumber':
+            mode.isLotFreeText ? item.lotNumberController.text.trim() : null,
         'packageNumber': mode.hasPackage && mode.isLotFreeText
             ? item.packageNumberController.text.trim()
             : null,
@@ -739,48 +689,49 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
     final exchangeRate =
         double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
-        1.0;
+            1.0;
+
+    Map<String, dynamic>? generateProduct;
+    if (mode == MovMode.dyesOut) {
+      generateProduct = {
+        'productId': _finishProductId ?? 0,
+        'lotNumber': _lotProductController.text.trim(),
+        'quantity':
+            double.tryParse(
+              _amountProductController.text.replaceAll(',', '.'),
+            ) ??
+            0.0,
+      };
+    }
+
     setState(() => _isSubmitting = true);
     try {
-      int? nextNumber;
-      if (_nextNumber.toString() != _numberController.text) {
-        nextNumber = int.tryParse(_numberController.text);
-      } else {
-        nextNumber = null;
-      }
-      // generateProduct solo aplica para salida de Colores y Auxiliares (dyesOut)
-      Map<String, dynamic>? generateProduct;
-      if (mode == MovMode.dyesOut && _items.isNotEmpty) {
-        generateProduct = {
-          'productId': _finishProductId,
-          'lotNumber': _lotProductController.text,
-          'quantity': double.tryParse(_amountProductController.text) ?? 0.0,
-        };
-      }
-
-      await _movService.createMovement(
-        warehouseLocationId: _warehouseId!,
-        folder: _folderController.text,
+      await _movService.updateMovement(
+        id: widget.movementId,
         documentDate: _date,
-        employeeId: _employeeId,
-        number: nextNumber,
-        voucherTypeId: _voucherTypeId!,
-        exchangeRate: exchangeRate,
+        paymentTypeId: _paymentTypeId,
+        refMov: _refMovController.text.trim().isEmpty
+            ? null
+            : _refMovController.text.trim(),
+        creditDays: int.tryParse(_creditDaysController.text),
         reason: _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
-        paymentTypeId: _paymentTypeId,
-        creditDays: int.tryParse(_creditDaysController.text),
+        reasonUpdate: _reasonUpdateController.text.trim(),
+        exchangeRate: exchangeRate,
+        folder: _folderController.text.trim().isEmpty
+            ? null
+            : _folderController.text.trim(),
+        employeeId: _employeeId,
         personId: personId,
         details: details,
-        refMov: _refMovController.text,
         generateProduct: generateProduct,
       );
       if (mounted) {
         Navigator.of(context).pop(true);
       }
     } catch (e) {
-      if (mounted) _showError('Error al registrar: $e');
+      if (mounted) _showError('Error al actualizar: $e');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -792,7 +743,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // ── Helper: label por ID en una lista ─────────────────────────────────
   String _labelById(List<CofiDropdownItem> list, int? id) {
     if (id == null) return '';
     try {
@@ -802,31 +752,26 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     }
   }
 
-  // ── Construir DTO de preview ───────────────────────────────────────────
+  static const _paymentMethodMap = {1: 'CONTADO', 2: 'CREDITO'};
+
   Map<String, dynamic> _buildPreviewData() {
     final mode = _movMode;
 
-    // Persona: proveedor en ingresos, cliente en egresos
     final personLabel = _isIncome
         ? _labelById(_suppliers, _supplierId)
         : _isEgress
-        ? _labelById(_customers, _customerId)
-        : null;
+            ? _labelById(_customers, _customerId)
+            : null;
 
     final employeeLabel = _labelById(_employees, _employeeId);
 
-    // Number: siempre enviarlo (parseado o el nextNumber)
-    final number = int.tryParse(_numberController.text) ?? _nextNumber ?? 0;
-
     final exchangeRate =
         double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
-        1.0;
+            1.0;
 
-    // Detalles con labels en lugar de IDs
     final details = _items.map((item) {
       final isSpareIn = mode == MovMode.spareIn;
 
-      // Label del producto
       String productLabel;
       if (isSpareIn) {
         productLabel = item.sparePartName ?? '';
@@ -834,7 +779,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         productLabel = _labelById(_products, item.productId);
       }
 
-      // LotNumber: texto libre (rawMaterialIn/dyesIn) o label seleccionado
       String? lotNumber;
       if (mode.isLotFreeText) {
         lotNumber = item.lotNumberController.text.trim();
@@ -843,23 +787,18 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         lotNumber = item.lotNumber;
       }
 
-      // PackageNumber
       String? packageNumber;
       if (mode.hasPackage && mode.isLotFreeText) {
-        // Texto libre: leer del controller
         packageNumber = item.packageNumberController.text.trim();
         if (packageNumber.isEmpty) packageNumber = null;
       } else if (mode.hasPackage && !mode.isLotFreeText) {
-        // Dropdown: buscar el label por packageId en la lista del ítem
         packageNumber = _labelById(item.packages, item.packageId);
         if (packageNumber.isEmpty) {
-          // Fallback: si la lista ya no está cargada, usar el controller
           packageNumber = item.packageNumberController.text.trim();
         }
         if (packageNumber.isEmpty) packageNumber = null;
       }
 
-      // Machine label
       final machineLabel = mode.hasMachine
           ? _labelById(_machines, item.machineId)
           : null;
@@ -875,21 +814,24 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       };
     }).toList();
 
-    // generateProduct solo para dyesOut
     Map<String, dynamic>? generateProduct;
-    if (mode == MovMode.dyesOut && _items.isNotEmpty) {
+    if (mode == MovMode.dyesOut) {
       generateProduct = {
         'product': _labelById(_finishedProducts, _finishProductId),
-        'lotNumber': _lotProductController.text,
-        'quantity': double.tryParse(_amountProductController.text) ?? 0.0,
+        'lotNumber': _lotProductController.text.trim(),
+        'quantity':
+            double.tryParse(
+              _amountProductController.text.replaceAll(',', '.'),
+            ) ??
+            0.0,
       };
     }
 
     return {
-      'number': number,
-      'warehouseLocationId': _warehouseId ?? 0,
+      'number': widget.number,
+      'warehouseLocationId': _movement?.warehouseLocationId ?? 0,
       'documentDate': _date.toUtc().toIso8601String(),
-      'voucherTypeId': _voucherTypeId ?? 0,
+      'voucherTypeId': _movement?.voucherTypeId ?? 0,
       'exchangeRate': exchangeRate,
       'reason': _descriptionController.text.trim().isEmpty
           ? null
@@ -911,26 +853,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     };
   }
 
-  // ── Mapa de forma de pago (igual que en el servicio) ──────────────────
-  static const _paymentMethodMap = {1: 'CONTADO', 2: 'CREDITO'};
-
-  // ── Previsualización PDF ───────────────────────────────────────────────
   Future<void> _preview() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_voucherTypeId == null) {
-      _showError('Selecciona el tipo de movimiento.');
-      return;
-    }
-    if (_warehouseId == null) {
-      _showError('Selecciona el almacén.');
-      return;
-    }
-    if (_movMode == MovMode.unknown) {
-      _showError(
-        'La combinación de tipo de comprobante y almacén no es válida.',
-      );
-      return;
-    }
 
     setState(() => _isPreviewing = true);
     try {
@@ -939,7 +863,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       if (!mounted) return;
       await PdfFilterViewerDialog.show(
         context,
-        title: 'Vista previa del movimiento',
+        title: 'Vista previa de actualización',
         fileName: 'preview_movimiento.pdf',
         filterChild: const SizedBox.shrink(),
         onGeneratePdf: () async => bytes,
@@ -974,10 +898,15 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Generar movimiento'),
+            title: Text(
+              'Actualizar movimiento Nro ${widget.number} - ${widget.voucherType}',
+            ),
             actions: [
               OutlinedButton.icon(
-                onPressed: (_isSubmitting || _isPreviewing) ? null : _preview,
+                onPressed:
+                    (_isSubmitting || _isPreviewing || _isLoading)
+                        ? null
+                        : _preview,
                 icon: _isPreviewing
                     ? const SizedBox(
                         width: 16,
@@ -989,7 +918,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
-                onPressed: (_isSubmitting || _isPreviewing) ? null : _submit,
+                onPressed:
+                    (_isSubmitting || _isPreviewing || _isLoading)
+                        ? null
+                        : _submit,
                 icon: _isSubmitting
                     ? const SizedBox(
                         width: 18,
@@ -997,197 +929,181 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save_outlined, size: 18),
-                label: Text(_isSubmitting ? 'Registrando...' : 'Registrar'),
+                label: Text(_isSubmitting ? 'Actualizando...' : 'Actualizar'),
               ),
               const SizedBox(width: 12),
             ],
           ),
-          body: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // ── Cabecera ────────────────────────────────────────────────
-                SectionCard(
-                  title: 'Cabecera del movimiento',
-                  icon: Icons.receipt_long_outlined,
-                  child: MovHeaderForm(
-                    finishedProducts: _finishedProducts,
-                    folderController: _folderController,
-                    numberController: _numberController,
-                    exchangeRateController: _exchangeRateController,
-                    refMovController: _refMovController,
-                    descriptionController: _descriptionController,
-                    creditDaysController: _creditDaysController,
-                    lotController: _lotProductController,
-                    amountController: _amountProductController,
-                    date: _date,
-                    voucherTypeSelected: _selectedVoucherType,
-                    warehouseSelected: _selectedWarehouse,
-                    paymentTypeId: _paymentTypeId,
-                    isInitLoading: _isInitLoading,
-                    isLoadingWarehouse: _isLoadingWarehouses,
-                    warehouses: _warehouses,
-                    suppliers: _suppliers,
-                    customers: _customers,
-                    employees: _employees,
-                    paymentOptions: _paymentOptions,
-                    isIncome: _isIncome,
-                    isEgress: _isEgress,
-                    withDetails: _withDetails,
-                    onSelectDate: _selectDate,
-                    onVoucherTypeChanged: (v) {
-                      setState(() {
-                        _voucherTypeId = v?.id;
-                        _selectedVoucherType = v;
-                        _selectedWarehouse = null;
-                        _warehouseId = null;
-                      });
-                      _loadWarehouses();
-                      _getNextNumber();
-                    },
-                    onWarehouseChanged: (v) async {
-                      setState(() {
-                        _warehouseId = v?.id;
-                        _selectedWarehouse = v;
-                        for (final item in _items) {
-                          item.productId = null;
-                          item.sparePartName = null;
-                          item.lotId = null;
-                          item.lotNumber = null;
-                          item.packageId = null;
-                          item.machineId = null;
-                          item.lots = [];
-                          item.packages = [];
-                          item.availableStock = null;
-                          item.unitMeasure = null;
-                        }
-                      });
-                      await _getProductsWarehouse();
-                    },
-                    onSupplierChanged: (v) => setState(() => _supplierId = v),
-                    onCustomerChanged: (v) => setState(() => _customerId = v),
-                    onPaymentTypeChanged: (v) =>
-                        setState(() => _paymentTypeId = v),
-                    onEmployeeChanged: (v) => setState(() => _employeeId = v),
-                    voucherTypes: _voucherTypes,
-                    onProductChanged: (v) =>
-                        setState(() => _finishProductId = v),
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      // ── Cabecera ────────────────────────────────────────────────
+                      SectionCard(
+                        title: 'Cabecera del movimiento',
+                        icon: Icons.receipt_long_outlined,
+                        child: UpdateMovHeaderForm(
+                          number: widget.number,
+                          voucherTypeName:
+                              _voucherTypeModel?.name ?? widget.voucherType,
+                          voucherTypeCode: _voucherTypeModel?.code ?? '',
+                          warehouseName: _warehouseModel?.name ?? '',
+                          exchangeRateController: _exchangeRateController,
+                          descriptionController: _descriptionController,
+                          creditDaysController: _creditDaysController,
+                          refMovController: _refMovController,
+                          folderController: _folderController,
+                          reasonUpdateController: _reasonUpdateController,
+                          lotController: _lotProductController,
+                          amountController: _amountProductController,
+                          date: _date,
+                          paymentTypeId: _paymentTypeId,
+                          isInitLoading: _isLoading,
+                          suppliers: _suppliers,
+                          customers: _customers,
+                          employees: _employees,
+                          paymentOptions: _paymentOptions,
+                          finishedProducts: _finishedProducts,
+                          supplierId: _supplierId,
+                          customerId: _customerId,
+                          employeeId: _employeeId,
+                          finishProductId: _finishProductId,
+                          isIncome: _isIncome,
+                          isEgress: _isEgress,
+                          withDetails: _withDetails,
+                          showGenerateProduct: _movMode == MovMode.dyesOut,
+                          onSelectDate: _selectDate,
+                          onSupplierChanged: (v) =>
+                              setState(() => _supplierId = v),
+                          onCustomerChanged: (v) =>
+                              setState(() => _customerId = v),
+                          onPaymentTypeChanged: (v) =>
+                              setState(() => _paymentTypeId = v),
+                          onEmployeeChanged: (v) =>
+                              setState(() => _employeeId = v),
+                          onProductChanged: (v) =>
+                              setState(() => _finishProductId = v),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // ── Ítems ────────────────────────────────────────────────────
+                      UpdateMovItemsTable(
+                        movMode: _movMode,
+                        voucherTypeSelection: _voucherTypeModel,
+                        warehouseSelection: _warehouseModel,
+                        items: _items,
+                        products: _products,
+                        machines: _machines,
+                        spareParts: _spareParts,
+                        isInitLoading: _isLoading,
+                        warehouseId: _warehouseModel?.id,
+                        onAddItem: _onAddItem,
+                        onRemoveItem: (idx) => setState(() {
+                          _items[idx].dispose();
+                          _items.removeAt(idx);
+                        }),
+                        onProductChanged: (idx, v) async {
+                          setState(() {
+                            final item = _items[idx];
+                            item.productId = v;
+                            item.sparePartName = null;
+                            item.unitMeasure = null;
+                            item.lotId = null;
+                            item.lotNumber = null;
+                            item.packageId = null;
+                            item.packages = [];
+                            item.availableStock = null;
+                          });
+                          if (v != null) {
+                            await _loadLots(idx);
+                            await _loadStockForItem(idx);
+                            await _loadUnitMeasureForItem(idx);
+                          }
+                        },
+                        onSparePartChanged: (idx, v) {
+                          setState(() {
+                            _items[idx].sparePartName = v;
+                            _items[idx].productId = 0;
+                          });
+                        },
+                        onMachineChanged: (idx, v) {
+                          setState(() {
+                            _items[idx].machineId = v;
+                          });
+                        },
+                        onLotChanged: (idx, v, label) async {
+                          setState(() {
+                            final item = _items[idx];
+                            item.lotId = v;
+                            item.lotNumber = label;
+                            item.packageId = null;
+                            item.packages = [];
+                            item.availableStock = null;
+                          });
+                          if (v != null) {
+                            await _loadPackages(idx);
+                            if (_movMode.hasPackage &&
+                                _items[idx].packages.isNotEmpty) {
+                              final firstPkgId = _items[idx].packages.first.id;
+                              setState(() {
+                                _items[idx].packageId = firstPkgId;
+                              });
+                            }
+                            await _loadStockForItem(idx);
+                            await _loadLotCostForItem(idx);
+                          }
+                        },
+                        onPackageChanged: (idx, v) async {
+                          setState(() {
+                            _items[idx].packageId = v;
+                            _items[idx].availableStock = null;
+                          });
+                          if (v != null) {
+                            await _loadStockForItem(idx);
+                          }
+                        },
+                        onLotPackageSelected: (idx, pkg) async {
+                          final item = _items[idx];
+                          final pkgId =
+                              pkg.packageId > 0 ? pkg.packageId : null;
+
+                          setState(() {
+                            item.lotId = pkg.lotId;
+                            item.lotNumber = pkg.lotNumber;
+                            item.packageId = pkgId;
+                            item.packageNumberController.text =
+                                pkg.packageNumber;
+                            item.availableStock = pkg.stock;
+                            final stockStr =
+                                pkg.stock == pkg.stock.truncateToDouble()
+                                    ? pkg.stock.toInt().toString()
+                                    : pkg.stock.toString();
+                            if (item.quantityController.text.trim().isEmpty ||
+                                item.quantity > pkg.stock) {
+                              item.quantityController.text = stockStr;
+                            }
+                          });
+
+                          if (_movMode.hasPackage && !_movMode.usesDialog) {
+                            await _loadPackages(idx);
+                          }
+
+                          if (mounted) {
+                            await _loadStockForItem(idx);
+                            await _loadLotCostForItem(idx);
+                          }
+                        },
+                        onLoadLots: _loadLots,
+                        onLoadPackages: _loadPackages,
+                        onItemChanged: () => setState(() {}),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // ── Ítems ────────────────────────────────────────────────────
-                MovItemsTable(
-                  movMode: _movMode,
-                  voucherTypeSelection: _selectedVoucherType,
-                  warehouseSelection: _selectedWarehouse,
-                  items: _items,
-                  products: _products,
-                  machines: _machines,
-                  spareParts: _spareParts,
-                  isInitLoading: _isInitLoading,
-                  warehouseId: _warehouseId,
-                  onAddItem: _onAddItem,
-                  onRemoveItem: (idx) => setState(() {
-                    _items[idx].dispose();
-                    _items.removeAt(idx);
-                  }),
-                  onProductChanged: (idx, v) async {
-                    setState(() {
-                      final item = _items[idx];
-                      item.productId = v;
-                      item.sparePartName = null;
-                      item.unitMeasure = null;
-                      item.lotId = null;
-                      item.lotNumber = null;
-                      item.packageId = null;
-                      item.packages = [];
-                      item.availableStock = null;
-                    });
-                    if (v != null) {
-                      await _loadLots(idx);
-                      await _loadStockForItem(idx);
-                      await _loadUnitMeasureForItem(idx);
-                    }
-                  },
-                  onSparePartChanged: (idx, v) {
-                    setState(() {
-                      _items[idx].sparePartName = v;
-                      _items[idx].productId = 0;
-                    });
-                  },
-                  onMachineChanged: (idx, v) {
-                    setState(() {
-                      _items[idx].machineId = v;
-                    });
-                  },
-                  onLotChanged: (idx, v, label) async {
-                    setState(() {
-                      final item = _items[idx];
-                      item.lotId = v;
-                      item.lotNumber = label;
-                      item.packageId = null;
-                      item.packages = [];
-                      item.availableStock = null;
-                    });
-                    if (v != null) {
-                      await _loadPackages(idx);
-                      if (_movMode.hasPackage &&
-                          _items[idx].packages.isNotEmpty) {
-                        final firstPkgId = _items[idx].packages.first.id;
-                        setState(() {
-                          _items[idx].packageId = firstPkgId;
-                        });
-                      }
-                      await _loadStockForItem(idx);
-                      await _loadLotCostForItem(idx);
-                    }
-                  },
-                  onPackageChanged: (idx, v) async {
-                    setState(() {
-                      _items[idx].packageId = v;
-                      _items[idx].availableStock = null;
-                    });
-                    if (v != null) {
-                      await _loadStockForItem(idx);
-                    }
-                  },
-                  onLotPackageSelected: (idx, pkg) async {
-                    final item = _items[idx];
-                    final pkgId = pkg.packageId > 0 ? pkg.packageId : null;
-
-                    setState(() {
-                      item.lotId = pkg.lotId;
-                      item.lotNumber = pkg.lotNumber;
-                      item.packageId = pkgId;
-                      item.packageNumberController.text = pkg.packageNumber;
-                      item.availableStock = pkg.stock;
-                      final stockStr = pkg.stock == pkg.stock.truncateToDouble()
-                          ? pkg.stock.toInt().toString()
-                          : pkg.stock.toString();
-                      if (item.quantityController.text.trim().isEmpty ||
-                          item.quantity > pkg.stock) {
-                        item.quantityController.text = stockStr;
-                      }
-                    });
-
-                    if (_movMode.hasPackage && !_movMode.usesDialog) {
-                      await _loadPackages(idx);
-                    }
-
-                    if (mounted) {
-                      await _loadStockForItem(idx);
-                      await _loadLotCostForItem(idx);
-                    }
-                  },
-                  onLoadLots: _loadLots,
-                  onLoadPackages: _loadPackages,
-                  onItemChanged: () => setState(() {}),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
