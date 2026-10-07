@@ -30,7 +30,6 @@ class MovItemsTable extends StatelessWidget {
   /// ya que en actualización los lotes ya existen en base de datos.
   final bool isUpdateMode;
 
-  // Callbacks de mutación de ítems
   final VoidCallback onAddItem;
   final void Function(int idx) onRemoveItem;
   final void Function(int idx, int? value) onProductChanged;
@@ -42,6 +41,9 @@ class MovItemsTable extends StatelessWidget {
   final void Function(int idx) onLoadLots;
   final void Function(int idx) onLoadPackages;
   final VoidCallback onItemChanged;
+  /// Callback para abrir el dialog de inserción masiva por rango de partidas.
+  /// Solo se muestra cuando [movMode.hasPackage] es true.
+  final VoidCallback? onBulkInsert;
 
   const MovItemsTable({
     super.key,
@@ -66,6 +68,7 @@ class MovItemsTable extends StatelessWidget {
     this.voucherTypeSelection,
     this.warehouseSelection,
     this.isUpdateMode = false,
+    this.onBulkInsert,
   });
 
   double get _grandTotal => items.fold(0, (sum, item) => sum + item.total);
@@ -111,6 +114,12 @@ class MovItemsTable extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
+                if (movMode.hasPackage && onBulkInsert != null)
+                  TextButton.icon(
+                    onPressed: onBulkInsert,
+                    icon: const Icon(Icons.playlist_add, size: 18),
+                    label: const Text('Insertar rango'),
+                  ),
                 TextButton.icon(
                   onPressed: onAddItem,
                   icon: const Icon(Icons.add, size: 18),

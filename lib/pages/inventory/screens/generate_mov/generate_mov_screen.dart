@@ -8,6 +8,7 @@ import 'package:cofigril_app/models/mov_item_model.dart';
 import './generate_mov_header.dart';
 import './generate_mov_items_table.dart';
 import './generate_mov_widgets.dart';
+import './bulk_package_insert_dialog.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/business/supplier_service.dart';
@@ -388,19 +389,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       _hasDraft = true;
     });
 
-    // Cargar U.M., lotes, bultos y stock para cada ítem restaurado
-    for (int i = 0; i < _items.length; i++) {
-      final item = _items[i];
-      if (item.productId != null && item.productId! > 0) {
-        await _loadUnitMeasureForItem(i);
-        await _loadLots(i);
-        if (item.lotId != null) {
-          await _loadPackages(i);
-        }
-        await _loadStockForItem(i);
-        await _loadLotCostForItem(i);
-      }
-    }
+    // Cargar U.M., lotes, bultos y stock de forma masiva (paralela)
+    await _batchLoadDataForItems(_items);
 
     // Mostrar snackbar informativo
     if (mounted) {
@@ -418,6 +408,201 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         ),
       );
     }
+  }
+
+  /// Carga U.M., lotes, bultos y stock para una lista de ítems de forma masiva (paralela)
+  Future<void> _batchLoadDataForItems(List<MovItem> items) async {
+    if (items.isEmpty) return;
+    final mode = _movMode;
+
+    // 1) productIds únicos
+    final uniqueProductIds = items
+        .map((i) => i.productId)
+        .whereType<int>()
+        .where((id) => id > 0)
+        .toSet();
+
+    if (uniqueProductIds.isEmpty) return;
+
+    // 2) Cargar en paralelo U.M., Lotes y FlatPackages por producto
+    final Map<int, String?> unitMeasures = {};
+    final Map<int, List<CofiDropdownItem>> lotsByProduct = {};
+    final Map<int, List<LotPackageModel>> flatPackagesByProduct = {};
+
+    await Future.wait(
+      uniqueProductIds.map((pid) async {
+        try {
+          final um = await _productService.getUnitMeasureByProduct(pid);
+          unitMeasures[pid] = um;
+        } catch (_) {}
+
+        try {
+          if (mode == MovMode.finishedProductOut ||
+              mode == MovMode.finishedProductSale ||
+              mode == MovMode.rawMaterialOut) {
+            final flatList = await _getFlatLotPackagesForProduct(pid);
+            flatPackagesByProduct[pid] = flatList;
+            final mapLots = <int, CofiDropdownItem>{};
+            for (final p in flatList) {
+              if (!mapLots.containsKey(p.lotId)) {
+                mapLots[p.lotId] = CofiDropdownItem(
+                  id: p.lotId,
+                  label: p.lotNumber,
+                );
+              }
+            }
+            lotsByProduct[pid] = mapLots.values.toList();
+          } else if (mode == MovMode.dyesIn || mode == MovMode.dyesOut) {
+            final lots = await _lotService.getListByProduct(pid);
+            lotsByProduct[pid] = lots;
+          }
+        } catch (_) {}
+      }),
+    );
+
+    // 3) Stock & costo por packageId / lotId / productId (si limitStock)
+    final Map<int, double> stockByPackage = {};
+    final Map<int, double> stockByLot = {};
+    final Map<int, double> stockByProduct = {};
+    final Map<int, double> costByLot = {};
+
+    if (mode.limitStock && !mode.isLotFreeText) {
+      final uniquePackageIds = items
+          .map((i) => i.packageId)
+          .whereType<int>()
+          .where((id) => id > 0)
+          .toSet();
+      final uniqueLotIds = items
+          .map((i) => i.lotId)
+          .whereType<int>()
+          .where((id) => id > 0)
+          .toSet();
+
+      await Future.wait([
+        ...uniquePackageIds.map((pkgId) async {
+          try {
+            final st = await _lotService.getProductPackageStock(pkgId);
+            stockByPackage[pkgId] = st;
+          } catch (_) {}
+        }),
+        ...uniqueLotIds.map((lotId) async {
+          try {
+            final st = await _lotService.getProductLotStock(lotId);
+            stockByLot[lotId] = st;
+          } catch (_) {}
+          if (mode == MovMode.dyesOut) {
+            try {
+              final c = await _lotService.getProductLotCost(lotId);
+              costByLot[lotId] = c;
+            } catch (_) {}
+          }
+        }),
+        ...uniqueProductIds.map((pid) async {
+          try {
+            final st = await _productService.getStock(pid);
+            stockByProduct[pid] = st;
+          } catch (_) {}
+        }),
+      ]);
+    }
+
+    if (!mounted) return;
+
+    // 4) Aplicar todo en un solo setState()
+    setState(() {
+      for (final item in items) {
+        final pid = item.productId;
+        if (pid == null || pid <= 0) continue;
+
+        // U.M.
+        if (unitMeasures.containsKey(pid)) {
+          item.unitMeasure = unitMeasures[pid];
+        }
+
+        // Lotes
+        if (lotsByProduct.containsKey(pid)) {
+          item.lots = lotsByProduct[pid]!;
+        }
+
+        // Packages
+        if (flatPackagesByProduct.containsKey(pid) && item.lotId != null) {
+          final lotPkgs = flatPackagesByProduct[pid]!
+              .where((p) => p.lotId == item.lotId)
+              .map(
+                (p) => CofiDropdownItem(
+                  id: p.packageId,
+                  label: p.packageNumber,
+                ),
+              )
+              .toList();
+          item.packages = lotPkgs;
+        }
+
+        // Stock disponible y descuento por uso en filas anteriores
+        if (mode.limitStock && !mode.isLotFreeText) {
+          double baseStock = 0.0;
+          if (mode.hasPackage &&
+              item.packageId != null &&
+              item.packageId! > 0) {
+            baseStock =
+                stockByPackage[item.packageId] ?? item.availableStock ?? 0.0;
+          } else if (mode.hasLot && item.lotId != null && item.lotId! > 0) {
+            baseStock = stockByLot[item.lotId] ?? item.availableStock ?? 0.0;
+          } else {
+            baseStock = stockByProduct[pid] ?? item.availableStock ?? 0.0;
+          }
+
+          // Descontar lo usado en otras filas anteriores
+          double usedBefore = 0.0;
+          for (final prevItem in items) {
+            if (prevItem == item) break;
+            bool matches = false;
+            if (mode.hasPackage &&
+                item.packageId != null &&
+                item.packageId! > 0) {
+              matches = prevItem.packageId == item.packageId;
+            } else if (item.lotId != null && item.lotId! > 0) {
+              matches =
+                  prevItem.lotId == item.lotId &&
+                  (prevItem.packageId == null || prevItem.packageId == 0);
+            } else {
+              matches = prevItem.productId == item.productId;
+            }
+            if (matches) {
+              usedBefore +=
+                  double.tryParse(
+                    prevItem.quantityController.text.replaceAll(',', '.'),
+                  ) ??
+                  prevItem.quantity;
+            }
+          }
+
+          final liveStock = (baseStock - usedBefore).clamp(
+            0.0,
+            double.infinity,
+          );
+          item.availableStock = liveStock;
+          final stockStr = liveStock == liveStock.truncateToDouble()
+              ? liveStock.toInt().toString()
+              : liveStock.toString();
+          if (item.quantityController.text.trim().isEmpty) {
+            item.quantityController.text = stockStr;
+          } else if (item.quantity > liveStock) {
+            item.quantityController.text = stockStr;
+          }
+        }
+
+        // Costo del lote
+        if (mode == MovMode.dyesOut &&
+            item.lotId != null &&
+            costByLot.containsKey(item.lotId)) {
+          final cost = costByLot[item.lotId]!;
+          item.costController.text = cost == cost.truncateToDouble()
+              ? cost.toInt().toString()
+              : cost.toString();
+        }
+      }
+    });
   }
 
   /// Muestra confirmación y limpia el formulario + el borrador guardado.
@@ -929,6 +1114,60 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       return '$prefix$paddedNumStr';
     }
     return '';
+  }
+
+  // ── Inserción masiva por rango de partidas ──────────────────────────────────
+  Future<void> _onBulkInsert() async {
+    final result = await BulkPackageInsertDialog.show(
+      context,
+      movMode: _movMode,
+      products: _products,
+      productService: _productService,
+    );
+    if (result == null || !mounted) return;
+
+    // 1) Agregar todos los ítems de una sola vez (un único setState → un rebuild)
+    setState(() {
+      _items.addAll(result.items);
+    });
+
+    // 2) Obtener los productIds únicos de los ítems recién insertados
+    final uniqueProductIds = result.items
+        .map((i) => i.productId)
+        .whereType<int>()
+        .where((id) => id > 0)
+        .toSet();
+
+    if (uniqueProductIds.isEmpty) {
+      _scheduleDraftSave();
+      return;
+    }
+
+    // 3) Cargar la unidad de medida UNA VEZ por productId en paralelo
+    final Map<int, String?> unitMeasureByProduct = {};
+    await Future.wait(
+      uniqueProductIds.map((productId) async {
+        try {
+          final um = await _productService.getUnitMeasureByProduct(productId);
+          unitMeasureByProduct[productId] = um;
+        } catch (_) {}
+      }),
+    );
+
+    // 4) Aplicar la unidad de medida a todos los ítems en un solo setState
+    //    Para egreso (limitStock=true) el stock ya viene del dialog → no rellamar API.
+    if (mounted) {
+      setState(() {
+        for (final item in result.items) {
+          final pid = item.productId;
+          if (pid != null && unitMeasureByProduct.containsKey(pid)) {
+            item.unitMeasure = unitMeasureByProduct[pid];
+          }
+        }
+      });
+    }
+
+    _scheduleDraftSave();
   }
 
   // ── Enviar movimiento ───────────────────────────────────────────────
@@ -1598,6 +1837,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                     setState(() {});
                     _scheduleDraftSave();
                   },
+                  onBulkInsert: _movMode.hasPackage ? _onBulkInsert : null,
                 ),
               ],
             ),
