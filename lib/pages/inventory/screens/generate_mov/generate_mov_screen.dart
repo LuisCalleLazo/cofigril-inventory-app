@@ -743,6 +743,61 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     } catch (_) {}
   }
 
+  /// Cuando se elimina el ítem en [idx], los ítems del mismo lote con
+  /// una partida mayor "suben" (retroceden) en 1:
+  ///   • Modo texto libre → decrementa el número de texto de packageNumberController.
+  ///   • Modo dropdown   → mueve al packageId anterior en la lista packages del ítem.
+  void _shiftPackagesAfterRemoval(int idx) {
+    final mode = _movMode;
+    if (!mode.hasPackage) return;
+
+    final removed = _items[idx];
+
+    if (mode.isLotFreeText) {
+      // ── Modo ingreso (texto libre) ───────────────────────────────────────
+      final removedLot = removed.lotNumberController.text.trim().toLowerCase();
+      final removedPkg =
+          int.tryParse(removed.packageNumberController.text.trim());
+      if (removedPkg == null) return;
+
+      for (int i = 0; i < _items.length; i++) {
+        if (i == idx) continue;
+        final item = _items[i];
+        final sameLot =
+            item.lotNumberController.text.trim().toLowerCase() == removedLot;
+        if (!sameLot) continue;
+        final pkg = int.tryParse(item.packageNumberController.text.trim());
+        if (pkg != null && pkg > removedPkg) {
+          item.packageNumberController.text = '${pkg - 1}';
+        }
+      }
+    } else {
+      // ── Modo dropdown (rawMaterialOut / finishedProductSale TK) ──────────
+      final removedLotId = removed.lotId;
+      final removedPkgId = removed.packageId;
+      if (removedLotId == null || removedPkgId == null) return;
+
+      // Tomamos la lista de packages del ítem eliminado como referencia de orden
+      final packagesList = removed.packages;
+      final removedPkgIndex =
+          packagesList.indexWhere((p) => p.id == removedPkgId);
+      if (removedPkgIndex < 0) return;
+
+      for (int i = 0; i < _items.length; i++) {
+        if (i == idx) continue;
+        final item = _items[i];
+        if (item.lotId != removedLotId) continue;
+        final pkgIndex = packagesList.indexWhere((p) => p.id == item.packageId);
+        if (pkgIndex > removedPkgIndex) {
+          // Retrocede al packageId anterior en la lista
+          final prevPkg = packagesList[pkgIndex - 1];
+          item.packageId = prevPkg.id as int?;
+          item.packageNumberController.text = prevPkg.label;
+        }
+      }
+    }
+  }
+
   /// Auto-avanza al siguiente bulto del mismo lote, o al siguiente lote si ya no quedan bultos.
   void _autoAdvancePackageAndLot(
     MovItem lastItem,
@@ -1437,6 +1492,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                   onAddItem: _onAddItem,
                   onRemoveItem: (idx) {
                     setState(() {
+                      _shiftPackagesAfterRemoval(idx);
                       _items[idx].dispose();
                       _items.removeAt(idx);
                     });
