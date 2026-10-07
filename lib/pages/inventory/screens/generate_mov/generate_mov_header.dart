@@ -27,6 +27,10 @@ class MovHeaderForm extends StatefulWidget {
   // Estado de la cabecera
   final DateTime date;
   final int? paymentTypeId;
+  final int? supplierId;
+  final int? customerId;
+  final int? employeeId;
+  final int? finishProductId;
   final bool isInitLoading;
   final VoucherTypeModel? voucherTypeSelected;
   final WarehouseLocationsListModel? warehouseSelected;
@@ -69,6 +73,10 @@ class MovHeaderForm extends StatefulWidget {
     required this.folderController,
     required this.date,
     required this.paymentTypeId,
+    this.supplierId,
+    this.customerId,
+    this.employeeId,
+    this.finishProductId,
     required this.isInitLoading,
     required this.voucherTypes,
     required this.warehouses,
@@ -261,6 +269,17 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
                   : "SALIDA",
             ),
             label: 'Tipo de movimiento *',
+            initialValue: widget.voucherTypeSelected == null
+                ? null
+                : CofiObjectDropdownItem.fromObject<VoucherTypeModel>(
+                    widget.voucherTypeSelected!,
+                    idSelector: (p) => p.id,
+                    labelSelector: (p) => "${p.code} - ${p.name}",
+                    subtitleSelector: (p) =>
+                        p.voucherCategory == VoucherCategoryEnum.income
+                        ? "INGRESO"
+                        : "SALIDA",
+                  ),
             isLoading: widget.isInitLoading,
             onChanged: (item) => widget.onVoucherTypeChanged(item?.object),
           ),
@@ -366,6 +385,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
             items: widget.employees,
             label: 'Empleado',
             prefixIcon: Icons.store_mall_directory,
+            initialValue: widget.employeeId,
             onChanged: widget.onEmployeeChanged,
           ),
         ),
@@ -379,6 +399,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
               items: widget.suppliers,
               label: 'Proveedor',
               prefixIcon: Icons.store_outlined,
+              initialValue: widget.supplierId,
               onChanged: widget.onSupplierChanged,
             ),
           ),
@@ -391,6 +412,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
               items: widget.customers,
               label: 'Cliente',
               prefixIcon: Icons.person_outline,
+              initialValue: widget.customerId,
               onChanged: widget.onCustomerChanged,
             ),
           ),
@@ -411,6 +433,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
               items: widget.paymentOptions,
               label: 'Forma de pago',
               prefixIcon: Icons.payments_outlined,
+              initialValue: widget.paymentTypeId,
               onChanged: widget.onPaymentTypeChanged,
             ),
           ),
@@ -454,6 +477,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
             items: widget.finishedProducts,
             label: 'PRODUCTO TERMINADO *',
             prefixIcon: Icons.inventory_2_outlined,
+            initialValue: widget.finishProductId,
             onChanged: widget.onProductChanged,
           ),
         ),

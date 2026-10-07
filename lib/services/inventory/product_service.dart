@@ -179,19 +179,35 @@ class ProductService {
       },
     );
   }
-  
+
   Future<double> getStock(int productId) {
     return _baseService.get<double>(
       endpoint: 'product/stock/$productId',
       fromJson: (json) => (json as num).toDouble(),
     );
   }
-  
+
   Future<List<String>> getSpareParts() async {
     return await _baseService.get<List<String>>(
       endpoint: 'product/spare-parts',
       fromJson: (json) {
         return (json as List).map((e) => e.toString()).toList();
+      },
+    );
+  }
+
+  Future<Uint8List> getBalanceProducts({
+    DateTime? startDate,
+    DateTime? endDate,
+    List<int>? warehousesId,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'product/balance/pdf',
+      queryParams: {
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        if (warehousesId != null && warehousesId.isNotEmpty)
+          'warehousesId': warehousesId,
       },
     );
   }

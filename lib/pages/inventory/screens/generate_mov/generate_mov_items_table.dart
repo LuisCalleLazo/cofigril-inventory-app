@@ -25,6 +25,11 @@ class MovItemsTable extends StatelessWidget {
   final WarehouseLocationsListModel? warehouseSelection;
   final int? warehouseId;
 
+  /// Si es `true`, los modos de ingreso (como `rawMaterialIn`) que normalmente
+  /// usan texto libre para lote/partida, pasan a usar selector (dropdown/dialog),
+  /// ya que en actualización los lotes ya existen en base de datos.
+  final bool isUpdateMode;
+
   // Callbacks de mutación de ítems
   final VoidCallback onAddItem;
   final void Function(int idx) onRemoveItem;
@@ -60,6 +65,7 @@ class MovItemsTable extends StatelessWidget {
     required this.onItemChanged,
     this.voucherTypeSelection,
     this.warehouseSelection,
+    this.isUpdateMode = false,
   });
 
   double get _grandTotal => items.fold(0, (sum, item) => sum + item.total);
@@ -195,7 +201,7 @@ class MovItemsTable extends StatelessWidget {
 
   // ── Helpers: selector de producto / repuesto ─────────────────────────────
   Widget _buildProductField(BuildContext context, int idx, MovItem item) {
-    if (movMode == MovMode.spareIn) {
+    if (movMode == MovMode.spareIn && !isUpdateMode) {
       return CofiDropdownTextInput(
         suggestions: spareParts,
         label: 'Repuesto',
@@ -238,7 +244,11 @@ class MovItemsTable extends StatelessWidget {
   }
 
   Widget _buildLotField(BuildContext context, int idx, MovItem item) {
-    if (movMode.isLotFreeText) {
+    // En modo actualización, rawMaterialIn usa dropdown en lugar de texto libre
+    // porque el lote ya existe en BD y debe seleccionarse.
+    final treatAsDropdown = isUpdateMode && movMode == MovMode.rawMaterialIn;
+
+    if (movMode.isLotFreeText && !treatAsDropdown) {
       return CofiTextInput(
         controller: item.lotNumberController,
         labelText: 'Lote',
@@ -250,7 +260,10 @@ class MovItemsTable extends StatelessWidget {
                 ? CofiValidators.required(v)
                 : null,
       );
-    } else if (movMode.usesDialog) {
+    } else if (movMode.usesDialog || treatAsDropdown) {
+      // usesDialog (rawMaterialOut, finishedProductSale) → dialog
+      // treatAsDropdown (rawMaterialIn en update) → también usa dialog para
+      // seleccionar el lote existente con su partida.
       return CofiTextInput(
         controller: TextEditingController(text: item.lotNumber ?? ''),
         labelText: 'Lote',
@@ -283,7 +296,10 @@ class MovItemsTable extends StatelessWidget {
   Widget _buildPackageField(BuildContext context, int idx, MovItem item) {
     final packageLabel =
         movMode.packageLabelIsPartida ? 'Partida' : 'Bulto / Partida';
-    if (movMode.isLotFreeText) {
+    // En modo actualización, rawMaterialIn pasa de texto libre a dialog/readonly
+    final treatAsDropdown = isUpdateMode && movMode == MovMode.rawMaterialIn;
+
+    if (movMode.isLotFreeText && !treatAsDropdown) {
       return CofiTextInput(
         controller: item.packageNumberController,
         labelText: packageLabel,
@@ -295,7 +311,7 @@ class MovItemsTable extends StatelessWidget {
                 ? CofiValidators.required(v)
                 : null,
       );
-    } else if (movMode.usesDialog) {
+    } else if (movMode.usesDialog || treatAsDropdown) {
       return CofiTextInput(
         controller: item.packageNumberController,
         labelText: packageLabel,

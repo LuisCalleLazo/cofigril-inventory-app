@@ -90,6 +90,12 @@ class _CofiDropdownTextInputState extends FormFieldState<String> {
   @override
   void didUpdateWidget(covariant CofiDropdownTextInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != oldWidget.initialValue) {
+      _isSelecting = true;
+      _searchController.text = widget.initialValue ?? '';
+      didChange(widget.initialValue);
+      _isSelecting = false;
+    }
     if (widget.suggestions != oldWidget.suggestions) {
       _updateSuggestions(_searchController.text);
     }

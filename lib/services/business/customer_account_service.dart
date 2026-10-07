@@ -117,4 +117,8 @@ class CustomerAccountService {
       },
     );
   }
+
+  Future<Uint8List> getAccountBalancePdf() {
+    return _baseService.getPdf(endpoint: 'customer-account/balance/pdf');
+  }
 }

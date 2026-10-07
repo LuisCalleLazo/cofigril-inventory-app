@@ -72,28 +72,45 @@ class _CofiObjectDropdownInputState<T> extends CofiObjectDropdownStateBase<T> {
   void didUpdateWidget(CofiObjectDropdownInput<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.initialValue != oldWidget.initialValue) {
+    final initialValueChanged = widget.initialValue != oldWidget.initialValue;
+    final itemsChanged = widget.items != oldWidget.items;
+    final loadingChanged = oldWidget.isLoading != widget.isLoading;
+
+    if (initialValueChanged || itemsChanged || loadingChanged) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
-        _isUpdatingFromOutside = true;
-        didChange(widget.initialValue);
+        if (initialValueChanged || (value == null && widget.initialValue != null)) {
+          setValue(widget.initialValue);
+        }
         _syncSearchTextFromValue();
-        _isUpdatingFromOutside = false;
       });
     }
   }
 
   void _syncSearchTextFromValue() {
-    if (_isUpdatingFromOutside) return;
-
     if (value != null) {
+      try {
+        final current = widget.items.firstWhere((item) => item.id == value!.id);
+        final text = getLabel(current);
+        if (searchController.text != text) {
+          _isUpdatingFromOutside = true;
+          searchController.text = text;
+          _isUpdatingFromOutside = false;
+        }
+        return;
+      } catch (_) {}
+
       final text = getLabel(value!);
       if (searchController.text != text) {
+        _isUpdatingFromOutside = true;
         searchController.text = text;
+        _isUpdatingFromOutside = false;
       }
     } else if (searchController.text.isNotEmpty && !focusNode.hasFocus) {
+      _isUpdatingFromOutside = true;
       searchController.clear();
+      _isUpdatingFromOutside = false;
     }
   }
 

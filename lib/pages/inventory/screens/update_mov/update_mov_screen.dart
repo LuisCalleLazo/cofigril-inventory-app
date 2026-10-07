@@ -262,6 +262,16 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         final item = MovItem();
         item.productId = d.productId == 0 ? null : d.productId;
         item.sparePartName = d.productId == 0 ? d.description : null;
+        if (item.productId == null &&
+            item.sparePartName != null &&
+            item.sparePartName!.isNotEmpty) {
+          final matched = _products
+              .where((p) => p.label.toLowerCase() == item.sparePartName!.toLowerCase())
+              .firstOrNull;
+          if (matched != null) {
+            item.productId = matched.id;
+          }
+        }
         item.lotId = d.productLotId;
         item.lotNumber = d.lotNumber;
         item.packageId = d.productPackageId;
@@ -562,9 +572,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     if (_items.isNotEmpty) {
       final lastItem = _items.last;
 
-      if (mode == MovMode.spareIn) {
-        newItem.productId = 0;
-      } else if (lastItem.productId != null) {
+      if (lastItem.productId != null) {
         newItem.productId = lastItem.productId;
       }
 
@@ -603,8 +611,6 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
           newItem.lotNumber = lastItem.lotNumber;
         }
       }
-    } else if (mode == MovMode.spareIn) {
-      newItem.productId = 0;
     }
 
     setState(() {
@@ -640,20 +646,14 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     }
 
     // Validar productos / repuestos según modo
-    if (mode == MovMode.spareIn) {
-      for (int i = 0; i < _items.length; i++) {
-        final name = _items[i].sparePartName?.trim() ?? '';
-        if (name.isEmpty) {
-          _showError('Ingresa o selecciona el repuesto en la fila ${i + 1}.');
-          return;
-        }
-      }
-    } else {
-      for (int i = 0; i < _items.length; i++) {
-        if (_items[i].productId == null || _items[i].productId == 0) {
-          _showError('Selecciona el producto en la fila ${i + 1}.');
-          return;
-        }
+    for (int i = 0; i < _items.length; i++) {
+      final item = _items[i];
+      final hasProduct = item.productId != null && item.productId! > 0;
+      final hasSpareName =
+          item.sparePartName != null && item.sparePartName!.trim().isNotEmpty;
+      if (!hasProduct && !hasSpareName) {
+        _showError('Selecciona el producto en la fila ${i + 1}.');
+        return;
       }
     }
 
@@ -665,9 +665,14 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
 
     final details = _items.map((item) {
       final isSpareIn = mode == MovMode.spareIn;
+      final prodId = item.productId ?? 0;
+      final spareName = isSpareIn
+          ? (item.sparePartName ??
+              (prodId > 0 ? _labelById(_products, prodId) : null))
+          : null;
       return {
-        'productId': isSpareIn ? 0 : (item.productId ?? 0),
-        'sparePart': isSpareIn ? item.sparePartName : null,
+        'productId': prodId,
+        'sparePart': spareName,
         'quantity': item.quantity,
         'amount': mode.hasCost ? item.cost : 0.0,
         'description': _descriptionController.text.trim().isEmpty
@@ -1088,15 +1093,28 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
                             }
                           });
 
-                          if (_movMode.hasPackage && !_movMode.usesDialog) {
+                          // rawMaterialIn en update usa dialog → el paquete ya
+                          // viene en pkg; no hay que recargar paquetes por dropdown.
+                          // Solo recargar paquetes para modos con dropdown de package.
+                          final isRawMatInUpdate =
+                              _movMode == MovMode.rawMaterialIn;
+                          if (_movMode.hasPackage &&
+                              !_movMode.usesDialog &&
+                              !isRawMatInUpdate) {
                             await _loadPackages(idx);
                           }
 
                           if (mounted) {
                             await _loadStockForItem(idx);
                             await _loadLotCostForItem(idx);
+                            // En rawMaterialIn update la U.M. viene del producto,
+                            // no del stock → asegurar que esté cargada.
+                            if (isRawMatInUpdate && item.unitMeasure == null) {
+                              await _loadUnitMeasureForItem(idx);
+                            }
                           }
                         },
+
                         onLoadLots: _loadLots,
                         onLoadPackages: _loadPackages,
                         onItemChanged: () => setState(() {}),

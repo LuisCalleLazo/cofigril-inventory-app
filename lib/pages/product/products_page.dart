@@ -11,6 +11,7 @@ import 'package:cofigril_app/services/inventory/warehouse_location_service.dart'
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
@@ -303,6 +304,99 @@ class _ProductsPageState extends State<ProductsPage> {
     );
   }
 
+  void _showBalanceProducts(BuildContext context) async {
+    Set<int> selectedWarehouses = {};
+    DateTimeRange? dateRange;
+    await _loadProductsList();
+
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Saldos de productos',
+      fileName: 'saldos_productos.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+
+          String dateText = 'Todas las fechas';
+          if (dateRange != null) {
+            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
+            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
+            dateText = '$start - $end';
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiMultiDropdownInput(
+                items: _warehouses,
+                label: 'Almacenes',
+                isLoading: _loadingWarehouses,
+                hint: 'Todos los almacenes',
+                prefixIcon: Icons.warehouse_outlined,
+                initialValue: selectedWarehouses,
+                onChanged: (val) {
+                  setFilterState(() => selectedWarehouses = val ?? {});
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              setFilterState(() => dateRange = null);
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await _productService.getBalanceProducts(
+          warehousesId: selectedWarehouses.isEmpty
+              ? null
+              : selectedWarehouses.toList(),
+          startDate: dateRange?.start,
+          endDate: dateRange?.end,
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -312,292 +406,373 @@ class _ProductsPageState extends State<ProductsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 768;
+    return LayoutBuilder(
+      builder: (context, pageConstraints) {
+        // Anchos reales disponibles
+        final width = pageConstraints.maxWidth;
+        // 3 breakpoints considerando el sidebar de 200px
+        final isNarrow = width < 600;
+        final isMedium = width >= 600 && width < 1100;
+        // final isWide = width >= 1100; // no usado, pero útil para referencia
 
-              final filters = Wrap(
-                spacing: 20,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: isNarrow ? double.infinity : 300,
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: 'Buscar producto...',
-                        prefixIcon: Icon(Icons.search, size: 20),
-                        isDense: true,
+        return Column(
+          children: [
+            // ===== HEADER: filtros + acciones =====
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+              child: _buildHeader(
+                context,
+                isNarrow: isNarrow,
+                isMedium: isMedium,
+                width: width,
+              ),
+            ),
+
+            // ===== TABLA =====
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      child: AsaPaginatedTable<ProductModel>(
+                        data: _products,
+                        // ✅ clave: no forzar maxHeight alto; dejar que se adapte
+                        maxHeight: pageConstraints.maxHeight * 0.9,
+                        idGetter: (p) => p.id,
+                        columns: [
+                          AsaTableColumn(
+                            key: "code",
+                            label: "Codigo",
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                            valueGetter: (p) => p.code,
+                            sortValue: (p) => p.code,
+                            align: TextAlign.center,
+                          ),
+                          AsaTableColumn(
+                            key: "name",
+                            label: "Nombre",
+                            valueGetter: (p) => p.name,
+                            sortValue: (p) => p.name,
+                            align: TextAlign.center,
+                          ),
+                          AsaTableColumn(
+                            key: "color",
+                            label: "Color",
+                            valueGetter: (p) => p.color ?? "Sin color",
+                            sortValue: (p) => p.color ?? "Sin color",
+                            align: TextAlign.center,
+                            backgroundColorGetter: (p) => colorFromHex(p.color),
+                          ),
+                          AsaTableColumn(
+                            key: "title",
+                            label: "Titulo",
+                            align: TextAlign.center,
+                            valueGetter: (p) =>
+                                p.feature ?? "Sin caracteristica",
+                            sortValue: (p) => p.feature ?? "Sin Caracteristica",
+                          ),
+                          AsaTableColumn(
+                            key: "stock",
+                            label: "Stock",
+                            valueGetter: (p) => p.stock.toString(),
+                            sortValue: (p) => p.stock,
+                            align: TextAlign.center,
+                          ),
+                          AsaTableColumn(
+                            key: "unit_measure",
+                            label: "Unidad de medida",
+                            valueGetter: (p) => p.unitMeasure.abbreviation,
+                            sortValue: (p) => p.unitMeasure.abbreviation,
+                            align: TextAlign.center,
+                            backgroundColorGetter: (p) => Colors.purple,
+                          ),
+                        ],
+                        actions: [
+                          AsaTableAction(
+                            label: 'Editar',
+                            icon: Icons.edit,
+                            onPressed: (p) async {
+                              await showDialog(
+                                context: context,
+                                builder: (_) => UpdateProductDialog(
+                                  id: p.id,
+                                  code: p.code,
+                                  name: p.name,
+                                  color:
+                                      colorFromHex(p.color) ??
+                                      const Color(0x00000064),
+                                  description: p.description,
+                                  unitMeasureId: p.unitMeasure.id,
+                                  feature: p.feature,
+                                  category: p.category,
+                                ),
+                              );
+                            },
+                          ),
+                          AsaTableAction(
+                            label: 'Lotes',
+                            icon: Icons.production_quantity_limits,
+                            onPressed: (p) async {
+                              final result = await Navigator.of(context)
+                                  .push<bool>(
+                                    PageRouteBuilder(
+                                      pageBuilder:
+                                          (
+                                            context,
+                                            animation,
+                                            secondaryAnimation,
+                                          ) {
+                                            return ProductLotScreen(
+                                              productId: p.id,
+                                              productName: p.name,
+                                              stock: p.stock,
+                                            );
+                                          },
+                                      transitionsBuilder:
+                                          (
+                                            context,
+                                            animation,
+                                            secondaryAnimation,
+                                            child,
+                                          ) {
+                                            const begin = Offset(1.0, 0.0);
+                                            const end = Offset.zero;
+                                            final tween =
+                                                Tween(
+                                                  begin: begin,
+                                                  end: end,
+                                                ).chain(
+                                                  CurveTween(
+                                                    curve: Curves.easeInOut,
+                                                  ),
+                                                );
+                                            return SlideTransition(
+                                              position: animation.drive(tween),
+                                              child: child,
+                                            );
+                                          },
+                                      transitionDuration: const Duration(
+                                        milliseconds: 350,
+                                      ),
+                                    ),
+                                  );
+
+                              if (result == true) {
+                                _loadProducts();
+                              }
+                            },
+                          ),
+                          AsaTableAction(
+                            label: 'Unidades de medida',
+                            icon: Icons.straighten,
+                            color: Colors.blue,
+                            onPressed: (p) async {
+                              await showDialog(
+                                context: context,
+                                builder: (_) => AssignUnitMeasureDialog(
+                                  productId: p.id,
+                                  unitBase: p.unitMeasure,
+                                  product: '${p.code} - ${p.name}',
+                                ),
+                              );
+                              await _loadProducts();
+                            },
+                          ),
+                          AsaTableAction(
+                            label: 'Eliminar',
+                            icon: Icons.delete,
+                            color: Colors.red,
+                            onPressed: (p) async {
+                              final delete = await CofiDialog.confirm(
+                                context,
+                                subtitle:
+                                    "Se eliminara el producto: ${p.code}-${p.name}",
+                              );
+                              if (delete) {
+                                await _productService.delete(p.id);
+                              }
+                              await _loadProducts();
+                            },
+                          ),
+                        ],
                       ),
-                      onChanged: (v) {
-                        _codeOrNameController.text = v;
-                        if (_debounce?.isActive ?? false) _debounce!.cancel();
-                        _debounce = Timer(
-                          const Duration(milliseconds: 400),
-                          () {
-                            _loadProducts();
-                          },
-                        );
-                      },
                     ),
-                  ),
-                  SizedBox(
-                    width: isNarrow ? double.infinity : 300,
-                    child: CofiDropdownInput(
-                      items: inventoryCategory,
-                      prefixIcon: Icons.build,
-                      label: 'Filtro por categoria',
-                      onChanged: (id) => {
-                        setState(() {
-                          _selectedCategory = id;
-                        }),
-                        _loadProducts(),
-                      },
-                    ),
-                  ),
-                  SizedBox(
-                    width: isNarrow ? double.infinity : 300,
-                    child: CofiDropdownTextInput(
-                      suggestions: _features,
-                      prefixIcon: Icons.title_outlined,
-                      isLoading: _loadingFilters,
-                      label: 'Filtrar un titulo',
-                      onChanged: (value) => {
-                        setState(() {
-                          _featureController.text = value ?? "";
-                        }),
-                        _loadProducts(),
-                      },
-                    ),
-                  ),
-                ],
-              );
+            ),
+          ],
+        );
+      },
+    );
+  }
 
-              final actions = Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 20,
-                runSpacing: 10,
-                children: [
-                  CofiActionButton(
-                    icon: Icons.picture_as_pdf,
-                    text: "Kardex / Reporte",
-                    onPressed: () => _showKardexPdfDialog(context),
-                  ),
-                  CofiActionButton(
-                    icon: Icons.picture_as_pdf,
-                    text: "Listado",
-                    onPressed: () => _showListadoPdfDialog(context),
-                  ),
-                  CofiActionButton(
-                    icon: Icons.build,
-                    text: "Unidades",
-                    onPressed: () async {
-                      await showDialog(
-                        context: context,
-                        builder: (_) => const AssignGlobalUnitMeasureDialog(),
-                      );
-                    },
-                  ),
-                  CofiActionButton(
-                    icon: Icons.add,
-                    text: "Agregar",
-                    onPressed: () async {
-                      await showDialog(
-                        context: context,
-                        builder: (_) => const CreateProductDialog(),
-                      );
+  // ============================================================
+  // HEADER RESPONSIVE (filtros + acciones)
+  // ============================================================
+  Widget _buildHeader(
+    BuildContext context, {
+    required bool isNarrow,
+    required bool isMedium,
+    required double width,
+  }) {
+    // Anchos adaptativos para los filtros
+    final double searchWidth = isNarrow
+        ? width - 30
+        : isMedium
+        ? (width - 80) / 2
+        : 280;
+    final double dropdownWidth = isNarrow
+        ? width - 30
+        : isMedium
+        ? (width - 80) / 2
+        : 260;
 
-                      await _loadProducts();
-                    },
-                  ),
-                ],
-              );
-
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [filters, const SizedBox(height: 10), actions],
-                );
-              }
-
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(child: filters),
-                  actions,
-                ],
+    final filters = Wrap(
+      spacing: 12,
+      runSpacing: 10,
+      children: [
+        SizedBox(
+          width: searchWidth,
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: 'Buscar producto...',
+              prefixIcon: Icon(Icons.search, size: 20),
+              isDense: true,
+            ),
+            onChanged: (v) {
+              _codeOrNameController.text = v;
+              if (_debounce?.isActive ?? false) _debounce!.cancel();
+              _debounce = Timer(
+                const Duration(milliseconds: 400),
+                () => _loadProducts(),
               );
             },
           ),
         ),
+        SizedBox(
+          width: dropdownWidth,
+          child: CofiDropdownInput(
+            items: inventoryCategory,
+            prefixIcon: Icons.build,
+            label: 'Filtro por categoria',
+            onChanged: (id) {
+              setState(() => _selectedCategory = id);
+              _loadProducts();
+            },
+          ),
+        ),
+        SizedBox(
+          width: dropdownWidth,
+          child: CofiDropdownTextInput(
+            suggestions: _features,
+            prefixIcon: Icons.title_outlined,
+            isLoading: _loadingFilters,
+            label: 'Filtrar un titulo',
+            onChanged: (value) {
+              setState(() => _featureController.text = value ?? "");
+              _loadProducts();
+            },
+          ),
+        ),
+      ],
+    );
 
-        // Datos de productos
-        _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Expanded(
-                child: Padding(
-                  padding: EdgeInsets.all(10),
-                  child: AsaPaginatedTable<ProductModel>(
-                    data: _products,
-                    maxHeight: 800,
-                    idGetter: (p) => p.id,
-                    columns: [
-                      AsaTableColumn(
-                        key: "code",
-                        label: "Codigo",
-                        textStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                        valueGetter: (p) => p.code,
-                        sortValue: (p) => p.code,
-                        align: TextAlign.center,
-                      ),
-                      AsaTableColumn(
-                        key: "name",
-                        label: "Nombre",
-                        valueGetter: (p) => p.name,
-                        sortValue: (p) => p.name,
-                        align: TextAlign.center,
-                      ),
-                      AsaTableColumn(
-                        key: "color",
-                        label: "Color",
-                        valueGetter: (p) => p.color ?? "Sin color",
-                        sortValue: (p) => p.color ?? "Sin color",
-                        align: TextAlign.center,
-                        backgroundColorGetter: (p) => colorFromHex(p.color),
-                      ),
-                      AsaTableColumn(
-                        key: "title",
-                        label: "Titulo",
-                        align: TextAlign.center,
-                        valueGetter: (p) => p.feature ?? "Sin caracteristica",
-                        sortValue: (p) => p.feature ?? "Sin Caracteristica",
-                      ),
-                      AsaTableColumn(
-                        key: "stock",
-                        label: "Stock",
-                        valueGetter: (p) => p.stock.toString(),
-                        sortValue: (p) => p.stock,
-                        align: TextAlign.center,
-                      ),
-                      AsaTableColumn(
-                        key: "unit_measure",
-                        label: "Unidad de medida",
-                        valueGetter: (p) => p.unitMeasure.abbreviation,
-                        sortValue: (p) => p.unitMeasure.abbreviation,
-                        align: TextAlign.center,
-                        backgroundColorGetter: (p) => Colors.purple,
-                      ),
-                    ],
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        CofiActionOutlineButton(
+          icon: Icons.picture_as_pdf,
+          text: "Saldos",
+          onPressed: () => _showBalanceProducts(context),
+        ),
+        CofiActionOutlineButton(
+          icon: Icons.picture_as_pdf,
+          text: "Kardex / Reporte",
+          onPressed: () => _showKardexPdfDialog(context),
+        ),
+        CofiActionOutlineButton(
+          icon: Icons.picture_as_pdf,
+          text: "Listado",
+          onPressed: () => _showListadoPdfDialog(context),
+        ),
+        CofiActionButton(
+          icon: Icons.build,
+          text: "Unidades",
+          onPressed: () async {
+            await showDialog(
+              context: context,
+              builder: (_) => const AssignGlobalUnitMeasureDialog(),
+            );
+          },
+        ),
+        CofiActionButton(
+          icon: Icons.add,
+          text: "Agregar",
+          onPressed: () async {
+            await showDialog(
+              context: context,
+              builder: (_) => const CreateProductDialog(),
+            );
+            await _loadProducts();
+          },
+        ),
+      ],
+    );
 
-                    actions: [
-                      AsaTableAction(
-                        label: 'Editar',
-                        icon: Icons.edit,
-                        onPressed: (p) async {
-                          await showDialog(
-                            context: context,
-                            builder: (_) => UpdateProductDialog(
-                              id: p.id,
-                              code: p.code,
-                              name: p.name,
-                              color: colorFromHex(p.color) ?? Color(0x00000064),
-                              description: p.description,
-                              unitMeasureId: p.unitMeasure.id,
-                              feature: p.feature,
-                              category: p.category,
-                            ),
-                          );
-                        },
-                      ),
-                      AsaTableAction(
-                        label: 'Lotes',
-                        icon: Icons.production_quantity_limits,
-                        onPressed: (p) async {
-                          final result = await Navigator.of(context).push<bool>(
-                            PageRouteBuilder(
-                              pageBuilder:
-                                  (context, animation, secondaryAnimation) {
-                                    return ProductLotScreen(
-                                      productId: p.id,
-                                      productName: p.name,
-                                      stock: p.stock,
-                                    );
-                                  },
-                              transitionsBuilder:
-                                  (
-                                    context,
-                                    animation,
-                                    secondaryAnimation,
-                                    child,
-                                  ) {
-                                    const begin = Offset(1.0, 0.0);
-                                    const end = Offset.zero;
-                                    final tween = Tween(begin: begin, end: end)
-                                        .chain(
-                                          CurveTween(curve: Curves.easeInOut),
-                                        );
-                                    return SlideTransition(
-                                      position: animation.drive(tween),
-                                      child: child,
-                                    );
-                                  },
-                              transitionDuration: const Duration(
-                                milliseconds: 350,
-                              ),
-                            ),
-                          );
+    // ===== Layout según breakpoint =====
 
-                          // Recargar lista si el movimiento fue creado exitosamente
-                          if (result == true) {
-                            _loadProducts();
-                          }
-                        },
-                      ),
-                      AsaTableAction(
-                        label: 'Unidades de medida',
-                        icon: Icons.straighten,
-                        color: Colors.blue,
-                        onPressed: (p) async {
-                          await showDialog(
-                            context: context,
-                            builder: (_) => AssignUnitMeasureDialog(
-                              productId: p.id,
-                              unitBase: p.unitMeasure,
-                              product: '${p.code} - ${p.name}',
-                            ),
-                          );
+    // 1) Muy estrecho: todo apilado, acciones scrolleables horizontal
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          filters,
+          const SizedBox(height: 10),
+          // Scroll horizontal para que no se salgan las acciones
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            child: actions,
+          ),
+        ],
+      );
+    }
 
-                          await _loadProducts();
-                        },
-                      ),
-                      AsaTableAction(
-                        label: 'Eliminar',
-                        icon: Icons.delete,
-                        color: Colors.red,
-                        onPressed: (p) async {
-                          final delete = await CofiDialog.confirm(
-                            context,
-                            subtitle:
-                                "Se eliminara el producto: ${p.code}-${p.name}",
-                          );
+    // 2) Medio: filtros arriba, acciones abajo alineadas a la derecha
+    if (isMedium) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          filters,
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: actions,
+            ),
+          ),
+        ],
+      );
+    }
 
-                          if (delete) {
-                            await _productService.delete(p.id);
-                          }
-
-                          await _loadProducts();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    // 3) Ancho: filtros a la izquierda (Expanded), acciones a la derecha
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: filters),
+        const SizedBox(width: 16),
+        Flexible(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            child: actions,
+          ),
+        ),
       ],
     );
   }

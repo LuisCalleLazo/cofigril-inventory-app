@@ -7,8 +7,10 @@ import 'package:cofigril_app/pages/organizations/screens/customer_account_screen
 import 'package:cofigril_app/services/business/customer_account_service.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
@@ -25,6 +27,7 @@ class CustomersPage extends StatefulWidget {
 
 class _CustomersPageState extends State<CustomersPage> {
   final CustomerService _customerService = CustomerService();
+  final _customerAccountService = CustomerAccountService();
   final _codeOrNameController = TextEditingController();
   List<CustomerModel> _customers = [];
   bool _isLoading = true;
@@ -77,7 +80,12 @@ class _CustomersPageState extends State<CustomersPage> {
     DateTimeRange? dateRange;
 
     final customerItems = _customers
-        .map((c) => CofiDropdownItem(id: c.id, label: '${c.customerCode} - ${c.name}'))
+        .map(
+          (c) => CofiDropdownItem(
+            id: c.id,
+            label: '${c.customerCode} - ${c.name}',
+          ),
+        )
         .toList();
 
     PdfFilterViewerDialog.show(
@@ -156,13 +164,29 @@ class _CustomersPageState extends State<CustomersPage> {
         },
       ),
       onGeneratePdf: () async {
-        return await CustomerAccountService().getAccountStatePdf(
-          customersId: selectedCustomers.isEmpty ? null : selectedCustomers.toList(),
+        return await _customerAccountService.getAccountStatePdf(
+          customersId: selectedCustomers.isEmpty
+              ? null
+              : selectedCustomers.toList(),
           startDate: dateRange?.start,
           endDate: dateRange?.end,
         );
       },
     );
+  }
+
+  Future<void> _showAccountBalancePdfDialog(BuildContext context) async {
+    try {
+      final bytes = await _customerAccountService.getAccountBalancePdf();
+      if (!mounted) return;
+      await PdfViewerDialog.show(
+        // ignore: use_build_context_synchronously
+        context,
+        bytes: bytes,
+        title: 'Balance de cuentas',
+        fileName: 'balance_de_cuentas.pdf',
+      );
+    } catch (_) {}
   }
 
   @override
@@ -230,7 +254,14 @@ class _CustomersPageState extends State<CustomersPage> {
                 spacing: 20,
                 runSpacing: 10,
                 children: [
-                  CofiActionButton(
+                  CofiActionOutlineButton(
+                    text: "Balance de cuentas",
+                    icon: Icons.picture_as_pdf,
+                    onPressed: () async {
+                      await _showAccountBalancePdfDialog(context);
+                    },
+                  ),
+                  CofiActionOutlineButton(
                     text: "Estado de cuenta",
                     icon: Icons.picture_as_pdf,
                     onPressed: () => _showAccountStatePdfDialog(context),

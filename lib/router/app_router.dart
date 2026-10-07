@@ -6,8 +6,6 @@ import 'package:cofigril_app/provider/theme_mode_provider.dart';
 import 'package:cofigril_app/router/inventory_routes.dart';
 import 'package:cofigril_app/router/organizations_routes.dart';
 import 'package:cofigril_app/router/product_routes.dart';
-import 'package:cofigril_app/router/purchases_routes.dart';
-import 'package:cofigril_app/router/sales_routes.dart';
 import 'package:cofigril_app/router/users_routes.dart';
 import 'package:cofigril_app/services/local_storage_service.dart';
 import 'package:cofigril_app/services/session_service.dart';
@@ -115,10 +113,8 @@ final appRouter = GoRouter(
         ),
         ...inventoryRoutes,
         ...productsRoutes,
-        ...salesRoutes,
         ...organizationsRoutes,
         ...usersRoutes,
-        ...purchasesRoutes,
       ],
     ),
 

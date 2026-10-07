@@ -78,6 +78,7 @@ class UpdateMovItemsTable extends StatelessWidget {
       onItemChanged: onItemChanged,
       voucherTypeSelection: voucherTypeSelection,
       warehouseSelection: warehouseSelection,
+      isUpdateMode: true,
     );
   }
 }
