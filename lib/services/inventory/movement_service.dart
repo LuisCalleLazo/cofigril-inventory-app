@@ -14,9 +14,9 @@ class MovementService {
   MovementService();
   final BaseService _baseService = BaseService();
 
-  Future<int> getNextNumber(int voucherTypeId) {
+  Future<int> getNextNumber(int voucherTypeId, int warehouseId) {
     return _baseService.get<int>(
-      endpoint: 'movement/next-number/$voucherTypeId',
+      endpoint: 'movement/next-number/$voucherTypeId/$warehouseId',
       fromJson: (json) => json as int,
     );
   }

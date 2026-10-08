@@ -224,18 +224,22 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   /// Serializa el estado actual del formulario y lo persiste.
   Future<void> _saveDraft() async {
     if (!mounted) return;
-    final itemsList = _items.map((item) => {
-      'productId': item.productId,
-      'sparePartName': item.sparePartName,
-      'lotId': item.lotId,
-      'lotNumber': item.lotNumber,
-      'packageId': item.packageId,
-      'machineId': item.machineId,
-      'quantity': item.quantityController.text,
-      'cost': item.costController.text,
-      'lotNumberText': item.lotNumberController.text,
-      'packageNumberText': item.packageNumberController.text,
-    }).toList();
+    final itemsList = _items
+        .map(
+          (item) => {
+            'productId': item.productId,
+            'sparePartName': item.sparePartName,
+            'lotId': item.lotId,
+            'lotNumber': item.lotNumber,
+            'packageId': item.packageId,
+            'machineId': item.machineId,
+            'quantity': item.quantityController.text,
+            'cost': item.costController.text,
+            'lotNumberText': item.lotNumberController.text,
+            'packageNumberText': item.packageNumberController.text,
+          },
+        )
+        .toList();
 
     final draft = {
       'voucherTypeId': _voucherTypeId,
@@ -301,8 +305,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
     // Cargar almacenes si hay tipo de comprobante guardado
     List<WarehouseLocationsListModel> warehouses = [];
-    if (savedVoucherTypeId != null) {
-      await _getNextNumber(savedVoucherTypeId);
+    if (savedVoucherTypeId != null && savedWarehouseId != null) {
+      await _getNextNumber(savedVoucherTypeId, savedWarehouseId);
       try {
         warehouses = await _warehouseService.getListVoucherType(
           savedVoucherTypeId,
@@ -343,7 +347,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       _employeeId = draft['employeeId'] as int?;
       _paymentTypeId = draft['paymentTypeId'] as int?;
       _finishProductId = draft['finishProductId'] as int?;
-      if (date != null) { _date = date; }
+      if (date != null) {
+        _date = date;
+      }
       if (draft['refMov'] != null) {
         _refMovController.text = draft['refMov'] as String;
       }
@@ -529,10 +535,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           final lotPkgs = flatPackagesByProduct[pid]!
               .where((p) => p.lotId == item.lotId)
               .map(
-                (p) => CofiDropdownItem(
-                  id: p.packageId,
-                  label: p.packageNumber,
-                ),
+                (p) =>
+                    CofiDropdownItem(id: p.packageId, label: p.packageNumber),
               )
               .toList();
           item.packages = lotPkgs;
@@ -657,9 +661,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         _hasDraft = false;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Formulario limpiado')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Formulario limpiado')));
       }
     }
   }
@@ -708,14 +712,15 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     }
   }
 
-  Future<void> _getNextNumber([int? voucherTypeId]) async {
+  Future<void> _getNextNumber([int? voucherTypeId, int? warehouseId]) async {
     final vId = voucherTypeId ?? _voucherTypeId;
-    if (vId == null) {
+    final wId = warehouseId ?? _warehouseId;
+    if (vId == null || wId == null) {
       _numberController.clear();
       return;
     }
     try {
-      final next = await _movService.getNextNumber(vId);
+      final next = await _movService.getNextNumber(vId, wId);
       if (mounted) {
         setState(() {
           _numberController.text = next.toString();
@@ -941,8 +946,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     if (mode.isLotFreeText) {
       // ── Modo ingreso (texto libre) ───────────────────────────────────────
       final removedLot = removed.lotNumberController.text.trim().toLowerCase();
-      final removedPkg =
-          int.tryParse(removed.packageNumberController.text.trim());
+      final removedPkg = int.tryParse(
+        removed.packageNumberController.text.trim(),
+      );
       if (removedPkg == null) return;
 
       for (int i = 0; i < _items.length; i++) {
@@ -964,8 +970,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
       // Tomamos la lista de packages del ítem eliminado como referencia de orden
       final packagesList = removed.packages;
-      final removedPkgIndex =
-          packagesList.indexWhere((p) => p.id == removedPkgId);
+      final removedPkgIndex = packagesList.indexWhere(
+        (p) => p.id == removedPkgId,
+      );
       if (removedPkgIndex < 0) return;
 
       for (int i = 0; i < _items.length; i++) {
@@ -1590,7 +1597,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.error,
                   side: BorderSide(
-                    color: Theme.of(context).colorScheme.error.withValues(alpha: 0.5),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.error.withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -1669,7 +1678,6 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                       });
                       _scheduleDraftSave();
                       _loadWarehouses();
-                      _getNextNumber();
                     },
                     onWarehouseChanged: (v) async {
                       if (v?.id == _warehouseId) return;
@@ -1689,6 +1697,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                           item.unitMeasure = null;
                         }
                       });
+                      _getNextNumber();
                       _scheduleDraftSave();
                       await _getProductsWarehouse();
                     },

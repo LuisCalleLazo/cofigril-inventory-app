@@ -505,11 +505,6 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                         final bool isEnabled =
                             !isUsedInOtherRow && liveStock > 0;
 
-                        final pkgCorrStr =
-                            pkg.packageCorrelative != null
-                                ? ' (N° ${pkg.packageCorrelative})'
-                                : '';
-
                         return Container(
                           margin: const EdgeInsets.only(left: 8, bottom: 4),
                           decoration: BoxDecoration(
@@ -546,7 +541,7 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                               ),
                             ),
                             title: Text(
-                              'Bulto / Partida: ${pkg.packageNumber}$pkgCorrStr',
+                              'Bulto / Partida: ${pkg.packageNumber}',
                               style: TextStyle(
                                 fontWeight: FontWeight.w500,
                                 color: isEnabled
