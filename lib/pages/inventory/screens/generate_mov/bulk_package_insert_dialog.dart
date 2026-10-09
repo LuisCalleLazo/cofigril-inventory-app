@@ -24,12 +24,14 @@ class BulkPackageInsertDialog extends StatefulWidget {
   final MovMode movMode;
   final List<CofiDropdownItem> products;
   final ProductService productService;
+  final int? warehouseId;
 
   const BulkPackageInsertDialog({
     super.key,
     required this.movMode,
     required this.products,
     required this.productService,
+    this.warehouseId,
   });
 
   /// Abre el dialog y devuelve [BulkInsertResult] o `null` si se cancela.
@@ -133,7 +135,10 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
 
     setState(() => _isLoading = true);
     try {
-      final list = await widget.productService.getLotPackages(productId);
+      final list = await widget.productService.getLotPackages(
+        productId,
+        widget.warehouseId,
+      );
       if (mounted) {
         setState(() {
           _flatPackages = list;
@@ -349,8 +354,8 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
                     enabled: !_isInserting,
                     validator: _isFreeText
                         ? (v) => (v == null || v.trim().isEmpty)
-                            ? 'Ingresa la cantidad'
-                            : null
+                              ? 'Ingresa la cantidad'
+                              : null
                         : null,
                   ),
 
@@ -556,10 +561,12 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
   }
 
   Widget _buildCountBadge(ColorScheme cs, ThemeData theme) {
-    final fromIdx =
-        _packagesForLot.indexWhere((p) => p.packageId == _fromPackageId);
-    final toIdx =
-        _packagesForLot.indexWhere((p) => p.packageId == _toPackageId);
+    final fromIdx = _packagesForLot.indexWhere(
+      (p) => p.packageId == _fromPackageId,
+    );
+    final toIdx = _packagesForLot.indexWhere(
+      (p) => p.packageId == _toPackageId,
+    );
     final count = (toIdx >= fromIdx && fromIdx >= 0) ? toIdx - fromIdx + 1 : 0;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

@@ -204,9 +204,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
               ),
       );
 
-      final products = await _productService.getList(
-        _warehouseModel!.category,
-      );
+      final products = await _productService.getList(_warehouseModel!.category);
 
       final supplierList = results[2] as List<DropdownOptionModel>;
       _suppliers = supplierList
@@ -228,8 +226,8 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       _date = DateTime.tryParse(movement.documentDate) ?? DateTime.now();
       _exchangeRateController.text =
           movement.exchangeRate == movement.exchangeRate.truncateToDouble()
-              ? movement.exchangeRate.toInt().toString()
-              : movement.exchangeRate.toString();
+          ? movement.exchangeRate.toInt().toString()
+          : movement.exchangeRate.toString();
       _folderController.text = movement.folder ?? '';
       _refMovController.text = movement.refMovement ?? '';
       _creditDaysController.text = movement.creditDays.toString();
@@ -266,7 +264,10 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
             item.sparePartName != null &&
             item.sparePartName!.isNotEmpty) {
           final matched = _products
-              .where((p) => p.label.toLowerCase() == item.sparePartName!.toLowerCase())
+              .where(
+                (p) =>
+                    p.label.toLowerCase() == item.sparePartName!.toLowerCase(),
+              )
               .firstOrNull;
           if (matched != null) {
             item.productId = matched.id;
@@ -341,7 +342,10 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       return _flatLotPackagesCache[productId]!;
     }
     try {
-      final list = await _productService.getLotPackages(productId);
+      final list = await _productService.getLotPackages(
+        productId,
+        _warehouseModel!.id,
+      );
       _flatLotPackagesCache[productId] = list;
       return list;
     } catch (_) {
@@ -406,8 +410,9 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
           mode == MovMode.rawMaterialOut) {
         if (item.productId != null) {
           final flatList = await _getFlatLotPackagesForProduct(item.productId!);
-          final lotPackages =
-              flatList.where((p) => p.lotId == item.lotId).toList();
+          final lotPackages = flatList
+              .where((p) => p.lotId == item.lotId)
+              .toList();
           if (mounted) {
             setState(() {
               item.packages = lotPackages
@@ -456,13 +461,15 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
               item.packageId! > 0) {
             matches = other.packageId == item.packageId;
           } else if (item.lotId != null && item.lotId! > 0) {
-            matches = other.lotId == item.lotId &&
+            matches =
+                other.lotId == item.lotId &&
                 (other.packageId == null || other.packageId == 0);
           } else if (item.productId != null && item.productId! > 0) {
             matches = other.productId == item.productId;
           }
           if (matches) {
-            final qty = double.tryParse(
+            final qty =
+                double.tryParse(
                   other.quantityController.text.replaceAll(',', '.'),
                 ) ??
                 other.quantity;
@@ -660,15 +667,15 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     final personId = _isIncome
         ? _supplierId
         : _isEgress
-            ? _customerId
-            : null;
+        ? _customerId
+        : null;
 
     final details = _items.map((item) {
       final isSpareIn = mode == MovMode.spareIn;
       final prodId = item.productId ?? 0;
       final spareName = isSpareIn
           ? (item.sparePartName ??
-              (prodId > 0 ? _labelById(_products, prodId) : null))
+                (prodId > 0 ? _labelById(_products, prodId) : null))
           : null;
       return {
         'productId': prodId,
@@ -680,10 +687,13 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
             : _descriptionController.text.trim(),
         'productLotId': mode.isLotFreeText ? null : item.lotId,
         'productPackageId': mode.hasPackage && !mode.isLotFreeText
-            ? (item.packageId != null && item.packageId! > 0 ? item.packageId : null)
+            ? (item.packageId != null && item.packageId! > 0
+                  ? item.packageId
+                  : null)
             : null,
-        'lotNumber':
-            mode.isLotFreeText ? item.lotNumberController.text.trim() : null,
+        'lotNumber': mode.isLotFreeText
+            ? item.lotNumberController.text.trim()
+            : null,
         'packageNumber': mode.hasPackage && mode.isLotFreeText
             ? item.packageNumberController.text.trim()
             : null,
@@ -694,7 +704,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
 
     final exchangeRate =
         double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
-            1.0;
+        1.0;
 
     Map<String, dynamic>? generateProduct;
     if (mode == MovMode.dyesOut) {
@@ -765,14 +775,14 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     final personLabel = _isIncome
         ? _labelById(_suppliers, _supplierId)
         : _isEgress
-            ? _labelById(_customers, _customerId)
-            : null;
+        ? _labelById(_customers, _customerId)
+        : null;
 
     final employeeLabel = _labelById(_employees, _employeeId);
 
     final exchangeRate =
         double.tryParse(_exchangeRateController.text.replaceAll(',', '.')) ??
-            1.0;
+        1.0;
 
     final details = _items.map((item) {
       final isSpareIn = mode == MovMode.spareIn;
@@ -908,10 +918,9 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
             ),
             actions: [
               OutlinedButton.icon(
-                onPressed:
-                    (_isSubmitting || _isPreviewing || _isLoading)
-                        ? null
-                        : _preview,
+                onPressed: (_isSubmitting || _isPreviewing || _isLoading)
+                    ? null
+                    : _preview,
                 icon: _isPreviewing
                     ? const SizedBox(
                         width: 16,
@@ -923,10 +932,9 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
-                onPressed:
-                    (_isSubmitting || _isPreviewing || _isLoading)
-                        ? null
-                        : _submit,
+                onPressed: (_isSubmitting || _isPreviewing || _isLoading)
+                    ? null
+                    : _submit,
                 icon: _isSubmitting
                     ? const SizedBox(
                         width: 18,
@@ -1073,8 +1081,9 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
                         },
                         onLotPackageSelected: (idx, pkg) async {
                           final item = _items[idx];
-                          final pkgId =
-                              pkg.packageId > 0 ? pkg.packageId : null;
+                          final pkgId = pkg.packageId > 0
+                              ? pkg.packageId
+                              : null;
 
                           setState(() {
                             item.lotId = pkg.lotId;
@@ -1085,8 +1094,8 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
                             item.availableStock = pkg.stock;
                             final stockStr =
                                 pkg.stock == pkg.stock.truncateToDouble()
-                                    ? pkg.stock.toInt().toString()
-                                    : pkg.stock.toString();
+                                ? pkg.stock.toInt().toString()
+                                : pkg.stock.toString();
                             if (item.quantityController.text.trim().isEmpty ||
                                 item.quantity > pkg.stock) {
                               item.quantityController.text = stockStr;

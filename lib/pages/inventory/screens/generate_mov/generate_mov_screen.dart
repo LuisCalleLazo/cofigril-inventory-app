@@ -446,7 +446,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           if (mode == MovMode.finishedProductOut ||
               mode == MovMode.finishedProductSale ||
               mode == MovMode.rawMaterialOut) {
-            final flatList = await _getFlatLotPackagesForProduct(pid);
+            final flatList = await _getFlatLotPackagesForProduct(
+              pid,
+              _warehouseId,
+            );
             flatPackagesByProduct[pid] = flatList;
             final mapLots = <int, CofiDropdownItem>{};
             for (final p in flatList) {
@@ -748,12 +751,13 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
 
   Future<List<LotPackageModel>> _getFlatLotPackagesForProduct(
     int productId,
+    int? warehouseId,
   ) async {
     if (_flatLotPackagesCache.containsKey(productId)) {
       return _flatLotPackagesCache[productId]!;
     }
     try {
-      final list = await _productService.getLotPackages(productId);
+      final list = await _productService.getLotPackages(productId, warehouseId);
       _flatLotPackagesCache[productId] = list;
       return list;
     } catch (_) {
@@ -774,7 +778,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       if (mode == MovMode.finishedProductOut ||
           mode == MovMode.finishedProductSale ||
           mode == MovMode.rawMaterialOut) {
-        final flatList = await _getFlatLotPackagesForProduct(item.productId!);
+        final flatList = await _getFlatLotPackagesForProduct(
+          item.productId!,
+          _warehouseId,
+        );
         if (mounted) {
           setState(() {
             final Map<int, CofiDropdownItem> uniqueLots = {};
@@ -817,7 +824,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           mode == MovMode.finishedProductSale ||
           mode == MovMode.rawMaterialOut) {
         if (item.productId != null) {
-          final flatList = await _getFlatLotPackagesForProduct(item.productId!);
+          final flatList = await _getFlatLotPackagesForProduct(
+            item.productId!,
+            _warehouseId,
+          );
           final lotPackages = flatList
               .where((p) => p.lotId == item.lotId)
               .toList();
@@ -1073,6 +1083,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         if (lastItem.productId != null) {
           final flatPackages = await _getFlatLotPackagesForProduct(
             lastItem.productId!,
+            _warehouseId,
           );
           if (flatPackages.isNotEmpty) {
             _autoAdvancePackageAndLot(lastItem, newItem, flatPackages);

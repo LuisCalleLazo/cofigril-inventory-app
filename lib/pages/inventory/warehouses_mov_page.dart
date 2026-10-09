@@ -186,6 +186,13 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       sortValue: (p) => p.number,
                     ),
                     AsaTableColumn(
+                      key: 'warehouse',
+                      label: 'Almacen',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.warehouse,
+                      sortValue: (p) => p.warehouse,
+                    ),
+                    AsaTableColumn(
                       key: 'voucherType',
                       label: 'Tipo de documento',
                       align: TextAlign.center,
@@ -200,15 +207,8 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       sortValue: (p) => p.documentDate,
                     ),
                     AsaTableColumn(
-                      key: 'reason',
-                      label: 'Observaciones',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.reason,
-                      sortValue: (p) => p.reason,
-                    ),
-                    AsaTableColumn(
                       key: 'employee',
-                      label: 'Empleado',
+                      label: 'Empleado encargado',
                       align: TextAlign.center,
                       valueGetter: (p) => p.employee,
                       sortValue: (p) => p.employee,
@@ -221,12 +221,20 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       sortValue: (p) => p.refMovement,
                     ),
                     AsaTableColumn(
-                      key: 'telonary',
-                      label: 'Telonario',
+                      key: 'quantity',
+                      label: 'Cantidad [ KG / GRS ]',
                       align: TextAlign.center,
-                      valueGetter: (p) => p.folder,
-                      sortValue: (p) => p.folder,
+                      valueGetter: (p) => p.quantity.toString(),
+                      sortValue: (p) => p.quantity,
                     ),
+                    if (_selectedVoucherId != 1)
+                      AsaTableColumn(
+                        key: 'total',
+                        label: 'Monto total [Bs]',
+                        align: TextAlign.center,
+                        valueGetter: (p) => p.totalAmount.toString(),
+                        sortValue: (p) => p.totalAmount,
+                      ),
                   ],
                   actions: [
                     AsaTableAction(

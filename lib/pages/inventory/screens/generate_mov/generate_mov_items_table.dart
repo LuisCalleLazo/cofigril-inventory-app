@@ -41,6 +41,7 @@ class MovItemsTable extends StatelessWidget {
   final void Function(int idx) onLoadLots;
   final void Function(int idx) onLoadPackages;
   final VoidCallback onItemChanged;
+
   /// Callback para abrir el dialog de inserción masiva por rango de partidas.
   /// Solo se muestra cuando [movMode.hasPackage] es true.
   final VoidCallback? onBulkInsert;
@@ -167,8 +168,9 @@ class MovItemsTable extends StatelessWidget {
       color: cs.onSurfaceVariant,
       fontWeight: FontWeight.w600,
     );
-    final packageLabel =
-        movMode.packageLabelIsPartida ? 'Partida' : 'Bulto / Partida';
+    final packageLabel = movMode.packageLabelIsPartida
+        ? 'Partida'
+        : 'Bulto / Partida';
 
     return Container(
       color: cs.surfaceContainerHigh,
@@ -195,10 +197,7 @@ class MovItemsTable extends StatelessWidget {
           Expanded(flex: 1, child: Text('U.M.', style: style)),
           if (movMode.hasCost) ...[
             const SizedBox(width: 8),
-            Expanded(
-              flex: 1,
-              child: Text(movMode.costLabel, style: style),
-            ),
+            Expanded(flex: 1, child: Text(movMode.costLabel, style: style)),
             const SizedBox(width: 8),
             Expanded(flex: 1, child: Text('Total', style: style)),
           ],
@@ -217,8 +216,7 @@ class MovItemsTable extends StatelessWidget {
         initialValue: item.sparePartName,
         isLoading: isInitLoading,
         onChanged: (v) => onSparePartChanged(idx, v),
-        validator: (v) =>
-            v == null || v.trim().isEmpty ? 'Requerido' : null,
+        validator: (v) => v == null || v.trim().isEmpty ? 'Requerido' : null,
       );
     } else {
       return CofiDropdownInput(
@@ -241,6 +239,7 @@ class MovItemsTable extends StatelessWidget {
     final result = await LotPackageSelectorDialog.show(
       context,
       item.productId!,
+      warehouseSelection?.id,
       currentItems: items,
       currentItemIndex: idx,
     );
@@ -264,10 +263,9 @@ class MovItemsTable extends StatelessWidget {
         enabled: item.productId != null || movMode == MovMode.spareIn,
         textInputAction: TextInputAction.next,
         onChanged: (_) => onItemChanged(),
-        validator: (v) =>
-            (item.productId != null || movMode == MovMode.spareIn)
-                ? CofiValidators.required(v)
-                : null,
+        validator: (v) => (item.productId != null || movMode == MovMode.spareIn)
+            ? CofiValidators.required(v)
+            : null,
       );
     } else if (movMode.usesDialog || treatAsDropdown) {
       // usesDialog (rawMaterialOut, finishedProductSale) → dialog
@@ -303,8 +301,9 @@ class MovItemsTable extends StatelessWidget {
   }
 
   Widget _buildPackageField(BuildContext context, int idx, MovItem item) {
-    final packageLabel =
-        movMode.packageLabelIsPartida ? 'Partida' : 'Bulto / Partida';
+    final packageLabel = movMode.packageLabelIsPartida
+        ? 'Partida'
+        : 'Bulto / Partida';
     // En modo actualización, rawMaterialIn pasa de texto libre a dialog/readonly
     final treatAsDropdown = isUpdateMode && movMode == MovMode.rawMaterialIn;
 
@@ -315,10 +314,9 @@ class MovItemsTable extends StatelessWidget {
         enabled: item.productId != null || movMode == MovMode.spareIn,
         textInputAction: TextInputAction.next,
         onChanged: (_) => onItemChanged(),
-        validator: (v) =>
-            (item.productId != null || movMode == MovMode.spareIn)
-                ? CofiValidators.required(v)
-                : null,
+        validator: (v) => (item.productId != null || movMode == MovMode.spareIn)
+            ? CofiValidators.required(v)
+            : null,
       );
     } else if (movMode.usesDialog || treatAsDropdown) {
       return CofiTextInput(
@@ -380,10 +378,7 @@ class MovItemsTable extends StatelessWidget {
           const SizedBox(width: 8),
 
           // Producto / Repuesto
-          Expanded(
-            flex: 3,
-            child: _buildProductField(context, idx, item),
-          ),
+          Expanded(flex: 3, child: _buildProductField(context, idx, item)),
 
           // Máquina (solo repuestos)
           if (movMode.hasMachine) ...[
@@ -403,19 +398,13 @@ class MovItemsTable extends StatelessWidget {
           // Lote
           if (movMode.hasLot) ...[
             const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: _buildLotField(context, idx, item),
-            ),
+            Expanded(flex: 2, child: _buildLotField(context, idx, item)),
           ],
 
           // Bulto / Partida
           if (movMode.hasPackage) ...[
             const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: _buildPackageField(context, idx, item),
-            ),
+            Expanded(flex: 2, child: _buildPackageField(context, idx, item)),
           ],
 
           const SizedBox(width: 8),
@@ -473,7 +462,8 @@ class MovItemsTable extends StatelessWidget {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 label: Text(
-                  item.unitMeasure ?? (movMode == MovMode.spareIn ? 'U' : 'Sin unidad'),
+                  item.unitMeasure ??
+                      (movMode == MovMode.spareIn ? 'U' : 'Sin unidad'),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

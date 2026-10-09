@@ -10,17 +10,20 @@ class LotPackageSelectorDialog extends StatefulWidget {
   final int productId;
   final List<MovItem>? currentItems;
   final int? currentItemIndex;
+  final int? warehouseId;
 
   const LotPackageSelectorDialog({
     super.key,
     required this.productId,
     this.currentItems,
     this.currentItemIndex,
+    this.warehouseId,
   });
 
   static Future<LotPackageModel?> show(
     BuildContext context,
-    int productId, {
+    int productId,
+    int? warehouseId, {
     List<MovItem>? currentItems,
     int? currentItemIndex,
   }) {
@@ -28,6 +31,7 @@ class LotPackageSelectorDialog extends StatefulWidget {
       context: context,
       builder: (_) => LotPackageSelectorDialog(
         productId: productId,
+        warehouseId: warehouseId,
         currentItems: currentItems,
         currentItemIndex: currentItemIndex,
       ),
@@ -80,6 +84,7 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
     try {
       final data = await _productService.getLotPackages(
         widget.productId,
+        widget.warehouseId,
         search: _searchQuery,
       );
       if (mounted) {
@@ -176,7 +181,11 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.layers_outlined, size: 16, color: cs.primary),
+                        Icon(
+                          Icons.layers_outlined,
+                          size: 16,
+                          color: cs.primary,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Lotes: ',
@@ -277,10 +286,9 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                   final group = lotGroups[groupIdx];
                   final hasPackages = _hasValidPackages(group);
 
-                  final lotCorrStr =
-                      group.lotCorrelative != null
-                          ? ' (N° ${group.lotCorrelative})'
-                          : '';
+                  final lotCorrStr = group.lotCorrelative != null
+                      ? ' (N° ${group.lotCorrelative})'
+                      : '';
 
                   // Si el lote NO tiene bultos/partidas, la tarjeta del Lote es el elemento seleccionable directamente
                   if (!hasPackages) {
@@ -480,7 +488,11 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                         bool isUsedInOtherRow = false;
 
                         if (widget.currentItems != null) {
-                          for (int i = 0; i < widget.currentItems!.length; i++) {
+                          for (
+                            int i = 0;
+                            i < widget.currentItems!.length;
+                            i++
+                          ) {
                             final item = widget.currentItems![i];
                             if (item.lotId == pkg.lotId &&
                                 item.packageId == pkg.packageId) {
@@ -527,8 +539,8 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                               decoration: BoxDecoration(
                                 color: isEnabled
                                     ? cs.secondaryContainer.withValues(
-                                      alpha: 0.5,
-                                    )
+                                        alpha: 0.5,
+                                      )
                                     : cs.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -575,8 +587,8 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                                   color: isEnabled
                                       ? cs.onPrimaryContainer
                                       : cs.onSurfaceVariant.withValues(
-                                        alpha: 0.5,
-                                      ),
+                                          alpha: 0.5,
+                                        ),
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -589,7 +601,8 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                                       lotCorrelative: pkg.lotCorrelative,
                                       packageId: pkg.packageId,
                                       packageNumber: pkg.packageNumber,
-                                      packageCorrelative: pkg.packageCorrelative,
+                                      packageCorrelative:
+                                          pkg.packageCorrelative,
                                       stock: liveStock,
                                     );
                                     Navigator.of(context).pop(selectedPkg);

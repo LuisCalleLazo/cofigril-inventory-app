@@ -166,12 +166,13 @@ class ProductService {
   }
 
   Future<List<LotPackageModel>> getLotPackages(
-    int productId, {
+    int productId,
+    int? warehouseId, {
     String? search,
   }) async {
     return await _baseService.get<List<LotPackageModel>>(
       endpoint: 'product/package-lot/$productId',
-      queryParams: {'search': search},
+      queryParams: {'search': search, 'warehouseId': warehouseId},
       fromJson: (json) {
         return (json as List)
             .map((e) => LotPackageModel.fromJson(e as Map<String, dynamic>))
