@@ -3,6 +3,10 @@ import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 // import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
 import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_screen.dart';
+import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
+import 'package:cofigril_app/services/inventory/warehouse_service.dart';
+import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
+import 'package:intl/intl.dart';
 import './screens/generate_mov/generate_mov_screen.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
@@ -29,9 +33,16 @@ class WarehousesMovPage extends StatefulWidget {
 }
 
 class _WarehousesMovPageState extends State<WarehousesMovPage> {
+  // ── Breakpoints del bloque de filtros (según el ANCHO DISPONIBLE) ────────
+  static const double _kFourColumnsMin = 1000; // 4 filtros en una fila
+  static const double _kTwoColumnsMin = 620; // 2 filtros por fila
+  static const double _kFilterSpacing = 10;
+  static const double _kFieldHeight = 48;
+
   // ── Servicios ────────────────────────────────────────────────────────────
   final _movementService = MovementService();
   final _employeeService = EmployeeService();
+  final _warehouseService = WarehouseService();
   final _voucherTypeService = VoucherTypeService();
   final _unitMeasureService = UnitMeasureService();
 
@@ -47,11 +58,18 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   DateTime? _toDate;
   int? _selectedEmployeeId;
   int _selectedVoucherId = 1;
+  int? _selectedWarehouseId = 1;
   List<CofiDropdownItem> _employees = [];
+  List<CofiDropdownItem> _warehouses = [];
   List<VoucherTypeModel> _voucherTypes = [];
   bool _employeesLoading = true;
+  bool _warehousesLoading = true;
   bool _voucherTypesLoading = true;
 
+  final WarehouseLocationService _warehouseLocationService =
+      WarehouseLocationService();
+  List<CofiDropdownItem> _warehouseLocations = [];
+  bool _loadingWarehouses = true;
   Timer? _debounce;
 
   // ── Ciclo de vida ────────────────────────────────────────────────────────
@@ -62,6 +80,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     _loadUnitMeasures();
     _loadMovements();
     _loadVoucherTypes();
+    _loadWarehouses();
   }
 
   @override
@@ -78,6 +97,24 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       if (mounted) setState(() => _employees = list);
     } finally {
       if (mounted) setState(() => _employeesLoading = false);
+    }
+  }
+
+  Future<void> _loadWarehouses() async {
+    try {
+      final list = await _warehouseService.getList();
+      if (mounted) setState(() => _warehouses = list);
+    } finally {
+      if (mounted) setState(() => _warehousesLoading = false);
+    }
+  }
+
+  Future<void> _loadWarehouseLocations() async {
+    try {
+      final list = await _warehouseLocationService.getList();
+      if (mounted) setState(() => _warehouseLocations = list);
+    } finally {
+      if (mounted) setState(() => _loadingWarehouses = false);
     }
   }
 
@@ -111,6 +148,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         to: _toDate,
         employeeId: _selectedEmployeeId,
         voucherTypeId: _selectedVoucherId,
+        warehouseId: _selectedWarehouseId,
       );
       if (mounted) setState(() => _movements = data);
     } catch (_) {
@@ -131,31 +169,171 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     });
   }
 
-  // ── Selector de fecha ────────────────────────────────────────────────────
-  Future<void> _pickDate({required bool isFrom}) async {
+  // ── Selector de rango de fechas (un solo control) ────────────────────────
+  Future<void> _pickDateRange() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: (isFrom ? _fromDate : _toDate) ?? now,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      initialDateRange: (_fromDate != null && _toDate != null)
+          ? DateTimeRange(start: _fromDate!, end: _toDate!)
+          : DateTimeRange(start: now, end: now),
+      helpText: 'Rango de fechas',
+      saveText: 'Aplicar',
     );
     if (picked == null) return;
     setState(() {
-      if (isFrom) {
-        _fromDate = picked;
-      } else {
-        _toDate = picked;
-      }
+      _fromDate = picked.start;
+      _toDate = picked.end;
     });
     _loadMovements();
   }
 
-  String _fmtDate(DateTime? d) {
-    if (d == null) return '';
+  void _clearDateRange() {
+    setState(() {
+      _fromDate = null;
+      _toDate = null;
+    });
+    _loadMovements();
+  }
+
+  String _fmtDate(DateTime d) {
     return '${d.day.toString().padLeft(2, '0')}/'
         '${d.month.toString().padLeft(2, '0')}/'
         '${d.year}';
+  }
+
+  String get _dateRangeText {
+    if (_fromDate == null || _toDate == null) return '';
+    return '${_fmtDate(_fromDate!)}  –  ${_fmtDate(_toDate!)}';
+  }
+
+  // ── Transición reutilizable (slide desde la derecha) ─────────────────────
+  Route<bool> _slideRoute(Widget screen) {
+    return PageRouteBuilder<bool>(
+      pageBuilder: (context, animation, secondaryAnimation) => screen,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final tween = Tween(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).chain(CurveTween(curve: Curves.easeInOut));
+        return SlideTransition(position: animation.drive(tween), child: child);
+      },
+      transitionDuration: const Duration(milliseconds: 350),
+    );
+  }
+
+  void _showMovementDetails(BuildContext context) async {
+    Set<int> selectedWarehouses = {};
+    DateTimeRange? dateRange;
+    int selectedVoucher = _selectedVoucherId;
+    await _loadWarehouseLocations();
+    final items = CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
+      _voucherTypes,
+      idSelector: (p) => p.id,
+      labelSelector: (p) => "${p.code} - ${p.name}",
+      subtitleSelector: (p) => p.voucherCategory == VoucherCategoryEnum.income
+          ? "INGRESO"
+          : "SALIDA",
+    );
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Detalle Movimientos',
+      fileName: 'detalle_movimientos.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+
+          String dateText = 'Todas las fechas';
+          if (dateRange != null) {
+            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
+            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
+            dateText = '$start - $end';
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiObjectDropdownInput<VoucherTypeModel>(
+                items: items,
+                initialValue: items.isNotEmpty ? items.first : null,
+                label: 'Tipo de movimiento *',
+                isLoading: _voucherTypesLoading,
+                onChanged: (item) {
+                  _selectedVoucherId = item!.object.id;
+                },
+              ),
+              const SizedBox(height: 20),
+              CofiMultiDropdownInput(
+                items: _warehouseLocations,
+                label: 'Almacenes',
+                isLoading: _loadingWarehouses,
+                hint: 'Todos los almacenes',
+                prefixIcon: Icons.warehouse_outlined,
+                initialValue: selectedWarehouses,
+                onChanged: (val) {
+                  setFilterState(() => selectedWarehouses = val ?? {});
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              setFilterState(() => dateRange = null);
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await _movementService.getDetailMovPdf(
+          selectedVoucher,
+          warehousesId: selectedWarehouses.isEmpty
+              ? null
+              : selectedWarehouses.toList(),
+          startDate: dateRange?.start,
+          endDate: dateRange?.end,
+        );
+      },
+    );
   }
 
   // ── UI ───────────────────────────────────────────────────────────────────
@@ -306,35 +484,11 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       color: Colors.blueAccent,
                       onPressed: (p) async {
                         final result = await Navigator.of(context).push<bool>(
-                          PageRouteBuilder(
-                            pageBuilder:
-                                (context, animation, secondaryAnimation) {
-                                  return UpdateMovScreen(
-                                    movementId: p.id,
-                                    number: p.number,
-                                    voucherType: p.voucherType,
-                                  );
-                                },
-                            transitionsBuilder:
-                                (
-                                  context,
-                                  animation,
-                                  secondaryAnimation,
-                                  child,
-                                ) {
-                                  const begin = Offset(1.0, 0.0);
-                                  const end = Offset.zero;
-                                  final tween = Tween(
-                                    begin: begin,
-                                    end: end,
-                                  ).chain(CurveTween(curve: Curves.easeInOut));
-                                  return SlideTransition(
-                                    position: animation.drive(tween),
-                                    child: child,
-                                  );
-                                },
-                            transitionDuration: const Duration(
-                              milliseconds: 350,
+                          _slideRoute(
+                            UpdateMovScreen(
+                              movementId: p.id,
+                              number: p.number,
+                              voucherType: p.voucherType,
                             ),
                           ),
                         );
@@ -348,35 +502,11 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                     //   icon: Icons.history,
                     //   onPressed: (p) async {
                     //     final result = await Navigator.of(context).push<bool>(
-                    //       PageRouteBuilder(
-                    //         pageBuilder:
-                    //             (context, animation, secondaryAnimation) {
-                    //               return HistoricMovScreen(
-                    //                 movementId: p.id,
-                    //                 number: p.number,
-                    //                 voucherType: p.voucherType,
-                    //               );
-                    //             },
-                    //         transitionsBuilder:
-                    //             (
-                    //               context,
-                    //               animation,
-                    //               secondaryAnimation,
-                    //               child,
-                    //             ) {
-                    //               const begin = Offset(1.0, 0.0);
-                    //               const end = Offset.zero;
-                    //               final tween = Tween(
-                    //                 begin: begin,
-                    //                 end: end,
-                    //               ).chain(CurveTween(curve: Curves.easeInOut));
-                    //               return SlideTransition(
-                    //                 position: animation.drive(tween),
-                    //                 child: child,
-                    //               );
-                    //             },
-                    //         transitionDuration: const Duration(
-                    //           milliseconds: 350,
+                    //       _slideRoute(
+                    //         HistoricMovScreen(
+                    //           movementId: p.id,
+                    //           number: p.number,
+                    //           voucherType: p.voucherType,
                     //         ),
                     //       ),
                     //     );
@@ -392,58 +522,68 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     );
   }
 
+  // ── Barra de filtros responsive ──────────────────────────────────────────
+  //
+  // Fila 1: búsqueda + botón agregar.
+  // Fila 2: filtros en cuadrícula (4 / 2 / 1 columnas según ancho disponible).
+  //
+  // Se usa el ancho REAL disponible (constraints.maxWidth), que ya descuenta
+  // el menú lateral, así que funciona igual en 1366x768 que en pantallas
+  // grandes, sin depender del zoom del navegador.
   Widget _buildFilterBar(ColorScheme cs) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 768;
-        return isWide ? _buildWideFilterBar(cs) : _buildNarrowFilterBar(cs);
+        final width = constraints.maxWidth;
+        final columns = width >= _kFourColumnsMin
+            ? 4
+            : width >= _kTwoColumnsMin
+            ? 2
+            : 1;
+        final compact = width < _kTwoColumnsMin;
+        final itemWidth = (width - _kFilterSpacing * (columns - 1)) / columns;
+
+        final filters = <Widget>[
+          _voucherTypeDropdown(),
+          _warehouseDropdown(),
+          _dateRangeChip(cs),
+          _employeeDropdown(),
+        ];
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (compact) ...[
+              _searchField(),
+              const SizedBox(height: _kFilterSpacing),
+              _addButton(),
+              const SizedBox(height: _kFilterSpacing),
+              _addReportDetailMov(),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: _searchField()),
+                  const SizedBox(width: _kFilterSpacing),
+                  _addButton(),
+                  const SizedBox(width: _kFilterSpacing),
+                  _addReportDetailMov(),
+                ],
+              ),
+            const SizedBox(height: _kFilterSpacing),
+            Wrap(
+              spacing: _kFilterSpacing,
+              runSpacing: _kFilterSpacing,
+              children: [
+                for (final f in filters) SizedBox(width: itemWidth, child: f),
+              ],
+            ),
+          ],
+        );
       },
     );
   }
 
-  // ── Versión ancha (desktop) ──────────────────────────────────────────────
-  Widget _buildWideFilterBar(ColorScheme cs) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(flex: 2, child: _searchField()),
-        const SizedBox(width: 10),
-        SizedBox(width: 300, child: _voucherTypeDropdown()),
-        const SizedBox(width: 10),
-        Expanded(flex: 1, child: _fromDateChip(cs)),
-        const SizedBox(width: 8),
-        Expanded(flex: 1, child: _toDateChip(cs)),
-        const SizedBox(width: 10),
-        SizedBox(width: 300, child: _employeeDropdown()),
-        const SizedBox(width: 10),
-        _addButton(),
-      ],
-    );
-  }
-
-  Widget _buildNarrowFilterBar(ColorScheme cs) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _searchField(),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            SizedBox(width: 260, child: _voucherTypeDropdown()),
-            SizedBox(width: 160, child: _fromDateChip(cs)),
-            SizedBox(width: 160, child: _toDateChip(cs)),
-            SizedBox(width: 260, child: _employeeDropdown()),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(width: double.infinity, child: _addButton()),
-      ],
-    );
-  }
-
-  // ── Sub-widgets extraídos para reusar en ambos layouts ───────────────────
+  // ── Sub-widgets de filtros ───────────────────────────────────────────────
   Widget _searchField() {
     return TextField(
       controller: _searchController,
@@ -463,24 +603,30 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 12,
+          vertical: 14,
         ),
       ),
-      onChanged: _onSearchChanged,
+      onChanged: (v) {
+        setState(() {}); // refresca el botón de limpiar
+        _onSearchChanged(v);
+      },
     );
   }
 
   Widget _voucherTypeDropdown() {
+    final items = CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
+      _voucherTypes,
+      idSelector: (p) => p.id,
+      labelSelector: (p) => "${p.code} - ${p.name}",
+      subtitleSelector: (p) => p.voucherCategory == VoucherCategoryEnum.income
+          ? "INGRESO"
+          : "SALIDA",
+    );
+
     return CofiObjectDropdownInput<VoucherTypeModel>(
-      items: CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
-        _voucherTypes,
-        idSelector: (p) => p.id,
-        labelSelector: (p) => "${p.code} - ${p.name}",
-        subtitleSelector: (p) => p.voucherCategory == VoucherCategoryEnum.income
-            ? "INGRESO"
-            : "SALIDA",
-      ),
+      items: items,
       label: 'Tipo de movimiento *',
+      initialValue: items.isNotEmpty ? items.first : null,
       isLoading: _voucherTypesLoading,
       onChanged: (item) {
         _onVoucherTypeChanged(item!.object);
@@ -489,34 +635,13 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     );
   }
 
-  Widget _fromDateChip(ColorScheme cs) {
-    return _DateFilterChip(
-      label: 'Desde',
-      value: _fmtDate(_fromDate),
-      icon: Icons.calendar_today_outlined,
-      onTap: () => _pickDate(isFrom: true),
-      onClear: _fromDate != null
-          ? () {
-              setState(() => _fromDate = null);
-              _loadMovements();
-            }
-          : null,
-      cs: cs,
-    );
-  }
-
-  Widget _toDateChip(ColorScheme cs) {
-    return _DateFilterChip(
-      label: 'Hasta',
-      value: _fmtDate(_toDate),
-      icon: Icons.calendar_month_outlined,
-      onTap: () => _pickDate(isFrom: false),
-      onClear: _toDate != null
-          ? () {
-              setState(() => _toDate = null);
-              _loadMovements();
-            }
-          : null,
+  Widget _dateRangeChip(ColorScheme cs) {
+    return _DateRangeFilter(
+      label: 'Rango de fechas',
+      value: _dateRangeText,
+      height: _kFieldHeight,
+      onTap: _pickDateRange,
+      onClear: _fromDate != null ? _clearDateRange : null,
       cs: cs,
     );
   }
@@ -535,53 +660,58 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     );
   }
 
+  Widget _warehouseDropdown() {
+    return CofiDropdownInput(
+      isLoading: _warehousesLoading,
+      items: _warehouses,
+      label: 'Almacen',
+      initialValue: 1,
+      prefixIcon: Icons.warehouse,
+      showClearButton: true,
+      onChanged: (v) {
+        setState(() => _selectedWarehouseId = v);
+        _loadMovements();
+      },
+    );
+  }
+
   Widget _addButton() {
     return CofiActionButton(
       icon: Icons.add,
       text: 'Agregar',
       onPressed: () async {
-        final result = await Navigator.of(context).push<bool>(
-          PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) {
-              return const GenerateMovScreen();
-            },
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-                  const begin = Offset(1.0, 0.0);
-                  const end = Offset.zero;
-                  final tween = Tween(
-                    begin: begin,
-                    end: end,
-                  ).chain(CurveTween(curve: Curves.easeInOut));
-                  return SlideTransition(
-                    position: animation.drive(tween),
-                    child: child,
-                  );
-                },
-            transitionDuration: const Duration(milliseconds: 350),
-          ),
-        );
+        final result = await Navigator.of(
+          context,
+        ).push<bool>(_slideRoute(const GenerateMovScreen()));
         if (result == true) {
           _loadMovements();
         }
       },
     );
   }
+
+  Widget _addReportDetailMov() {
+    return CofiActionOutlineButton(
+      icon: Icons.picture_as_pdf,
+      text: 'Detalle Mov.',
+      onPressed: () => _showMovementDetails(context),
+    );
+  }
 }
 
-// ── Widget auxiliar para chips de filtro de fecha ────────────────────────────
-class _DateFilterChip extends StatelessWidget {
+// ── Filtro de rango de fechas (un solo control, alto uniforme) ───────────────
+class _DateRangeFilter extends StatelessWidget {
   final String label;
   final String value;
-  final IconData icon;
+  final double height;
   final VoidCallback onTap;
   final VoidCallback? onClear;
   final ColorScheme cs;
 
-  const _DateFilterChip({
+  const _DateRangeFilter({
     required this.label,
     required this.value,
-    required this.icon,
+    required this.height,
     required this.onTap,
     required this.cs,
     this.onClear,
@@ -590,11 +720,14 @@ class _DateFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasValue = value.isNotEmpty;
+    final fg = hasValue ? cs.primary : cs.onSurfaceVariant;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           border: Border.all(
             color: hasValue
@@ -606,26 +739,29 @@ class _DateFilterChip extends StatelessWidget {
           color: hasValue ? cs.primary.withValues(alpha: 0.07) : cs.surface,
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 16,
-              color: hasValue ? cs.primary : cs.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              hasValue ? value : label,
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                color: hasValue ? cs.primary : cs.onSurfaceVariant,
-                fontWeight: hasValue ? FontWeight.w600 : FontWeight.normal,
+            Icon(Icons.date_range_outlined, size: 18, color: fg),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                hasValue ? value : label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                  color: fg,
+                  fontWeight: hasValue ? FontWeight.w600 : FontWeight.normal,
+                ),
               ),
             ),
             if (onClear != null) ...[
               const SizedBox(width: 4),
-              GestureDetector(
+              InkWell(
                 onTap: onClear,
-                child: Icon(Icons.close, size: 14, color: cs.primary),
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(Icons.close, size: 16, color: cs.primary),
+                ),
               ),
             ],
           ],

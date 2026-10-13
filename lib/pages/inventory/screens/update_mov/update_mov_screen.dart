@@ -282,6 +282,9 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         item.quantityController.text = q == q.truncateToDouble()
             ? q.toInt().toString()
             : q.toString();
+        // Guardamos la cantidad original para compensarla al calcular el stock
+        // en modo edición (el backend ya la descontó del stock disponible).
+        item.originalQuantity = q;
         final a = d.amount;
         item.costController.text = a == a.truncateToDouble()
             ? a.toInt().toString()
@@ -451,6 +454,12 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       }
 
       if (mounted && stock != null) {
+        // En modo EDICIÓN: el backend ya descontó la cantidad original del
+        // movimiento que estamos editando. La sumamos de vuelta para obtener
+        // el presupuesto real disponible para este ítem.
+        final adjustedStock = stock + item.originalQuantity;
+
+        // Descontar lo usado en otras filas del mismo lote/bulto/producto
         double usedInOtherRows = 0.0;
         for (int i = 0; i < _items.length; i++) {
           if (i == idx) continue;
@@ -477,16 +486,25 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
           }
         }
 
-        final liveStock = (stock - usedInOtherRows).clamp(0.0, double.infinity);
+        final liveStock = (adjustedStock - usedInOtherRows).clamp(
+          0.0,
+          double.infinity,
+        );
 
         setState(() {
           item.availableStock = liveStock;
+          // En edición: si la cantidad actual ya estaba guardada en el movimiento
+          // (originalQuantity > 0), NO sobreescribimos el campo aunque parezca
+          // mayor al stock API sin ajustar.
           final stockStr = liveStock == liveStock.truncateToDouble()
               ? liveStock.toInt().toString()
               : liveStock.toString();
           if (item.quantityController.text.trim().isEmpty) {
             item.quantityController.text = stockStr;
-          } else if (item.quantity > liveStock) {
+          } else if (item.originalQuantity == 0 &&
+              item.quantity > liveStock) {
+            // Solo sobreescribir si es un ítem NUEVO (no viene del movimiento
+            // guardado) y excede el stock real disponible.
             item.quantityController.text = stockStr;
           }
         });

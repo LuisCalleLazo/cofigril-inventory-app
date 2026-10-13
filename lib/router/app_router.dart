@@ -71,12 +71,16 @@ final appRouter = GoRouter(
       builder: (context, state, child) {
         return Consumer(
           builder: (context, ref, _) {
+            final width = MediaQuery.sizeOf(context).width;
+            final sidebarWidth = width * 0.18;
+
             return FutureBuilder<String>(
               future: LocalStorageService.getUserDisplayName(),
               builder: (context, snapshot) {
                 final displayName = snapshot.data ?? 'Usuario';
                 return DesktopLayout(
                   menuItems: sidebarMenu,
+                  sidebarExpandedWidth: sidebarWidth,
                   logoUrl: 'logo.png',
                   sidebarCollapsible: false,
                   activeRoute: state.uri.toString(),

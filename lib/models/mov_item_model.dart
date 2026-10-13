@@ -20,6 +20,11 @@ class MovItem {
   /// - Sin lote: stock total del producto
   double? availableStock;
 
+  /// Cantidad original guardada en el movimiento que se está editando.
+  /// Se usa en modo edición para sumarla al stock de la API (que ya la descontó)
+  /// y evitar que la UI la sobreescriba con 0.
+  double originalQuantity = 0;
+
   // Listas cargadas dinámicamente por ítem
   List<CofiDropdownItem> lots = [];
   List<CofiDropdownItem> packages = [];

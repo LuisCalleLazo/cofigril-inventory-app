@@ -1,6 +1,8 @@
 import 'package:cofigril_app/models/inventory/warehouse_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 
+import '../../widgets/input/cofi_dropdown_base.dart';
+
 class WarehouseService {
   WarehouseService();
 
@@ -61,6 +63,17 @@ class WarehouseService {
     await _baseService.delete<bool>(
       endpoint: 'warehouse/$id',
       fromJson: (_) => true,
+    );
+  }
+
+  Future<List<CofiDropdownItem>> getList() {
+    return _baseService.get<List<CofiDropdownItem>>(
+      endpoint: 'warehouse/list',
+      fromJson: (json) => CofiDropdownItem.fromJsonList(
+        json as List,
+        idKey: 'id',
+        labelKey: 'name',
+      ),
     );
   }
 }

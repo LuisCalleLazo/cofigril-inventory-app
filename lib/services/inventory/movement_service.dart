@@ -33,6 +33,7 @@ class MovementService {
     DateTime? from,
     DateTime? to,
     int? employeeId,
+    int? warehouseId,
     int? voucherTypeId,
   }) {
     final params = <String, String>{};
@@ -40,6 +41,7 @@ class MovementService {
     if (from != null) params['from'] = from.toUtc().toIso8601String();
     if (to != null) params['to'] = to.toUtc().toIso8601String();
     if (employeeId != null) params['employeeId'] = employeeId.toString();
+    if (warehouseId != null) params['warehouseId'] = warehouseId.toString();
     if (voucherTypeId != null) {
       params['voucherTypeId'] = voucherTypeId.toString();
     }
@@ -191,6 +193,23 @@ class MovementService {
         'details': details,
       },
       fromJson: (json) => json as bool,
+    );
+  }
+
+  Future<Uint8List> getDetailMovPdf(
+    int voucherTypeId, {
+    DateTime? startDate,
+    DateTime? endDate,
+    List<int>? warehousesId,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'movement/details/pdf/$voucherTypeId',
+      queryParams: {
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        if (warehousesId != null && warehousesId.isNotEmpty)
+          'warehousesId': warehousesId,
+      },
     );
   }
 }

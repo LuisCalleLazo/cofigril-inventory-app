@@ -38,9 +38,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     return ToastificationWrapper(
-      config: ToastificationConfig(
-        alignment: Alignment.topRight,
-      ),
+      config: ToastificationConfig(alignment: Alignment.topRight),
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(seedColor: _seedColor),
@@ -48,6 +46,18 @@ class MyApp extends ConsumerWidget {
         themeMode: themeMode,
         title: 'COFIGRIL',
         routerConfig: appRouter,
+
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          final width = mq.size.width;
+          final bool isSmallDesktop = width >= 1100 && width <= 1500;
+          final double scale = isSmallDesktop ? 0.85 : 1.0;
+
+          return MediaQuery(
+            data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          );
+        },
       ),
     );
   }
