@@ -200,6 +200,8 @@ class MovementService {
     int voucherTypeId, {
     DateTime? startDate,
     DateTime? endDate,
+    String? paymentMethod,
+    List<int>? customersId,
     List<int>? warehousesId,
   }) {
     return _baseService.getPdf(
@@ -207,8 +209,11 @@ class MovementService {
       queryParams: {
         if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
         if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        if (customersId != null && customersId.isNotEmpty)
+          'customerIds': customersId,
         if (warehousesId != null && warehousesId.isNotEmpty)
           'warehousesId': warehousesId,
+        if (paymentMethod != null) 'paymentMethod': paymentMethod,
       },
     );
   }

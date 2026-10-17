@@ -31,6 +31,7 @@ class MovItem {
 
   // Controllers de texto
   final TextEditingController quantityController = TextEditingController();
+  final TextEditingController quantityGrossController = TextEditingController();
   final TextEditingController costController = TextEditingController();
   final TextEditingController lotNumberController = TextEditingController();
   final TextEditingController packageNumberController = TextEditingController();
@@ -46,6 +47,14 @@ class MovItem {
   double get quantity =>
       double.tryParse(quantityController.text.replaceAll(',', '.')) ?? 0;
 
+  /// Cantidad bruta (solo rawMaterialIn / ingreso por compra TC).
+  /// Si el campo está vacío se interpreta como null (no enviado).
+  double? get quantityGross {
+    final text = quantityGrossController.text.trim();
+    if (text.isEmpty) return null;
+    return double.tryParse(text.replaceAll(',', '.'));
+  }
+
   double get cost =>
       double.tryParse(costController.text.replaceAll(',', '.')) ?? 0;
 
@@ -57,6 +66,7 @@ class MovItem {
 
   void dispose() {
     quantityController.dispose();
+    quantityGrossController.dispose();
     costController.dispose();
     lotNumberController.dispose();
     packageNumberController.dispose();

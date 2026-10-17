@@ -168,7 +168,9 @@ class MovItemsTable extends StatelessWidget {
       color: cs.onSurfaceVariant,
       fontWeight: FontWeight.w600,
     );
-    final packageLabel = movMode.packageLabelIsPartida
+    final packageLabel = movMode == MovMode.rawMaterialIn
+        ? 'Fardo'
+        : movMode.packageLabelIsPartida
         ? 'Partida'
         : 'Bulto / Partida';
 
@@ -193,6 +195,10 @@ class MovItemsTable extends StatelessWidget {
           ],
           const SizedBox(width: 8),
           Expanded(flex: 1, child: Text('Cantidad', style: style)),
+          if (movMode == MovMode.rawMaterialIn) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 1, child: Text('Cant. Bruta', style: style)),
+          ],
           const SizedBox(width: 8),
           Expanded(flex: 1, child: Text('U.M.', style: style)),
           if (movMode.hasCost) ...[
@@ -301,7 +307,9 @@ class MovItemsTable extends StatelessWidget {
   }
 
   Widget _buildPackageField(BuildContext context, int idx, MovItem item) {
-    final packageLabel = movMode.packageLabelIsPartida
+    final packageLabel = movMode == MovMode.rawMaterialIn
+        ? 'Fardo'
+        : movMode.packageLabelIsPartida
         ? 'Partida'
         : 'Bulto / Partida';
     // En modo actualización, rawMaterialIn pasa de texto libre a dialog/readonly
@@ -449,6 +457,26 @@ class MovItemsTable extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+
+          // Cantidad Bruta (solo rawMaterialIn)
+          if (movMode == MovMode.rawMaterialIn) ...[
+            Expanded(
+              flex: 1,
+              child: CofiTextInput(
+                controller: item.quantityGrossController,
+                labelText: 'Cant. Bruta',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                ],
+                onChanged: (_) => onItemChanged(),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
 
           // U.M.
           Expanded(
@@ -610,6 +638,10 @@ class MovItemsTable extends StatelessWidget {
               ),
             ),
           ),
+          if (movMode == MovMode.rawMaterialIn) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 1, child: const SizedBox()), // Cant. Bruta placeholder
+          ],
           const SizedBox(width: 8),
 
           Expanded(flex: 1, child: const SizedBox()), // U.M.

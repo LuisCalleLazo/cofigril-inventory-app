@@ -290,6 +290,13 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
             ? a.toInt().toString()
             : a.toString();
         item.machineId = d.machineId;
+        // Cantidad bruta (solo rawMaterialIn TC)
+        if (d.quantityGross != null) {
+          final qg = d.quantityGross!;
+          item.quantityGrossController.text = qg == qg.truncateToDouble()
+              ? qg.toInt().toString()
+              : qg.toString();
+        }
         _items.add(item);
       }
 
@@ -717,6 +724,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
             : null,
         'machineId': mode.hasMachine ? item.machineId : null,
         'quality': null,
+        'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
       };
     }).toList();
 
@@ -841,6 +849,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         'lotNumber': lotNumber,
         'packageNumber': packageNumber,
         'quality': null,
+        'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
         'quantity': item.quantity,
         'amount': mode.hasCost ? item.cost : 0.0,
         'machine': machineLabel?.isEmpty ?? true ? null : machineLabel,

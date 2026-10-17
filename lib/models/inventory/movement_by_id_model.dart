@@ -88,6 +88,7 @@ class MovementDetailByIdModel {
   final String? machine;
   final String? quality;
   final String packageNumber;
+  final double? quantityGross;
 
   const MovementDetailByIdModel({
     required this.id,
@@ -104,6 +105,7 @@ class MovementDetailByIdModel {
     this.machine,
     this.quality,
     required this.packageNumber,
+    this.quantityGross,
   });
 
   factory MovementDetailByIdModel.fromJson(Map<String, dynamic> json) {
@@ -130,6 +132,7 @@ class MovementDetailByIdModel {
       machine: json['machine'] as String?,
       quality: json['quality'] as String?,
       packageNumber: json['packageNumber'] as String? ?? '',
+      quantityGross: (json['quantityGross'] as num?)?.toDouble(),
     );
   }
 }

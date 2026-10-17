@@ -1332,6 +1332,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             : null,
         'machineId': mode.hasMachine ? item.machineId : null,
         'quality': null,
+        'quantityGross': mode == MovMode.rawMaterialIn
+            ? item.quantityGross
+            : null,
       };
     }).toList();
 
@@ -1474,6 +1477,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         'lotNumber': lotNumber,
         'packageNumber': packageNumber,
         'quality': null,
+        'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
         'quantity': item.quantity,
         'amount': mode.hasCost ? item.cost : 0.0,
         'machine': machineLabel?.isEmpty ?? true ? null : machineLabel,
