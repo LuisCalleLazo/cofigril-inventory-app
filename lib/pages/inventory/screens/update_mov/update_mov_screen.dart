@@ -604,6 +604,22 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     if (_items.isNotEmpty) {
       final lastItem = _items.last;
 
+      // ── Modo TA (finishedProductOut): solo copiar producto, lote/fardo/cantidad vacíos ──
+      if (mode == MovMode.finishedProductOut) {
+        if (lastItem.productId != null) {
+          newItem.productId = lastItem.productId;
+        }
+        setState(() => _items.add(newItem));
+        final idx = _items.length - 1;
+        await _loadUnitMeasureForItem(idx);
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (mounted && _items.isNotEmpty) {
+            _items.last.lotFocusNode.requestFocus();
+          }
+        });
+        return;
+      }
+
       if (lastItem.productId != null) {
         newItem.productId = lastItem.productId;
       }

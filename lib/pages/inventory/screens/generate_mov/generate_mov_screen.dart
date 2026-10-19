@@ -1049,6 +1049,23 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     if (_items.isNotEmpty) {
       final lastItem = _items.last;
 
+      // ── Modo TA (finishedProductOut): solo copiar producto, lote/fardo/cantidad vacíos ──
+      if (mode == MovMode.finishedProductOut) {
+        if (lastItem.productId != null) {
+          newItem.productId = lastItem.productId;
+        }
+        setState(() => _items.add(newItem));
+        final idx = _items.length - 1;
+        await _loadUnitMeasureForItem(idx);
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (mounted && _items.isNotEmpty) {
+            _items.last.lotFocusNode.requestFocus();
+          }
+        });
+        _scheduleDraftSave();
+        return;
+      }
+
       // 1) Producto anterior o productId = 0 en spareIn
       if (mode == MovMode.spareIn) {
         newItem.productId = 0;
@@ -1332,9 +1349,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             : null,
         'machineId': mode.hasMachine ? item.machineId : null,
         'quality': null,
-        'quantityGross': mode == MovMode.rawMaterialIn
-            ? item.quantityGross
-            : null,
+        'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
       };
     }).toList();
 

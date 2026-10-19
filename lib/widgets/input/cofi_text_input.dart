@@ -1,3 +1,4 @@
+import 'package:cofigril_app/utils/upper_case_text_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -102,7 +103,7 @@ class CofiTextInput extends StatelessWidget {
       maxLines: obscureText ? 1 : maxLines,
       minLines: minLines,
       maxLength: maxLength,
-      inputFormatters: inputFormatters,
+      inputFormatters: [UpperCaseTextFormatter(), ...?inputFormatters],
       style: theme.textTheme.bodyLarge?.copyWith(
         color: enabled ? colorScheme.onSurface : theme.disabledColor,
       ),

@@ -1,3 +1,4 @@
+import 'package:cofigril_app/utils/upper_case_text_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -465,6 +466,7 @@ abstract class CofiObjectDropdownStateBase<T>
           enabled: widget.enabled && !widget.isLoading,
           onChanged: handleSearchChanged,
           style: theme.textTheme.bodyMedium,
+          inputFormatters: [UpperCaseTextFormatter()],
           onTapOutside: (_) {},
           decoration: InputDecoration(
             labelText: widget.label,

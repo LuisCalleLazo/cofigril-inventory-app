@@ -1,3 +1,4 @@
+import 'package:cofigril_app/utils/upper_case_text_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -274,14 +275,14 @@ abstract class CofiDropdownStateBase<T> extends FormFieldState<T> {
         spaceBelow < widget.maxOverlayHeight && spaceAbove > spaceBelow;
 
     final targetAnchor = showAbove ? Alignment.topLeft : Alignment.bottomLeft;
-    final followerAnchor =
-        showAbove ? Alignment.bottomLeft : Alignment.topLeft;
-    final followerOffset =
-        showAbove ? const Offset(0, -4) : const Offset(0, 4);
+    final followerAnchor = showAbove ? Alignment.bottomLeft : Alignment.topLeft;
+    final followerOffset = showAbove ? const Offset(0, -4) : const Offset(0, 4);
 
     final availableSpace = showAbove ? spaceAbove - 12 : spaceBelow - 12;
-    final effectiveMaxHeight =
-        availableSpace.clamp(100.0, widget.maxOverlayHeight);
+    final effectiveMaxHeight = availableSpace.clamp(
+      100.0,
+      widget.maxOverlayHeight,
+    );
 
     return OverlayEntry(
       builder: (overlayContext) {
@@ -456,6 +457,7 @@ abstract class CofiDropdownStateBase<T> extends FormFieldState<T> {
         child: TextField(
           controller: searchController,
           focusNode: focusNode,
+          inputFormatters: [UpperCaseTextFormatter()],
           enabled: widget.enabled && !widget.isLoading,
           onChanged: handleSearchChanged,
           style: theme.textTheme.bodyMedium,

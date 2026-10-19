@@ -38,6 +38,7 @@ class MovItem {
 
   // Focus nodes
   final FocusNode quantityFocusNode = FocusNode();
+  final FocusNode lotFocusNode = FocusNode();
 
   bool lotsLoading = false;
   bool packagesLoading = false;
@@ -71,5 +72,6 @@ class MovItem {
     lotNumberController.dispose();
     packageNumberController.dispose();
     quantityFocusNode.dispose();
+    lotFocusNode.dispose();
   }
 }

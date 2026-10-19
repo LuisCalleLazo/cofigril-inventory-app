@@ -263,15 +263,36 @@ class MovItemsTable extends StatelessWidget {
     final treatAsDropdown = isUpdateMode && movMode == MovMode.rawMaterialIn;
 
     if (movMode.isLotFreeText && !treatAsDropdown) {
+      // Formato de lote para ingreso de producto terminado (TA):
+      // uno o más bloques numéricos seguidos de uno o más bloques de letras,
+      // separados por "/". Ejemplos válidos: 124/Y · 124/25/Y · 124/25/AB
+      final isFinishedIn = movMode == MovMode.finishedProductOut;
       return CofiTextInput(
         controller: item.lotNumberController,
+        focusNode: item.lotFocusNode,
         labelText: 'Lote',
         enabled: item.productId != null || movMode == MovMode.spareIn,
         textInputAction: TextInputAction.next,
-        onChanged: (_) => onItemChanged(),
-        validator: (v) => (item.productId != null || movMode == MovMode.spareIn)
-            ? CofiValidators.required(v)
+        inputFormatters: isFinishedIn
+            ? [
+                // Solo permite dígitos, letras y '/' — sin espacios ni guiones
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9a-zA-Z/]')),
+              ]
             : null,
+        onChanged: (_) => onItemChanged(),
+        validator: (v) {
+          if (item.productId == null && movMode != MovMode.spareIn) return null;
+          final required = CofiValidators.required(v);
+          if (required != null) return required;
+          if (isFinishedIn) {
+            // Patrón: dígito(s)[/dígito(s)]* /letra(s)[/letra(s)]*
+            final pattern = RegExp(r'^\d+(/\d+)*(/[A-Za-z]+)+$');
+            if (!pattern.hasMatch(v!.trim())) {
+              return 'Formato: nº/letra (ej. 124/Y, 124/25/AB)';
+            }
+          }
+          return null;
+        },
       );
     } else if (movMode.usesDialog || treatAsDropdown) {
       // usesDialog (rawMaterialOut, finishedProductSale) → dialog
