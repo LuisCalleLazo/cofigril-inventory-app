@@ -217,4 +217,26 @@ class MovementService {
       },
     );
   }
+
+  Future<Uint8List> getDetailMovFinishedProductPdf({
+    DateTime? startDate,
+    DateTime? endDate,
+    List<int>? warehouseIds,
+    List<int>? customersId,
+    List<int>? productIds,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'movement/details/finished-product/pdf',
+      queryParams: {
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        if (customersId != null && customersId.isNotEmpty)
+          'customerIds': customersId,
+        if (productIds != null && productIds.isNotEmpty)
+          'productIds': productIds,
+        if (warehouseIds != null && warehouseIds.isNotEmpty)
+          'warehouseIds': warehouseIds,
+      },
+    );
+  }
 }

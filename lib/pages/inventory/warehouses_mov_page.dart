@@ -4,8 +4,10 @@ import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 // import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
 import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_screen.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
+import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
 import 'package:cofigril_app/services/inventory/warehouse_service.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:intl/intl.dart';
 import './screens/generate_mov/generate_mov_screen.dart';
@@ -47,6 +49,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   final _voucherTypeService = VoucherTypeService();
   final _unitMeasureService = UnitMeasureService();
   final _customerService = CustomerService();
+  final _productService = ProductService();
 
   List<CofiDropdownItem> _unitMeasures = [];
 
@@ -77,6 +80,9 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   List<CofiDropdownItem> _customers = [];
   bool _loadingCustomers = true;
 
+  List<CofiDropdownItem> _products = [];
+  bool _loadingProducts = true;
+
   // ── Ciclo de vida ────────────────────────────────────────────────────────
   @override
   void initState() {
@@ -102,6 +108,17 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       if (mounted) setState(() => _employees = list);
     } finally {
       if (mounted) setState(() => _employeesLoading = false);
+    }
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final list = await _productService.getList(
+        ProductCategoryEnum.finishedProduct,
+      );
+      if (mounted) setState(() => _products = list);
+    } finally {
+      if (mounted) setState(() => _loadingProducts = false);
     }
   }
 
@@ -394,6 +411,133 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     );
   }
 
+  void _showMovementDetailsFinishedProduct(BuildContext context) async {
+    Set<int> selectedWarehouses = {};
+    Set<int> selectedCustomers = {};
+    Set<int> selectedProducts = {};
+    DateTimeRange? dateRange;
+    await _loadWarehouses();
+    await _loadCustomers();
+    await _loadProducts();
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Detalle Movimientos Producto Terminado',
+      fileName: 'detalle_movimientos_producto_terminado.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+
+          String dateText = 'Todas las fechas';
+          if (dateRange != null) {
+            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
+            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
+            dateText = '$start - $end';
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiMultiDropdownInput(
+                items: _warehouses,
+                label: 'Almacenes',
+                isLoading: _warehousesLoading,
+                hint: 'Todos los almacenes',
+                prefixIcon: Icons.warehouse_outlined,
+                initialValue: selectedWarehouses,
+                onChanged: (val) {
+                  setFilterState(() => selectedWarehouses = val ?? {});
+                },
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 20),
+              CofiMultiDropdownInput(
+                items: _customers,
+                label: 'Clientes',
+                isLoading: _loadingCustomers,
+                hint: 'Todos los clientes',
+                prefixIcon: Icons.person,
+                initialValue: selectedCustomers,
+                onChanged: (val) {
+                  setFilterState(() => selectedCustomers = val ?? {});
+                },
+              ),
+
+              const SizedBox(height: 20),
+              CofiMultiDropdownInput(
+                items: _products,
+                label: 'Producto Terminado',
+                isLoading: _loadingProducts,
+                hint: 'Todos los productos terminados',
+                prefixIcon: Icons.warehouse_outlined,
+                initialValue: selectedProducts,
+                onChanged: (val) {
+                  setFilterState(() => selectedProducts = val ?? {});
+                },
+              ),
+              const SizedBox(height: 20),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              setFilterState(() => dateRange = null);
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await _movementService.getDetailMovFinishedProductPdf(
+          startDate: dateRange?.start,
+          endDate: dateRange?.end,
+          customersId: selectedCustomers.isEmpty
+              ? null
+              : selectedCustomers.toList(),
+          warehouseIds: selectedWarehouses.isEmpty
+              ? null
+              : selectedWarehouses.toList(),
+          productIds: selectedProducts.isEmpty
+              ? null
+              : selectedProducts.toList(),
+        );
+      },
+    );
+  }
+
   // ── UI ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -616,6 +760,8 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
               _addButton(),
               const SizedBox(height: _kFilterSpacing),
               _addReportDetailMov(),
+              const SizedBox(height: _kFilterSpacing),
+              _addReportDetailMovFinishedProduct(),
             ] else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -625,6 +771,8 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                   _addButton(),
                   const SizedBox(width: _kFilterSpacing),
                   _addReportDetailMov(),
+                  const SizedBox(height: _kFilterSpacing),
+                  _addReportDetailMovFinishedProduct(),
                 ],
               ),
             const SizedBox(height: _kFilterSpacing),
@@ -753,6 +901,14 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       icon: Icons.picture_as_pdf,
       text: 'Detalle Mov.',
       onPressed: () => _showMovementDetails(context),
+    );
+  }
+
+  Widget _addReportDetailMovFinishedProduct() {
+    return CofiActionOutlineButton(
+      icon: Icons.picture_as_pdf,
+      text: 'Producto Term.',
+      onPressed: () => _showMovementDetailsFinishedProduct(context),
     );
   }
 }
