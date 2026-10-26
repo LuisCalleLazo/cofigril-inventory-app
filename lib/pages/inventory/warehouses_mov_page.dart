@@ -450,14 +450,6 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                 },
               ),
               const SizedBox(height: 20),
-              Text(
-                'Rango de fechas',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 20),
               CofiMultiDropdownInput(
                 items: _customers,
                 label: 'Clientes',
@@ -483,6 +475,14 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                 },
               ),
               const SizedBox(height: 20),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 12),
               InkWell(
                 onTap: () async {
                   final now = DateTime.now();
