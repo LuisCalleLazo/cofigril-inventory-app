@@ -1,3 +1,4 @@
+import 'package:cofigril_app/models/inventory/historic_movement_model.dart';
 import 'package:cofigril_app/models/inventory/movement_by_id_model.dart';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
@@ -35,6 +36,7 @@ class MovementService {
     int? employeeId,
     int? warehouseId,
     int? voucherTypeId,
+    bool? isActive,
   }) {
     final params = <String, String>{};
     if (search != null && search.isNotEmpty) params['search'] = search;
@@ -44,6 +46,9 @@ class MovementService {
     if (warehouseId != null) params['warehouseId'] = warehouseId.toString();
     if (voucherTypeId != null) {
       params['voucherTypeId'] = voucherTypeId.toString();
+    }
+    if (isActive != null) {
+      params['isActive'] = isActive.toString();
     }
 
     final query = params.entries
@@ -237,6 +242,30 @@ class MovementService {
         if (warehouseIds != null && warehouseIds.isNotEmpty)
           'warehouseIds': warehouseIds,
       },
+    );
+  }
+
+  Future<List<HistoricMovementModel>> getHistoricMovements(int movementId) {
+    return _baseService.get<List<HistoricMovementModel>>(
+      endpoint: 'movement/historic/list/$movementId',
+      fromJson: (json) {
+        return (json as List)
+            .map(
+              (e) => HistoricMovementModel.fromJson(e as Map<String, dynamic>),
+            )
+            .toList();
+      },
+    );
+  }
+
+  Future<MovementByIdModel> getHistoricMovementById(
+    String historicId,
+    bool isActive,
+  ) {
+    return _baseService.get<MovementByIdModel>(
+      endpoint: 'movement/historic/$historicId/$isActive',
+      fromJson: (json) =>
+          MovementByIdModel.fromJson(json as Map<String, dynamic>),
     );
   }
 }

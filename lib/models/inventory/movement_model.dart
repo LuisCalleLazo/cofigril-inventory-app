@@ -10,6 +10,7 @@ class MovementModel {
   final String warehouse;
   final double quantity;
   final double totalAmount;
+  final bool isActive;
 
   MovementModel({
     required this.id,
@@ -23,6 +24,7 @@ class MovementModel {
     required this.warehouse,
     required this.quantity,
     required this.totalAmount,
+    required this.isActive,
   });
 
   factory MovementModel.fromJson(Map<String, dynamic> json) {
@@ -38,6 +40,7 @@ class MovementModel {
       warehouse: _toString(json['warehouse']),
       quantity: _toDouble(json['quantity']),
       totalAmount: _toDouble(json['totalAmount']),
+      isActive: _toBool(json['isActive']),
     );
   }
 
@@ -46,6 +49,18 @@ class MovementModel {
     if (value is int) return value;
     if (value is num) return value.toInt();
     return int.tryParse(value.toString()) ?? 0;
+  }
+
+  static bool _toBool(dynamic value) {
+    if (value == null) return false;
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+
+    if (value is String) {
+      return value.toLowerCase() == 'true' || value == '1';
+    }
+
+    return false;
   }
 
   static double _toDouble(dynamic value) {

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
-// import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
+import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
 import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_screen.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
@@ -70,6 +70,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   bool _employeesLoading = true;
   bool _warehousesLoading = true;
   bool _voucherTypesLoading = true;
+  bool? _selectedIsActive = true;
 
   final WarehouseLocationService _warehouseLocationService =
       WarehouseLocationService();
@@ -189,6 +190,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         employeeId: _selectedEmployeeId,
         voucherTypeId: _selectedVoucherId,
         warehouseId: _selectedWarehouseId,
+        isActive: _selectedIsActive,
       );
       if (mounted) setState(() => _movements = data);
     } catch (_) {
@@ -594,13 +596,6 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       sortValue: (p) => p.employee,
                     ),
                     AsaTableColumn(
-                      key: 'refMovement',
-                      label: 'Referencia',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.refMovement,
-                      sortValue: (p) => p.refMovement,
-                    ),
-                    AsaTableColumn(
                       key: 'quantity',
                       label: 'Cantidad [ KG / GRS ]',
                       align: TextAlign.center,
@@ -615,12 +610,23 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                         valueGetter: (p) => p.totalAmount.toString(),
                         sortValue: (p) => p.totalAmount,
                       ),
+
+                    AsaTableColumn(
+                      key: 'isActice',
+                      label: 'Activo',
+                      align: TextAlign.center,
+                      valueGetter: (p) => p.isActive ? 'Activo' : 'Eliminado',
+                      sortValue: (p) => p.isActive.toString(),
+                      backgroundColorGetter: (p) =>
+                          p.isActive ? Colors.green : Colors.red,
+                    ),
                   ],
                   actions: [
                     AsaTableAction(
                       label: 'Ver Documento',
                       icon: Icons.picture_as_pdf,
                       color: Colors.orange,
+                      enabled: (p) => p.isActive,
                       onPressed: (p) async {
                         // Si aún no se cargaron las unidades, cargar ahora
                         if (_unitMeasures.isEmpty) {
@@ -667,6 +673,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                     AsaTableAction(
                       label: 'Eliminar',
                       icon: Icons.delete,
+                      enabled: (p) => p.isActive,
                       color: Colors.red,
                       onPressed: (p) async {
                         final delete = await CofiDialog.confirm(
@@ -680,9 +687,11 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                         await _loadMovements();
                       },
                     ),
+
                     AsaTableAction(
                       label: 'Editar',
                       icon: Icons.edit,
+                      enabled: (p) => p.isActive,
                       color: Colors.blueAccent,
                       onPressed: (p) async {
                         final result = await Navigator.of(context).push<bool>(
@@ -699,24 +708,24 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                         }
                       },
                     ),
-                    // AsaTableAction(
-                    //   label: 'Ver historicos',
-                    //   icon: Icons.history,
-                    //   onPressed: (p) async {
-                    //     final result = await Navigator.of(context).push<bool>(
-                    //       _slideRoute(
-                    //         HistoricMovScreen(
-                    //           movementId: p.id,
-                    //           number: p.number,
-                    //           voucherType: p.voucherType,
-                    //         ),
-                    //       ),
-                    //     );
-                    //     if (result == true) {
-                    //       _loadMovements();
-                    //     }
-                    //   },
-                    // ),
+                    AsaTableAction(
+                      label: 'Ver historicos',
+                      icon: Icons.history,
+                      onPressed: (p) async {
+                        final result = await Navigator.of(context).push<bool>(
+                          _slideRoute(
+                            HistoricMovScreen(
+                              movementId: p.id,
+                              number: p.number,
+                              voucherType: p.voucherType,
+                            ),
+                          ),
+                        );
+                        if (result == true) {
+                          _loadMovements();
+                        }
+                      },
+                    ),
                   ],
                 ),
         ],
@@ -749,6 +758,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
           _warehouseDropdown(),
           _dateRangeChip(cs),
           _employeeDropdown(),
+          _isActiveDropdown(),
         ];
 
         return Column(
@@ -785,6 +795,37 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
             ),
           ],
         );
+      },
+    );
+  }
+
+  Widget _isActiveDropdown() {
+    // Mapeo: 1 -> true, 2 -> false, 3 -> null (todos)
+    final items = const [
+      CofiDropdownItem(id: 1, label: 'Activos'),
+      CofiDropdownItem(id: 2, label: 'Eliminados'),
+      CofiDropdownItem(id: 3, label: 'Todos'),
+    ];
+
+    final initialId = _selectedIsActive == null
+        ? 3
+        : (_selectedIsActive! ? 1 : 2);
+
+    return CofiDropdownInput(
+      items: items,
+      label: 'Estado',
+      initialValue: initialId,
+      prefixIcon: Icons.toggle_on_outlined,
+      showClearButton: false,
+      onChanged: (v) {
+        setState(() {
+          _selectedIsActive = switch (v) {
+            1 => true,
+            2 => false,
+            _ => null,
+          };
+        });
+        _loadMovements();
       },
     );
   }

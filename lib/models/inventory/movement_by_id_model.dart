@@ -11,6 +11,7 @@ class MovementByIdModel {
   final String voucherCategory; // VoucherCategoryEnum serializado como string
   final double exchangeRate;
   final String reason;
+  final String? reasonUpdate;
   final String documentDate;
   final String voucherType;
   final String employee;
@@ -31,6 +32,7 @@ class MovementByIdModel {
     required this.voucherCategory,
     required this.exchangeRate,
     required this.reason,
+    this.reasonUpdate,
     required this.documentDate,
     required this.voucherType,
     required this.employee,
@@ -53,6 +55,7 @@ class MovementByIdModel {
       voucherCategory: json['voucherCategory']?.toString() ?? '',
       exchangeRate: (json['exchangeRate'] as num).toDouble(),
       reason: json['reason'] as String? ?? 'SIN OBSERVACIONES',
+      reasonUpdate: json['reasonUpdate'] as String?,
       documentDate: json['documentDate'] as String,
       voucherType: json['voucherType'] as String? ?? '',
       employee: json['employee'] as String? ?? '',
