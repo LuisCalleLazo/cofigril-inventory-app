@@ -147,6 +147,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     _items.add(MovItem());
     // Intentar restaurar borrador luego de que los datos iniciales carguen
     _tryRestoreDraft();
+    _creditDaysController.text = "30";
   }
 
   @override
@@ -1304,11 +1305,44 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         }
         final productId = _items[i].productId ?? '';
         final key = '$productId|$lotId|${pkgId ?? 0}';
-        if (seen.contains(key)) {
+        if (seen.contains(key) && mode != MovMode.finishedProductSale) {
           _showError('El lote y partida de la fila ${i + 1} están duplicados.');
           return;
         }
         seen.add(key);
+      }
+
+      if (mode == MovMode.finishedProductSale) {
+        final quantitiesByPackage = <int, double>{};
+        final firstRowByPackage = <int, int>{};
+        for (var i = 0; i < _items.length; i++) {
+          final packageId = _items[i].packageId;
+          if (packageId == null || packageId <= 0) continue;
+          quantitiesByPackage.update(
+            packageId,
+            (quantity) => quantity + _items[i].quantity,
+            ifAbsent: () => _items[i].quantity,
+          );
+          firstRowByPackage.putIfAbsent(packageId, () => i);
+        }
+
+        for (final entry in quantitiesByPackage.entries) {
+          late final double stock;
+          try {
+            stock = await _lotService.getProductPackageStock(entry.key);
+          } catch (error) {
+            _showError('No se pudo validar el stock de la partida: $error');
+            return;
+          }
+          if (entry.value > stock) {
+            final row = firstRowByPackage[entry.key]! + 1;
+            _showError(
+              'Stock insuficiente para la partida de la fila $row. '
+              'Disponible: ${stock.toStringAsFixed(2)}.',
+            );
+            return;
+          }
+        }
       }
     } else if (mode.hasLot) {
       for (int i = 0; i < _items.length; i++) {

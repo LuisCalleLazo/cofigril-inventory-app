@@ -268,4 +268,19 @@ class MovementService {
           MovementByIdModel.fromJson(json as Map<String, dynamic>),
     );
   }
+
+  Future<Uint8List> getMovHistoricPdf({
+    int? voucherTypeId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'movement/historic/pdf',
+      queryParams: {
+        'voucherTypeId': ?voucherTypeId,
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
+    );
+  }
 }

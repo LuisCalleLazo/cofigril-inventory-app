@@ -11,6 +11,8 @@ class LotPackageSelectorDialog extends StatefulWidget {
   final List<MovItem>? currentItems;
   final int? currentItemIndex;
   final int? warehouseId;
+  final bool allowPackageReuse;
+  final Map<int, double>? restoredStockByPackage;
 
   const LotPackageSelectorDialog({
     super.key,
@@ -18,6 +20,8 @@ class LotPackageSelectorDialog extends StatefulWidget {
     this.currentItems,
     this.currentItemIndex,
     this.warehouseId,
+    this.allowPackageReuse = false,
+    this.restoredStockByPackage,
   });
 
   static Future<LotPackageModel?> show(
@@ -26,6 +30,8 @@ class LotPackageSelectorDialog extends StatefulWidget {
     int? warehouseId, {
     List<MovItem>? currentItems,
     int? currentItemIndex,
+    bool allowPackageReuse = false,
+    Map<int, double>? restoredStockByPackage,
   }) {
     return showDialog<LotPackageModel>(
       context: context,
@@ -34,6 +40,8 @@ class LotPackageSelectorDialog extends StatefulWidget {
         warehouseId: warehouseId,
         currentItems: currentItems,
         currentItemIndex: currentItemIndex,
+        allowPackageReuse: allowPackageReuse,
+        restoredStockByPackage: restoredStockByPackage,
       ),
     );
   }
@@ -512,10 +520,17 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                           }
                         }
 
-                        final double liveStock = (pkg.stock - usedInOtherRows)
-                            .clamp(0.0, double.infinity);
+                        final restoredStock =
+                            widget.restoredStockByPackage?[pkg.packageId] ??
+                            0.0;
+                        final double liveStock =
+                            (pkg.stock + restoredStock - usedInOtherRows).clamp(
+                              0.0,
+                              double.infinity,
+                            );
                         final bool isEnabled =
-                            !isUsedInOtherRow && liveStock > 0;
+                            (widget.allowPackageReuse || !isUsedInOtherRow) &&
+                            liveStock > 0;
 
                         return Container(
                           margin: const EdgeInsets.only(left: 8, bottom: 4),
@@ -561,11 +576,21 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                                     : cs.onSurface.withValues(alpha: 0.4),
                               ),
                             ),
-                            subtitle: isUsedInOtherRow
+                            subtitle:
+                                isUsedInOtherRow && !widget.allowPackageReuse
                                 ? Text(
                                     'En uso en otra fila',
                                     style: TextStyle(
                                       color: cs.error.withValues(alpha: 0.7),
+                                      fontSize: 11,
+                                    ),
+                                  )
+                                : isUsedInOtherRow
+                                ? Text(
+                                    'Usado en otras filas · disponible: '
+                                    '${_fmt(liveStock)}',
+                                    style: TextStyle(
+                                      color: cs.onSurfaceVariant,
                                       fontSize: 11,
                                     ),
                                   )

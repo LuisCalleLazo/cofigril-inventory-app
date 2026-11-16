@@ -448,6 +448,7 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
                         child: CofiTextInput(
                           controller: widget.creditDaysController,
                           labelText: 'Días crédito',
+                          
                           keyboardType: TextInputType.number,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,

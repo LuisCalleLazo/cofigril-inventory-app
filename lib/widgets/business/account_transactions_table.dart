@@ -11,14 +11,6 @@ import 'package:flutter/material.dart';
 class AccountTransactionsTable extends StatelessWidget {
   final List<TransactionModel> transactions;
 
-  /// Callback para editar un movimiento (p. ej. corregir descripción o
-  /// anular un pago). Se deja el hook listo; la implementación del
-  /// diálogo queda a cargo de la pantalla que lo use.
-  final ValueChanged<TransactionModel>? onEdit;
-
-  /// Callback para eliminar/anular un movimiento.
-  final ValueChanged<TransactionModel>? onDelete;
-
   /// Callback para ver el documento origen (venta, compra, recibo, etc.)
   /// cuando `documentId` no es nulo.
   final ValueChanged<TransactionModel>? onViewDocument;
@@ -27,8 +19,6 @@ class AccountTransactionsTable extends StatelessWidget {
   const AccountTransactionsTable({
     super.key,
     required this.transactions,
-    this.onEdit,
-    this.onDelete,
     this.onViewDocument,
     this.onViewMovement,
   });
@@ -110,17 +100,6 @@ class AccountTransactionsTable extends StatelessWidget {
             color: Colors.orange,
             enabled: (t) => t.movementId != null,
             onPressed: onViewMovement!,
-          ),
-
-        if (onEdit != null)
-          AsaTableAction(label: 'Editar', icon: Icons.edit, onPressed: onEdit!),
-
-        if (onDelete != null)
-          AsaTableAction(
-            label: 'Eliminar',
-            icon: Icons.delete,
-            color: Colors.red,
-            onPressed: onDelete!,
           ),
       ],
     );

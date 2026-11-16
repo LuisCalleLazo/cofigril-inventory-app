@@ -2,29 +2,80 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
-class PdfViewerDialog extends StatelessWidget {
-  final Uint8List bytes;
+class PdfViewerDialog extends StatefulWidget {
+  final Uint8List? bytes;
+  final Future<Uint8List> Function()? loadPdf;
   final String title;
   final String fileName;
 
   const PdfViewerDialog({
     super.key,
-    required this.bytes,
+    this.bytes,
+    this.loadPdf,
     this.title = 'Documento',
     this.fileName = 'documento.pdf',
-  });
+  }) : assert(bytes != null || loadPdf != null);
 
   static Future<void> show(
     BuildContext context, {
-    required Uint8List bytes,
+    Uint8List? bytes,
+    Future<Uint8List> Function()? loadPdf,
     String title = 'Documento',
     String fileName = 'documento.pdf',
   }) {
     return showDialog(
       context: context,
-      builder: (_) =>
-          PdfViewerDialog(bytes: bytes, title: title, fileName: fileName),
+      builder: (_) => PdfViewerDialog(
+        bytes: bytes,
+        loadPdf: loadPdf,
+        title: title,
+        fileName: fileName,
+      ),
     );
+  }
+
+  @override
+  State<PdfViewerDialog> createState() => _PdfViewerDialogState();
+}
+
+class _PdfViewerDialogState extends State<PdfViewerDialog> {
+  Uint8List? _bytes;
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytes = widget.bytes;
+    if (_bytes == null) _loadPdf();
+  }
+
+  Future<void> _loadPdf() async {
+    final loadPdf = widget.loadPdf;
+    if (loadPdf == null) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final bytes = await loadPdf();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        throw StateError('La respuesta del servidor no contiene el PDF.');
+      }
+      setState(() {
+        _bytes = bytes;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'No se pudo cargar el PDF: $error';
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   Future<void> _print(BuildContext context) async {
@@ -32,8 +83,8 @@ class PdfViewerDialog extends StatelessWidget {
       // Printing.layoutPdf abre el diálogo nativo de impresión
       // (o el del navegador en web) sin necesidad de rutas de archivo.
       await Printing.layoutPdf(
-        onLayout: (format) async => bytes,
-        name: fileName,
+        onLayout: (format) async => _bytes!,
+        name: widget.fileName,
       );
     } catch (e) {
       if (context.mounted) {
@@ -47,13 +98,13 @@ class PdfViewerDialog extends StatelessWidget {
   Future<void> _download(BuildContext context) async {
     try {
       final cleanBytes = Uint8List.fromList(
-        bytes,
+        _bytes!,
       ); // fuerza buffer propio, offset 0
       debugPrint(
         'PDF bytes a descargar: ${cleanBytes.length}',
       ); // verifica que no sea 0 aquí
 
-      await Printing.sharePdf(bytes: cleanBytes, filename: fileName);
+      await Printing.sharePdf(bytes: cleanBytes, filename: widget.fileName);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(
@@ -66,6 +117,7 @@ class PdfViewerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final hasPdf = _bytes != null && _bytes!.isNotEmpty;
     return Dialog(
       child: SizedBox(
         width: size.width * 0.8,
@@ -73,18 +125,22 @@ class PdfViewerDialog extends StatelessWidget {
         child: Column(
           children: [
             AppBar(
-              title: Text(title),
+              title: Text(widget.title),
               automaticallyImplyLeading: false,
               actions: [
                 IconButton(
                   tooltip: 'Imprimir',
                   icon: const Icon(Icons.print),
-                  onPressed: () => _print(context),
+                  onPressed: hasPdf && !_isLoading
+                      ? () => _print(context)
+                      : null,
                 ),
                 IconButton(
                   tooltip: 'Descargar',
                   icon: const Icon(Icons.download),
-                  onPressed: () => _download(context),
+                  onPressed: hasPdf && !_isLoading
+                      ? () => _download(context)
+                      : null,
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -93,13 +149,44 @@ class PdfViewerDialog extends StatelessWidget {
               ],
             ),
             Expanded(
-              child: PdfPreview(
-                build: (format) => bytes,
-                canChangeOrientation: false,
-                canChangePageFormat: false,
-                canDebug: false,
-                useActions: false, // ocultamos la barra propia del preview
-              ),
+              child: _isLoading
+                  ? const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: 16),
+                          Text('Cargando PDF...'),
+                        ],
+                      ),
+                    )
+                  : _errorMessage != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.error_outline, size: 40),
+                            const SizedBox(height: 12),
+                            Text(_errorMessage!, textAlign: TextAlign.center),
+                            const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: _loadPdf,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : PdfPreview(
+                      build: (format) async => _bytes!,
+                      canChangeOrientation: false,
+                      canChangePageFormat: false,
+                      canDebug: false,
+                      useActions: false,
+                    ),
             ),
           ],
         ),

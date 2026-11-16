@@ -24,6 +24,7 @@ class MovItemsTable extends StatelessWidget {
   final VoucherTypeModel? voucherTypeSelection;
   final WarehouseLocationsListModel? warehouseSelection;
   final int? warehouseId;
+  final Map<int, double>? restoredStockByPackage;
 
   /// Si es `true`, los modos de ingreso (como `rawMaterialIn`) que normalmente
   /// usan texto libre para lote/partida, pasan a usar selector (dropdown/dialog),
@@ -68,6 +69,7 @@ class MovItemsTable extends StatelessWidget {
     required this.onItemChanged,
     this.voucherTypeSelection,
     this.warehouseSelection,
+    this.restoredStockByPackage,
     this.isUpdateMode = false,
     this.onBulkInsert,
   });
@@ -248,6 +250,8 @@ class MovItemsTable extends StatelessWidget {
       warehouseSelection?.id,
       currentItems: items,
       currentItemIndex: idx,
+      allowPackageReuse: movMode == MovMode.finishedProductSale,
+      restoredStockByPackage: restoredStockByPackage,
     );
     if (result != null) {
       onLotPackageSelected(idx, result);
@@ -661,7 +665,10 @@ class MovItemsTable extends StatelessWidget {
           ),
           if (movMode == MovMode.rawMaterialIn) ...[
             const SizedBox(width: 8),
-            Expanded(flex: 1, child: const SizedBox()), // Cant. Bruta placeholder
+            Expanded(
+              flex: 1,
+              child: const SizedBox(),
+            ), // Cant. Bruta placeholder
           ],
           const SizedBox(width: 8),
 

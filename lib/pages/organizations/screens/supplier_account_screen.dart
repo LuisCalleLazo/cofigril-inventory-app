@@ -96,26 +96,16 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
     return list;
   }
 
-  void _editTransaction(TransactionModel transaction) {
-    // TODO: abrir diálogo de edición del movimiento y refrescar con
-    // _loadAccount() al guardar.
-  }
-
-  void _deleteTransaction(TransactionModel transaction) {
-    // TODO: abrir diálogo de edición del movimiento y refrescar con
-    // _loadAccount() al guardar.
-  }
-
-  void _viewDocument(TransactionModel transaction) {
+  Future<void> _viewDocument(TransactionModel transaction) async {
     // TODO: abrir diálogo de edición del movimiento y refrescar con
     // _loadAccount() al guardar.
   }
   Future<void> _viewMovement(TransactionModel transaction) async {
-    try {
-      final bytes = await _movementService.getPdf(transaction.movementId ?? 0);
-      if (!context.mounted) return;
-      await PdfViewerDialog.show(context, bytes: bytes, title: 'Movimiento');
-    } catch (_) {}
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _movementService.getPdf(transaction.movementId ?? 0),
+      title: 'Movimiento',
+    );
   }
 
   @override
@@ -210,8 +200,6 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
                     constraints: const BoxConstraints(minHeight: 300),
                     child: AccountTransactionsTable(
                       transactions: _allTransactions,
-                      onEdit: _editTransaction,
-                      onDelete: _deleteTransaction,
                       onViewDocument: _viewDocument,
                       onViewMovement: _viewMovement,
                     ),

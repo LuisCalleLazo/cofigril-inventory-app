@@ -109,16 +109,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     _loadList();
   }
 
-  void _editTransaction(TransactionModel transaction) {
-    // TODO: abrir diálogo de edición del movimiento y refrescar con
-    // _loadAccount() al guardar.
-  }
-
-  void _deleteTransaction(TransactionModel transaction) {
-    // TODO: abrir diálogo de edición del movimiento y refrescar con
-    // _loadAccount() al guardar.
-  }
-
   void _viewDocument(TransactionModel transaction) {
     // TODO: abrir diálogo de edición del movimiento y refrescar con
     // _loadAccount() al guardar.
@@ -129,11 +119,11 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   }
 
   Future<void> _viewMovement(TransactionModel transaction) async {
-    try {
-      final bytes = await _movementService.getPdf(transaction.movementId ?? 0);
-      if (!mounted) return;
-      await PdfViewerDialog.show(context, bytes: bytes, title: 'Movimiento');
-    } catch (_) {}
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _movementService.getPdf(transaction.movementId ?? 0),
+      title: 'Movimiento',
+    );
   }
 
   void _showAccountStatePdfDialog(BuildContext context) {
@@ -380,8 +370,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         : _view == _AccountView.transactions
                         ? AccountTransactionsTable(
                             transactions: _transactions,
-                            onEdit: _editTransaction,
-                            onDelete: _deleteTransaction,
                             onViewDocument: _viewDocument,
                             onViewMovement: _viewMovement,
                           )

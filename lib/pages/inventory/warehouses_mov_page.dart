@@ -540,6 +540,102 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
     );
   }
 
+  void _showMovementHistoric(BuildContext context) async {
+    DateTimeRange? dateRange;
+
+    int selectedVoucher = _selectedVoucherId;
+    final items = CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
+      _voucherTypes,
+      idSelector: (p) => p.id,
+      labelSelector: (p) => "${p.code} - ${p.name}",
+      subtitleSelector: (p) => p.voucherCategory == VoucherCategoryEnum.income
+          ? "INGRESO"
+          : "SALIDA",
+    );
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Movimientos Historicos',
+      fileName: 'movimientos_historicos.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+
+          String dateText = 'Todas las fechas';
+          if (dateRange != null) {
+            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
+            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
+            dateText = '$start - $end';
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CofiObjectDropdownInput<VoucherTypeModel>(
+                items: items,
+                initialValue: items.isNotEmpty ? items.first : null,
+                label: 'Tipo de movimiento *',
+                isLoading: _voucherTypesLoading,
+                onChanged: (item) {
+                  selectedVoucher = item!.object.id;
+                },
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              setFilterState(() => dateRange = null);
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () async {
+        return await _movementService.getMovHistoricPdf(
+          voucherTypeId: selectedVoucher,
+          startDate: dateRange?.start,
+          endDate: dateRange?.end,
+        );
+      },
+    );
+  }
+
   // ── UI ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -772,6 +868,8 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
               _addReportDetailMov(),
               const SizedBox(height: _kFilterSpacing),
               _addReportDetailMovFinishedProduct(),
+              const SizedBox(height: _kFilterSpacing),
+              _addReportMovementHistoric(),
             ] else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -783,6 +881,8 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                   _addReportDetailMov(),
                   const SizedBox(height: _kFilterSpacing),
                   _addReportDetailMovFinishedProduct(),
+                  const SizedBox(height: _kFilterSpacing),
+                  _addReportMovementHistoric(),
                 ],
               ),
             const SizedBox(height: _kFilterSpacing),
@@ -950,6 +1050,14 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       icon: Icons.picture_as_pdf,
       text: 'Producto Term.',
       onPressed: () => _showMovementDetailsFinishedProduct(context),
+    );
+  }
+
+  Widget _addReportMovementHistoric() {
+    return CofiActionOutlineButton(
+      icon: Icons.history,
+      text: 'Historicos',
+      onPressed: () => _showMovementHistoric(context),
     );
   }
 }

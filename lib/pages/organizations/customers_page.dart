@@ -176,17 +176,12 @@ class _CustomersPageState extends State<CustomersPage> {
   }
 
   Future<void> _showAccountBalancePdfDialog(BuildContext context) async {
-    try {
-      final bytes = await _customerAccountService.getAccountBalancePdf();
-      if (!mounted) return;
-      await PdfViewerDialog.show(
-        // ignore: use_build_context_synchronously
-        context,
-        bytes: bytes,
-        title: 'Balance de cuentas',
-        fileName: 'balance_de_cuentas.pdf',
-      );
-    } catch (_) {}
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _customerAccountService.getAccountBalancePdf(),
+      title: 'Balance de cuentas',
+      fileName: 'balance_de_cuentas.pdf',
+    );
   }
 
   @override

@@ -17,6 +17,7 @@ class UpdateMovItemsTable extends StatelessWidget {
   final VoucherTypeModel? voucherTypeSelection;
   final WarehouseLocationsListModel? warehouseSelection;
   final int? warehouseId;
+  final Map<int, double>? restoredStockByPackage;
 
   // Callbacks de mutación de ítems
   final VoidCallback onAddItem;
@@ -40,6 +41,7 @@ class UpdateMovItemsTable extends StatelessWidget {
     required this.spareParts,
     required this.isInitLoading,
     required this.warehouseId,
+    this.restoredStockByPackage,
     required this.onAddItem,
     required this.onRemoveItem,
     required this.onProductChanged,
@@ -65,6 +67,7 @@ class UpdateMovItemsTable extends StatelessWidget {
       spareParts: spareParts,
       isInitLoading: isInitLoading,
       warehouseId: warehouseId,
+      restoredStockByPackage: restoredStockByPackage,
       onAddItem: onAddItem,
       onRemoveItem: onRemoveItem,
       onProductChanged: onProductChanged,

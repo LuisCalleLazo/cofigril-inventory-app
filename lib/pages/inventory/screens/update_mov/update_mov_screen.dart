@@ -87,6 +87,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
 
   // ── Ítems ──────────────────────────────────────────────────────────────
   final List<MovItem> _items = [];
+  final Map<int, double> _originalQuantityByPackage = {};
 
   static final _paymentOptions = [
     const CofiDropdownItem(id: 1, label: 'Al contado'),
@@ -256,7 +257,15 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
 
       // Asignar ítems de los detalles
       _items.clear();
+      _originalQuantityByPackage.clear();
       for (final d in movement.details) {
+        if (d.productPackageId != null && d.productPackageId! > 0) {
+          _originalQuantityByPackage.update(
+            d.productPackageId!,
+            (quantity) => quantity + d.quantity,
+            ifAbsent: () => d.quantity,
+          );
+        }
         final item = MovItem();
         item.productId = d.productId == 0 ? null : d.productId;
         item.sparePartName = d.productId == 0 ? d.description : null;
@@ -464,7 +473,10 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         // En modo EDICIÓN: el backend ya descontó la cantidad original del
         // movimiento que estamos editando. La sumamos de vuelta para obtener
         // el presupuesto real disponible para este ítem.
-        final adjustedStock = stock + item.originalQuantity;
+        final restoredQuantity = mode.hasPackage && item.packageId != null
+            ? _originalQuantityByPackage[item.packageId!] ?? 0
+            : item.originalQuantity;
+        final adjustedStock = stock + restoredQuantity;
 
         // Descontar lo usado en otras filas del mismo lote/bulto/producto
         double usedInOtherRows = 0.0;
@@ -508,8 +520,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
               : liveStock.toString();
           if (item.quantityController.text.trim().isEmpty) {
             item.quantityController.text = stockStr;
-          } else if (item.originalQuantity == 0 &&
-              item.quantity > liveStock) {
+          } else if (item.originalQuantity == 0 && item.quantity > liveStock) {
             // Solo sobreescribir si es un ítem NUEVO (no viene del movimiento
             // guardado) y excede el stock real disponible.
             item.quantityController.text = stockStr;
@@ -702,6 +713,41 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       if (!hasProduct && !hasSpareName) {
         _showError('Selecciona el producto en la fila ${i + 1}.');
         return;
+      }
+    }
+
+    if (mode == MovMode.finishedProductSale) {
+      final quantitiesByPackage = <int, double>{};
+      final firstRowByPackage = <int, int>{};
+      for (var i = 0; i < _items.length; i++) {
+        final packageId = _items[i].packageId;
+        if (packageId == null || packageId <= 0) continue;
+        quantitiesByPackage.update(
+          packageId,
+          (quantity) => quantity + _items[i].quantity,
+          ifAbsent: () => _items[i].quantity,
+        );
+        firstRowByPackage.putIfAbsent(packageId, () => i);
+      }
+
+      for (final entry in quantitiesByPackage.entries) {
+        late final double stock;
+        try {
+          stock = await _lotService.getProductPackageStock(entry.key);
+        } catch (error) {
+          _showError('No se pudo validar el stock de la partida: $error');
+          return;
+        }
+        final availableStock =
+            stock + (_originalQuantityByPackage[entry.key] ?? 0);
+        if (entry.value > availableStock) {
+          final row = firstRowByPackage[entry.key]! + 1;
+          _showError(
+            'Stock insuficiente para la partida de la fila $row. '
+            'Disponible: ${availableStock.toStringAsFixed(2)}.',
+          );
+          return;
+        }
       }
     }
 
@@ -1057,6 +1103,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
                         spareParts: _spareParts,
                         isInitLoading: _isLoading,
                         warehouseId: _warehouseModel?.id,
+                        restoredStockByPackage: _originalQuantityByPackage,
                         onAddItem: _onAddItem,
                         onRemoveItem: (idx) => setState(() {
                           _items[idx].dispose();
