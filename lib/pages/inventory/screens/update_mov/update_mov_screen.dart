@@ -22,6 +22,7 @@ import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 class UpdateMovScreen extends StatefulWidget {
   final int movementId;
@@ -100,6 +101,17 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
   bool get _isEgress =>
       _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.egress;
   bool get _withDetails => _voucherTypeModel?.withDetails ?? false;
+
+  DateTime _parseDocumentDate(String value) {
+    final parsedIsoDate = DateTime.tryParse(value);
+    if (parsedIsoDate != null) return parsedIsoDate;
+
+    try {
+      return DateFormat('dd/MM/yyyy').parseStrict(value);
+    } on FormatException {
+      return DateTime.now();
+    }
+  }
 
   MovMode get _movMode {
     final code = _voucherTypeModel?.code;
@@ -224,7 +236,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       _products = products;
 
       // Asignar datos de la cabecera
-      _date = DateTime.tryParse(movement.documentDate) ?? DateTime.now();
+      _date = _parseDocumentDate(movement.documentDate);
       _exchangeRateController.text =
           movement.exchangeRate == movement.exchangeRate.truncateToDouble()
           ? movement.exchangeRate.toInt().toString()

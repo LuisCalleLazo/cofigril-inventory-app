@@ -121,4 +121,17 @@ class CustomerAccountService {
   Future<Uint8List> getAccountBalancePdf() {
     return _baseService.getPdf(endpoint: 'customer-account/balance/pdf');
   }
+
+  Future<Uint8List> getPaymentDocumentPdf(int id) {
+    return _baseService.getPdf(
+      endpoint: 'customer-account/payment-document/pdf/$id',
+    );
+  }
+
+  Future<void> delete(int id) async {
+    await _baseService.delete<bool>(
+      endpoint: 'customer-account/payment-document/$id',
+      fromJson: (_) => true,
+    );
+  }
 }

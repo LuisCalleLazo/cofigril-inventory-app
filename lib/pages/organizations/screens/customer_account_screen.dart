@@ -8,6 +8,7 @@ import 'package:cofigril_app/widgets/business/account_filters_bar.dart';
 import 'package:cofigril_app/widgets/business/account_summary_card.dart';
 import 'package:cofigril_app/widgets/business/account_transactions_table.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
@@ -114,8 +115,25 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     // _loadAccount() al guardar.
   }
 
-  void _viewPaymentDocument(PaymentDocumentModel document) {
-    // TODO: aquí se agregará la lógica para ver el documento de pago.
+  Future<void> _viewPaymentDocument(PaymentDocumentModel document) async {
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _service.getPaymentDocumentPdf(document.id),
+      title: 'Documento de pago N° ${document.number}',
+      fileName: 'documento_pago_${document.number}.pdf',
+    );
+  }
+
+  Future<void> _deletePaymentDocument(PaymentDocumentModel document) async {
+    final deleted = await CofiDialog.confirmAsync(
+      context,
+      title: 'Eliminar documento',
+      subtitle: 'Se eliminará el documento N° ${document.number}.',
+      confirmText: 'Eliminar',
+      onConfirm: () => _service.delete(document.id),
+    );
+
+    if (deleted) await _loadList();
   }
 
   Future<void> _viewMovement(TransactionModel transaction) async {
@@ -376,6 +394,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         : _PaymentDocumentsTable(
                             documents: _documents,
                             onViewDocument: _viewPaymentDocument,
+                            onDeleteDocument: _deletePaymentDocument,
                           ),
                   ),
                   const SizedBox(height: 80), // espacio para el FAB
@@ -391,11 +410,13 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
 
 class _PaymentDocumentsTable extends StatelessWidget {
   final List<PaymentDocumentModel> documents;
-  final void Function(PaymentDocumentModel document) onViewDocument;
+  final Future<void> Function(PaymentDocumentModel document) onViewDocument;
+  final Future<void> Function(PaymentDocumentModel document) onDeleteDocument;
 
   const _PaymentDocumentsTable({
     required this.documents,
     required this.onViewDocument,
+    required this.onDeleteDocument,
   });
 
   @override
@@ -456,6 +477,18 @@ class _PaymentDocumentsTable extends StatelessWidget {
           label: 'Ver documento',
           icon: Icons.visibility_outlined,
           onPressed: (d) => onViewDocument(d),
+        ),
+        // AsaTableAction(
+        //   label: 'Editar documento',
+        //   icon: Icons.edit,
+        //   color: Colors.blue,
+        //   onPressed: (d) => onViewDocument(d),
+        // ),
+        AsaTableAction(
+          label: 'Eliminar documento',
+          icon: Icons.delete,
+          color: Colors.red,
+          onPressed: (d) => onDeleteDocument(d),
         ),
       ],
     );

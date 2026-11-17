@@ -773,15 +773,14 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                       enabled: (p) => p.isActive,
                       color: Colors.red,
                       onPressed: (p) async {
-                        final delete = await CofiDialog.confirm(
+                        final deleted = await CofiDialog.confirmAsync(
                           context,
                           subtitle: "Se eliminara el documento: ${p.number}",
+                          confirmText: 'Eliminar',
+                          onConfirm: () => _movementService.delete(p.id),
                         );
 
-                        if (delete) {
-                          await _movementService.delete(p.id);
-                        }
-                        await _loadMovements();
+                        if (deleted) await _loadMovements();
                       },
                     ),
 
