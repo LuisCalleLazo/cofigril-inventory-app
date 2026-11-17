@@ -52,13 +52,13 @@ class _RolsPageState extends State<RolsPage> {
     );
 
     if (created == true) {
-      _loadRoles();
+      await _loadRoles();
     }
   }
 
   Future<void> _deleteRol(int id) async {
     await _service.deleteRol(id);
-    _loadRoles();
+    await _loadRoles();
   }
 
   @override

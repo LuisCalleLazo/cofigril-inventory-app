@@ -543,7 +543,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   void _showMovementHistoric(BuildContext context) async {
     DateTimeRange? dateRange;
 
-    int selectedVoucher = _selectedVoucherId;
+    int? selectedVoucher;
     final items = CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
       _voucherTypes,
       idSelector: (p) => p.id,
@@ -573,11 +573,12 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
             children: [
               CofiObjectDropdownInput<VoucherTypeModel>(
                 items: items,
-                initialValue: items.isNotEmpty ? items.first : null,
                 label: 'Tipo de movimiento *',
                 isLoading: _voucherTypesLoading,
                 onChanged: (item) {
-                  selectedVoucher = item!.object.id;
+                  setFilterState(() {
+                    selectedVoucher = item?.object.id;
+                  });
                 },
               ),
               const SizedBox(height: 20),

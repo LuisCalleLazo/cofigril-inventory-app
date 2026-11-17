@@ -21,6 +21,7 @@ class _UsersPageState extends State<UsersPage> {
   final _userService = UserService();
   List<UserModel> _users = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -29,15 +30,23 @@ class _UsersPageState extends State<UsersPage> {
   }
 
   Future<void> _loadUsers() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final data = await _userService.getAll();
+      if (!mounted) return;
       setState(() {
         _users = data;
         _isLoading = false;
       });
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
     }
   }
 
@@ -45,6 +54,22 @@ class _UsersPageState extends State<UsersPage> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Error: $_error', style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadUsers,
+              child: const Text('Reintentar'),
+            ),
+          ],
+        ),
+      );
     }
 
     return Column(
@@ -58,11 +83,11 @@ class _UsersPageState extends State<UsersPage> {
                 text: 'Agregar usuario',
                 icon: Icons.add,
                 onPressed: () async {
-                  await showDialog(
+                  final created = await showDialog<bool>(
                     context: context,
                     builder: (_) => const CreateSingleUserDialog(),
                   );
-                  await _loadUsers();
+                  if (created == true) await _loadUsers();
                 },
               ),
             ],
@@ -127,11 +152,11 @@ class _UsersPageState extends State<UsersPage> {
                   label: 'Editar',
                   icon: Icons.edit_attributes,
                   onPressed: (u) async {
-                    await showDialog(
+                    final updated = await showDialog<bool>(
                       context: context,
                       builder: (_) => EditUserDialog(user: u),
                     );
-                    await _loadUsers();
+                    if (updated == true) await _loadUsers();
                   },
                 ),
                 AsaTableAction(
@@ -139,14 +164,13 @@ class _UsersPageState extends State<UsersPage> {
                   icon: Icons.delete,
                   color: Colors.red,
                   onPressed: (u) async {
-                    final delete = await CofiDialog.confirm(
+                    final deleted = await CofiDialog.confirmAsync(
                       context,
                       subtitle: 'Se eliminara el usuario: ${u.name}',
+                      confirmText: 'Eliminar',
+                      onConfirm: () => _userService.delete(u.id),
                     );
-                    if (delete) {
-                      await _userService.delete(u.id);
-                    }
-                    await _loadUsers();
+                    if (deleted) await _loadUsers();
                   },
                 ),
               ],

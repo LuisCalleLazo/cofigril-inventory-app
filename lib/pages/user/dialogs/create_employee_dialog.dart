@@ -6,9 +6,7 @@ import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
 
 class CreateEmployeeDialog extends StatefulWidget {
-  final VoidCallback? onCreated;
-
-  const CreateEmployeeDialog({super.key, this.onCreated});
+  const CreateEmployeeDialog({super.key});
 
   @override
   State<CreateEmployeeDialog> createState() => _CreateEmployeeDialogState();
@@ -35,6 +33,7 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
   final _addressController = TextEditingController();
 
   bool _loading = false;
+  String? _errorMessage;
 
   List<String> _positions = [];
   List<String> _departaments = [];
@@ -98,9 +97,12 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_loading || !(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
     try {
       final personMap = {
         'firstNameDad': _firstNameDadController.text.trim(),
@@ -126,8 +128,11 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
         departament: _departmentController.text.trim(),
         person: personMap,
       );
-      widget.onCreated?.call();
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'No se pudo crear el empleado: $error');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -138,13 +143,16 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
     return CofiDialog(
       title: 'Nuevo Empleado',
       subtitle: 'Ingresa los datos del nuevo empleado.',
-      showCloseButton: true,
-      onCancel: () => Navigator.pop(context),
+      onCancel: _loading ? null : () => Navigator.pop(context),
+      barrierDismissible: !_loading,
+      showCloseButton: !_loading,
       onConfirm: _loading ? null : _submit,
-      confirmText: _loading ? 'Guardando...' : 'Crear',
+      confirmText: _loading ? 'Creando...' : 'Crear',
+      confirmLoading: _loading,
       maxWidth: 800,
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -296,6 +304,15 @@ class _CreateEmployeeDialogState extends State<CreateEmployeeDialog> {
                     controller: _addressController,
                     textInputAction: TextInputAction.done,
                   ),
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _errorMessage!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

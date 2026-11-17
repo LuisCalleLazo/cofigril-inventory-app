@@ -41,6 +41,7 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
   late final TextEditingController _addressController;
 
   bool _loading = false;
+  String? _errorMessage;
 
   List<String> _positions = [];
   List<String> _departaments = [];
@@ -135,9 +136,12 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_loading || !(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
     try {
       final personMap = {
         'firstNameDad': _firstNameDadController.text.trim(),
@@ -165,7 +169,13 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
         person: personMap,
       );
       widget.onUpdated?.call();
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'No se pudo actualizar el empleado: $error',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -176,13 +186,16 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
     return CofiDialog(
       title: 'Editar Empleado',
       subtitle: 'Actualiza los datos del empleado.',
-      showCloseButton: true,
-      onCancel: () => Navigator.pop(context),
+      showCloseButton: !_loading,
+      barrierDismissible: !_loading,
+      onCancel: _loading ? null : () => Navigator.pop(context, false),
       onConfirm: _loading ? null : _submit,
       confirmText: _loading ? 'Guardando...' : 'Actualizar',
+      confirmLoading: _loading,
       maxWidth: 800,
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -336,6 +349,15 @@ class _UpdateEmployeeDialogState extends State<UpdateEmployeeDialog> {
                     controller: _addressController,
                     textInputAction: TextInputAction.done,
                   ),
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _errorMessage!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

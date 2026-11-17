@@ -16,6 +16,7 @@ class CofiDialog extends StatelessWidget {
     this.cancelText = 'Cancelar',
     this.onConfirm,
     this.onCancel,
+    this.confirmLoading = false,
     this.showActions = true,
     this.maxWidth = 400,
     this.borderRadius,
@@ -45,6 +46,8 @@ class CofiDialog extends StatelessWidget {
 
   /// Callback al presionar cancelar. Si es null, solo cierra el diálogo.
   final VoidCallback? onCancel;
+
+  final bool confirmLoading;
 
   /// Si es false, no se muestran actions (ni los por defecto ni los custom)
   final bool showActions;
@@ -77,6 +80,73 @@ class CofiDialog extends StatelessWidget {
       cancelText: cancelText ?? 'Cancelar',
       onConfirm: (ctx) => Navigator.of(ctx).pop(true),
       onCancel: (ctx) => Navigator.of(ctx).pop(false),
+    );
+    return result ?? false;
+  }
+
+  static Future<bool> confirmAsync(
+    BuildContext context, {
+    IconData? icon,
+    String? title,
+    String? subtitle,
+    String confirmText = 'Confirmar',
+    String cancelText = 'Cancelar',
+    required Future<void> Function() onConfirm,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        var isLoading = false;
+        String? errorMessage;
+
+        return StatefulBuilder(
+          builder: (context, setState) => PopScope(
+            canPop: !isLoading,
+            child: CofiDialog(
+              icon: icon,
+              title: title ?? '¿Estás seguro?',
+              subtitle: subtitle,
+              confirmText: isLoading ? 'Procesando...' : confirmText,
+              cancelText: cancelText,
+              confirmLoading: isLoading,
+              showCloseButton: !isLoading,
+              onCancel: isLoading
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              onConfirm: isLoading
+                  ? null
+                  : () async {
+                      setState(() {
+                        isLoading = true;
+                        errorMessage = null;
+                      });
+                      try {
+                        await onConfirm();
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } catch (error) {
+                        if (dialogContext.mounted) {
+                          setState(() {
+                            isLoading = false;
+                            errorMessage = error.toString();
+                          });
+                        }
+                      }
+                    },
+              child: errorMessage == null
+                  ? const SizedBox.shrink()
+                  : Text(
+                      errorMessage!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+            ),
+          ),
+        );
+      },
     );
     return result ?? false;
   }
@@ -146,23 +216,15 @@ class CofiDialog extends StatelessWidget {
     final List<Widget> result = [];
 
     if (cancelText.isNotEmpty) {
-      result.add(
-        CofiDialogAction(
-          text: cancelText,
-          onPressed: () {
-            onCancel?.call();
-          },
-        ),
-      );
+      result.add(CofiDialogAction(text: cancelText, onPressed: onCancel));
     }
 
     result.add(
       CofiDialogAction(
         text: confirmText,
         isPrimary: true,
-        onPressed: () {
-          onConfirm?.call();
-        },
+        isLoading: confirmLoading,
+        onPressed: onConfirm,
       ),
     );
 
@@ -320,12 +382,14 @@ class CofiDialogAction extends StatelessWidget {
     this.onPressed,
     this.isPrimary = false,
     this.isDestructive = false,
+    this.isLoading = false,
   });
 
   final String text;
   final VoidCallback? onPressed;
   final bool isPrimary;
   final bool isDestructive;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -347,7 +411,28 @@ class CofiDialogAction extends StatelessWidget {
           ),
           minimumSize: const Size(0, 40),
         ),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+        child: isLoading
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: isDestructive
+                          ? colorScheme.onError
+                          : colorScheme.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    text,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              )
+            : Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
       );
     }
 

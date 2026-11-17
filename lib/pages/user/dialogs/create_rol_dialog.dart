@@ -22,6 +22,9 @@ class _CreateRolDialogState extends State<CreateRolDialog> {
   List<PermissionGroupModel> _groups = [];
   final Set<String> _selectedKeys = {};
   bool _loading = true;
+  bool _isSubmitting = false;
+  String? _errorMessage;
+  String? _loadError;
 
   @override
   void initState() {
@@ -29,13 +32,30 @@ class _CreateRolDialogState extends State<CreateRolDialog> {
     _loadPermissions();
   }
 
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadPermissions() async {
-    final groups = await _service.getPermissions();
-    if (!mounted) return;
     setState(() {
-      _groups = groups;
-      _loading = false;
+      _loading = true;
+      _loadError = null;
     });
+    try {
+      final groups = await _service.getPermissions();
+      if (mounted) setState(() => _groups = groups);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _loadError = 'No se pudieron cargar los permisos: $error',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _toggle(PermissionItemModel item, bool value) {
@@ -45,12 +65,25 @@ class _CreateRolDialogState extends State<CreateRolDialog> {
   }
 
   Future<void> _submit() async {
-    if (_formKey.currentState?.validate() ?? false) {
+    if (_isSubmitting || !(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
       await _service.createRol(
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
         permissions: _selectedKeys.toList(), // solo los seleccionados
       );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'No se pudo crear el rol: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -59,14 +92,17 @@ class _CreateRolDialogState extends State<CreateRolDialog> {
     return CofiDialog(
       title: 'Nuevo Rol',
       subtitle: 'Define el nombre y los permisos del nuevo rol.',
-      showCloseButton: true,
-      onCancel: () => Navigator.pop(context, false),
-      onConfirm: () {
-        _submit();
-        Navigator.pop(context, true);
-      },
+      onCancel: _isSubmitting ? null : () => Navigator.pop(context, false),
+      barrierDismissible: !_isSubmitting,
+      showCloseButton: !_isSubmitting,
+      onConfirm: _loading || _isSubmitting || _loadError != null
+          ? null
+          : _submit,
+      confirmText: _isSubmitting ? 'Creando...' : 'Crear',
+      confirmLoading: _isSubmitting,
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           children: [
             CofiTextInput(
@@ -106,6 +142,22 @@ class _CreateRolDialogState extends State<CreateRolDialog> {
                 padding: EdgeInsets.symmetric(vertical: 24),
                 child: Center(child: CircularProgressIndicator()),
               )
+            else if (_loadError != null)
+              Column(
+                children: [
+                  Text(
+                    _loadError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _isSubmitting ? null : _loadPermissions,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                  ),
+                ],
+              )
             else
               SizedBox(
                 height: 320,
@@ -129,6 +181,16 @@ class _CreateRolDialogState extends State<CreateRolDialog> {
                   ),
                 ),
               ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _errorMessage!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -21,14 +21,36 @@ class _EditRolDialogState extends State<EditRolDialog> {
   late final _descriptionController = TextEditingController(
     text: widget.rol.description ?? '',
   );
+  bool _loading = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
-    if (_formKey.currentState?.validate() ?? false) {
+    if (_loading || !(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
       await _service.updateRol(
         id: widget.rol.id,
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
       );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'No se pudo actualizar el rol: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -37,14 +59,15 @@ class _EditRolDialogState extends State<EditRolDialog> {
     return CofiDialog(
       title: 'Editar Rol',
       subtitle: 'Actualiza el nombre y la descripción del rol.',
-      showCloseButton: true,
-      onCancel: () => Navigator.pop(context, false),
-      onConfirm: () {
-        _submit();
-        Navigator.pop(context, true);
-      },
+      showCloseButton: !_loading,
+      barrierDismissible: !_loading,
+      onCancel: _loading ? null : () => Navigator.pop(context, false),
+      onConfirm: _loading ? null : _submit,
+      confirmText: _loading ? 'Guardando...' : 'Guardar',
+      confirmLoading: _loading,
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           children: [
             CofiTextInput(
@@ -70,6 +93,16 @@ class _EditRolDialogState extends State<EditRolDialog> {
                 (v) => CofiValidators.maxLength(v, 150),
               ]),
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _errorMessage!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
           ],
         ),
       ),

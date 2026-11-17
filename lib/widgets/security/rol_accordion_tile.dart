@@ -2,6 +2,7 @@ import 'package:cofigril_app/models/security/permission_group_model.dart';
 import 'package:cofigril_app/models/security/rol_model.dart';
 import 'package:cofigril_app/pages/user/dialogs/edit_rol_dialog.dart';
 import 'package:cofigril_app/services/security/rol_permission_service.dart';
+import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/security/permission_group_section.dart';
 import 'package:flutter/material.dart';
 
@@ -15,7 +16,7 @@ class RolAccordionTile extends StatefulWidget {
 
   final RolModel rol;
   final VoidCallback onUpdated;
-  final void Function(int id) onDeleted;
+  final Future<void> Function(int id) onDeleted;
 
   @override
   State<RolAccordionTile> createState() => _RolAccordionTileState();
@@ -78,24 +79,13 @@ class _RolAccordionTileState extends State<RolAccordionTile> {
   }
 
   Future<void> _confirmDelete() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar rol'),
-        content: Text('¿Deseas eliminar el rol "${_rol.name}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
+    await CofiDialog.confirmAsync(
+      context,
+      title: 'Eliminar rol',
+      subtitle: '¿Deseas eliminar el rol "${_rol.name}"?',
+      confirmText: 'Eliminar',
+      onConfirm: () => widget.onDeleted(_rol.id),
     );
-    if (confirm == true) widget.onDeleted(_rol.id);
   }
 
   @override

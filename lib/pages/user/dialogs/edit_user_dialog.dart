@@ -25,6 +25,10 @@ class _EditUserDialogState extends State<EditUserDialog> {
   int? _selectedPersonId;
   List<CofiDropdownItem> _employees = [];
   bool _loadingEmployees = true;
+  bool _loading = false;
+  String? _errorMessage;
+  String? _employeesError;
+
   @override
   void initState() {
     super.initState();
@@ -33,22 +37,49 @@ class _EditUserDialogState extends State<EditUserDialog> {
     _nameController.text = widget.user.name;
   }
 
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadEmployees() async {
-    final employees = await _employeeService.getByPersonList();
-    if (!mounted) return;
     setState(() {
-      _employees = employees;
-      _loadingEmployees = false;
+      _loadingEmployees = true;
+      _employeesError = null;
     });
+    try {
+      final employees = await _employeeService.getByPersonList();
+      if (mounted) setState(() => _employees = employees);
+    } catch (error) {
+      if (mounted) setState(() => _employeesError = error.toString());
+    } finally {
+      if (mounted) setState(() => _loadingEmployees = false);
+    }
   }
 
   Future<void> _submit() async {
-    if (_formKey.currentState?.validate() ?? false) {
+    if (_loading || !(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
       await _service.updateUser(
         id: widget.user.id,
         name: _nameController.text.trim(),
         personId: _selectedPersonId,
       );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'No se pudo actualizar el usuario: $error',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -58,14 +89,15 @@ class _EditUserDialogState extends State<EditUserDialog> {
       title: 'Editar Usuario',
       subtitle:
           'Actualiza el nombre y la persona correspondiente a este usuario.',
-      showCloseButton: true,
-      onCancel: () => Navigator.pop(context, false),
-      onConfirm: () {
-        _submit();
-        Navigator.pop(context, true);
-      },
+      showCloseButton: !_loading,
+      barrierDismissible: !_loading,
+      onCancel: _loading ? null : () => Navigator.pop(context, false),
+      onConfirm: _loading ? null : _submit,
+      confirmText: _loading ? 'Guardando...' : 'Guardar',
+      confirmLoading: _loading,
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           children: [
             CofiTextInput(
@@ -95,9 +127,36 @@ class _EditUserDialogState extends State<EditUserDialog> {
               initialValue: _selectedPersonId,
               prefixIcon: Icons.badge_outlined,
               isLoading: _loadingEmployees,
-              label: 'Selecciona un empleado',
+              label: 'Empleado (opcional)',
               onChanged: (id) => setState(() => _selectedPersonId = id),
             ),
+            if (_employeesError != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'No se pudieron cargar los empleados: $_employeesError',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _loadingEmployees || _loading
+                    ? null
+                    : _loadEmployees,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+              ),
+            ],
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _errorMessage!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
           ],
         ),
       ),

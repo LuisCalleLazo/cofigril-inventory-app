@@ -30,7 +30,15 @@ class _EmployeesPageState extends State<EmployeesPage> {
     _loadEmployees();
   }
 
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _nameController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadEmployees() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -38,11 +46,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
     try {
       final data = await _employeeService.getAll(_nameController.text);
+      if (!mounted) return;
       setState(() {
         _employees = data;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -51,15 +61,14 @@ class _EmployeesPageState extends State<EmployeesPage> {
   }
 
   Future<void> _deleteEmployee(EmployeeModel e) async {
-    final delete = await CofiDialog.confirm(
+    final deleted = await CofiDialog.confirmAsync(
       context,
       subtitle: "Se eliminará el empleado: ${e.fullName}",
+      confirmText: 'Eliminar',
+      onConfirm: () => _employeeService.delete(e.id),
     );
 
-    if (delete) {
-      await _employeeService.delete(e.id);
-      _loadEmployees();
-    }
+    if (deleted) await _loadEmployees();
   }
 
   @override
@@ -95,13 +104,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   SizedBox(
                     width: isNarrow ? double.infinity : 300,
                     child: TextField(
+                      controller: _nameController,
                       decoration: const InputDecoration(
                         hintText: 'Buscar Empleados ...',
                         prefixIcon: Icon(Icons.search, size: 20),
                         isDense: true,
                       ),
                       onChanged: (v) {
-                        _nameController.text = v;
                         if (_debounce?.isActive ?? false) _debounce!.cancel();
                         _debounce = Timer(
                           const Duration(milliseconds: 400),
@@ -124,11 +133,14 @@ class _EmployeesPageState extends State<EmployeesPage> {
                     text: "Nuevo Empleado",
                     icon: Icons.add,
                     onPressed: () async {
-                      await showDialog(
+                      final created = await showDialog<bool>(
                         context: context,
-                        builder: (_) =>
-                            CreateEmployeeDialog(onCreated: _loadEmployees),
+                        builder: (_) => const CreateEmployeeDialog(),
                       );
+                      if (created == true) {
+                        _nameController.clear();
+                        await _loadEmployees();
+                      }
                     },
                   ),
                 ],

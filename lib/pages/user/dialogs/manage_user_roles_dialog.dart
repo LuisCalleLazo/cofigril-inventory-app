@@ -25,6 +25,7 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
   bool _loadingRoles = true;
   int? _selectedRoleToAdd;
   bool _saving = false;
+  String? _rolesError;
 
   @override
   void initState() {
@@ -34,12 +35,18 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
   }
 
   Future<void> _loadRoles() async {
-    final roles = await _rolService.getList();
-    if (!mounted) return;
     setState(() {
-      _allRoles = roles;
-      _loadingRoles = false;
+      _loadingRoles = true;
+      _rolesError = null;
     });
+    try {
+      final roles = await _rolService.getList();
+      if (mounted) setState(() => _allRoles = roles);
+    } catch (error) {
+      if (mounted) setState(() => _rolesError = error.toString());
+    } finally {
+      if (mounted) setState(() => _loadingRoles = false);
+    }
   }
 
   List<CofiDropdownItem> get _availableRoles {
@@ -94,9 +101,12 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
     return CofiDialog(
       title: 'Roles de ${widget.user.name}',
       subtitle: 'Asigna o remueve los roles de este usuario.',
-      showCloseButton: true,
-      onCancel: () => Navigator.pop(context, true),
-      onConfirm: () => Navigator.pop(context, true),
+      showCloseButton: !_saving,
+      barrierDismissible: !_saving,
+      onCancel: _saving ? null : () => Navigator.pop(context, true),
+      onConfirm: _saving ? null : () => Navigator.pop(context, true),
+      confirmText: _saving ? 'Guardando...' : 'Cerrar',
+      confirmLoading: _saving,
       child: Column(
         children: [
           Row(
@@ -111,13 +121,34 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.add_circle_outline),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_circle_outline),
                 onPressed: _saving || _selectedRoleToAdd == null
                     ? null
                     : _addRole,
               ),
             ],
           ),
+          if (_rolesError != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'No se pudieron cargar los roles: $_rolesError',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _loadingRoles || _saving ? null : _loadRoles,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+          ],
           const SizedBox(height: 15),
           const Divider(),
           if (_roles.isEmpty)
@@ -132,10 +163,16 @@ class _ManageUserRolesDialogState extends State<ManageUserRolesDialog> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(rol.name),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: _saving ? null : () => _removeRole(rol),
-                  ),
+                  trailing: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () => _removeRole(rol),
+                        ),
                 );
               }).toList(),
             ),
