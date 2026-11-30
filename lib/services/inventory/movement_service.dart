@@ -2,6 +2,8 @@ import 'package:cofigril_app/models/inventory/historic_movement_model.dart';
 import 'package:cofigril_app/models/inventory/movement_by_id_model.dart';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
+import 'package:cofigril_app/models/paged_result.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 // lib/services/note_service.dart
 import 'dart:typed_data';
 import '../base_service.dart';
@@ -29,14 +31,19 @@ class MovementService {
     );
   }
 
-  Future<List<MovementModel>> getMovements({
+  Future<PagedResult<MovementModel>> getMovements({
     String? search,
     DateTime? from,
     DateTime? to,
     int? employeeId,
     int? warehouseId,
     int? voucherTypeId,
+    ProductCategoryEnum? category,
     bool? isActive,
+    int page = 1,
+    int pageSize = 10,
+    String? orderBy,
+    String? orderDirection,
   }) {
     final params = <String, String>{};
     if (search != null && search.isNotEmpty) params['search'] = search;
@@ -47,8 +54,15 @@ class MovementService {
     if (voucherTypeId != null) {
       params['voucherTypeId'] = voucherTypeId.toString();
     }
+    if (category != null) params['category'] = category.name;
     if (isActive != null) {
       params['isActive'] = isActive.toString();
+    }
+    params['page'] = page.toString();
+    params['pageSize'] = pageSize.toString();
+    if (orderBy != null && orderBy.isNotEmpty) params['orderBy'] = orderBy;
+    if (orderDirection != null && orderDirection.isNotEmpty) {
+      params['orderDirection'] = orderDirection;
     }
 
     final query = params.entries
@@ -56,12 +70,13 @@ class MovementService {
         .join('&');
     final endpoint = query.isEmpty ? 'movement' : 'movement?$query';
 
-    return _baseService.get<List<MovementModel>>(
+    return _baseService.get<PagedResult<MovementModel>>(
       endpoint: endpoint,
       fromJson: (json) {
-        return (json as List)
-            .map((e) => MovementModel.fromJson(e as Map<String, dynamic>))
-            .toList();
+        return PagedResult<MovementModel>.fromJson(
+          json as Map<String, dynamic>,
+          MovementModel.fromJson,
+        );
       },
     );
   }

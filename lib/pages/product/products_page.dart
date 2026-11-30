@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cofigril_app/models/inventory/product_model.dart';
+import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/pages/product/dialogs/assign_global_unit_measure_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/assign_unit_measure_dialog.dart';
 import 'package:cofigril_app/pages/product/dialogs/create_product_dialog.dart';
@@ -50,7 +51,7 @@ class _ProductsPageState extends State<ProductsPage> {
   // (ej. al girar la tablet o redimensionar la ventana).
   final List<GlobalKey> _filterKeys = List.generate(4, (_) => GlobalKey());
 
-  List<ProductModel> _products = [];
+  PagedResult<ProductModel>? _productPage;
   List<CofiDropdownItem> _productsList = [];
   List<CofiDropdownItem> _warehouses = [];
   List<String> _features = [];
@@ -61,7 +62,14 @@ class _ProductsPageState extends State<ProductsPage> {
   bool _showFilters = false; // solo aplica en móvil
   String? _selectedTypeProcess;
   int? _selectedCategory;
+  int _currentPage = 1;
+  int _pageSize = 10;
+  String? _orderBy;
+  String? _orderDirection;
+  int _productsRequestId = 0;
   Timer? _debounce;
+
+  List<ProductModel> get _products => _productPage?.items ?? const [];
 
   int get _activeFiltersCount => [
     _selectedTypeProcess != null,
@@ -94,22 +102,75 @@ class _ProductsPageState extends State<ProductsPage> {
     });
   }
 
-  Future<void> _loadProducts() async {
+  Future<void> _loadProducts({bool resetPage = false}) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
-
-    final products = await _productService.getAll(
-      _selectedCategory,
-      _codeOrNameController.text,
-      _featureController.text,
-      _selectedTypeProcess,
-    );
-
-    if (!mounted) return;
+    final requestId = ++_productsRequestId;
     setState(() {
-      _products = products;
-      _isLoading = false;
+      if (resetPage) _currentPage = 1;
+      _isLoading = true;
     });
+
+    try {
+      final result = await _productService.getAll(
+        _selectedCategory,
+        _codeOrNameController.text,
+        _featureController.text,
+        _selectedTypeProcess,
+        page: _currentPage,
+        pageSize: _pageSize,
+        orderBy: _orderBy,
+        orderDirection: _orderDirection,
+      );
+
+      if (!mounted || requestId != _productsRequestId) return;
+      if (result.totalPages > 0 && result.page > result.totalPages) {
+        setState(() => _currentPage = result.totalPages);
+        await _loadProducts();
+        return;
+      }
+
+      setState(() {
+        _productPage = result;
+        _currentPage = result.page;
+        _pageSize = result.pageSize;
+      });
+    } finally {
+      if (mounted && requestId == _productsRequestId) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _onProductSort(String column, bool ascending) {
+    const sortableColumns = {
+      'code',
+      'name',
+      'stock',
+      'typeProcess',
+      'unitMeasure',
+      'feature',
+    };
+    if (!sortableColumns.contains(column)) return;
+
+    setState(() {
+      _orderBy = column;
+      _orderDirection = ascending ? 'asc' : 'desc';
+      _currentPage = 1;
+    });
+    _loadProducts(resetPage: true);
+  }
+
+  void _goToPage(int page) {
+    setState(() => _currentPage = page);
+    _loadProducts();
+  }
+
+  void _changePageSize(int pageSize) {
+    setState(() {
+      _pageSize = pageSize;
+      _currentPage = 1;
+    });
+    _loadProducts();
   }
 
   /// Lista para los reportes. Ya no toca `_isLoading`, así la tabla
@@ -144,7 +205,7 @@ class _ProductsPageState extends State<ProductsPage> {
       context: context,
       builder: (_) => const CreateProductDialog(),
     );
-    await _loadProducts();
+    await _loadProducts(resetPage: true);
   }
 
   Future<void> _onGlobalUnits(BuildContext context) async {
@@ -395,127 +456,16 @@ class _ProductsPageState extends State<ProductsPage> {
                         isNarrow ? 4 : 10,
                         10,
                       ),
-                      child: AsaPaginatedTable<ProductModel>(
-                        data: _products,
-                        maxHeight: pageConstraints.maxHeight * 0.9,
-                        idGetter: (p) => p.id,
-                        columns: [
-                          AsaTableColumn(
-                            key: "code",
-                            label: "Codigo",
-                            textStyle: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: isNarrow ? 14 : 16,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: _buildProductsTable(
+                              isNarrow,
+                              pageConstraints.maxHeight,
+                              context,
                             ),
-                            valueGetter: (p) => p.code,
-                            sortValue: (p) => p.code,
-                            align: TextAlign.center,
                           ),
-                          AsaTableColumn(
-                            key: "name",
-                            label: "Nombre",
-                            valueGetter: (p) => p.name,
-                            sortValue: (p) => p.name,
-                            align: TextAlign.center,
-                            backgroundColorGetter: (p) => colorFromHex(p.color),
-                          ),
-                          // En móvil se ocultan columnas secundarias
-                          if (!isNarrow)
-                            AsaTableColumn(
-                              key: "typeProcess",
-                              label: "Tipo Proceso",
-                              valueGetter: (p) => p.typeProcess == ""
-                                  ? "SIN PROCESO"
-                                  : p.typeProcess,
-                              sortValue: (p) => p.typeProcess,
-                              align: TextAlign.center,
-                            ),
-                          if (!isNarrow)
-                            AsaTableColumn(
-                              key: "title",
-                              label: "Titulo",
-                              align: TextAlign.center,
-                              valueGetter: (p) =>
-                                  p.feature ?? "Sin caracteristica",
-                              sortValue: (p) =>
-                                  p.feature ?? "Sin Caracteristica",
-                            ),
-                          AsaTableColumn(
-                            key: "stock",
-                            label: "Stock",
-                            valueGetter: (p) => p.stock.toString(),
-                            sortValue: (p) => p.stock,
-                            align: TextAlign.center,
-                          ),
-                          AsaTableColumn(
-                            key: "unit_measure",
-                            label: isNarrow ? "U.M." : "Unidad de medida",
-                            valueGetter: (p) => p.unitMeasure.abbreviation,
-                            sortValue: (p) => p.unitMeasure.abbreviation,
-                            align: TextAlign.center,
-                            backgroundColorGetter: (p) => Colors.purple,
-                          ),
-                        ],
-                        actions: [
-                          AsaTableAction(
-                            label: 'Editar',
-                            icon: Icons.edit,
-                            onPressed: (p) async {
-                              await showDialog(
-                                context: context,
-                                builder: (_) => UpdateProductDialog(
-                                  id: p.id,
-                                  code: p.code,
-                                  name: p.name,
-                                  color:
-                                      colorFromHex(p.color) ??
-                                      const Color(0x00000064),
-                                  description: p.description,
-                                  unitMeasureId: p.unitMeasure.id,
-                                  feature: p.feature,
-                                  category: p.category,
-                                  typeProcess: p.typeProcess,
-                                ),
-                              );
-                            },
-                          ),
-                          AsaTableAction(
-                            label: 'Lotes',
-                            icon: Icons.production_quantity_limits,
-                            onPressed: (p) => _openLots(context, p),
-                          ),
-                          AsaTableAction(
-                            label: 'Unidades de medida',
-                            icon: Icons.straighten,
-                            color: Colors.blue,
-                            onPressed: (p) async {
-                              await showDialog(
-                                context: context,
-                                builder: (_) => AssignUnitMeasureDialog(
-                                  productId: p.id,
-                                  unitBase: p.unitMeasure,
-                                  product: '${p.code} - ${p.name}',
-                                ),
-                              );
-                              await _loadProducts();
-                            },
-                          ),
-                          AsaTableAction(
-                            label: 'Eliminar',
-                            icon: Icons.delete,
-                            color: Colors.red,
-                            onPressed: (p) async {
-                              final delete = await CofiDialog.confirm(
-                                context,
-                                subtitle:
-                                    "Se eliminara el producto: ${p.code}-${p.name}",
-                              );
-                              if (delete) {
-                                await _productService.delete(p.id);
-                                await _loadProducts();
-                              }
-                            },
-                          ),
+                          _buildPaginationControls(),
                         ],
                       ),
                     ),
@@ -523,6 +473,208 @@ class _ProductsPageState extends State<ProductsPage> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildProductsTable(
+    bool isNarrow,
+    double availableHeight,
+    BuildContext context,
+  ) {
+    final columns = _productColumns(isNarrow);
+    final sortColumnIndex = _orderBy == null
+        ? null
+        : columns.indexWhere((column) => column.key == _orderBy);
+
+    return AsaTable<ProductModel>(
+      data: _products,
+      maxHeight: availableHeight * 0.9,
+      idGetter: (p) => p.id,
+      sortColumnIndex: sortColumnIndex != null && sortColumnIndex >= 0
+          ? sortColumnIndex
+          : null,
+      sortAscending: _orderDirection != 'desc',
+      onSort: (columnIndex, ascending) {
+        _onProductSort(columns[columnIndex].key, ascending);
+      },
+      columns: columns,
+      actions: [
+        AsaTableAction(
+          label: 'Editar',
+          icon: Icons.edit,
+          onPressed: (p) async {
+            await showDialog(
+              context: context,
+              builder: (_) => UpdateProductDialog(
+                id: p.id,
+                code: p.code,
+                name: p.name,
+                color: colorFromHex(p.color) ?? const Color(0x00000064),
+                description: p.description,
+                unitMeasureId: p.unitMeasure.id,
+                feature: p.feature,
+                category: p.category,
+                typeProcess: p.typeProcess,
+              ),
+            );
+          },
+        ),
+        AsaTableAction(
+          label: 'Lotes',
+          icon: Icons.production_quantity_limits,
+          onPressed: (p) => _openLots(context, p),
+        ),
+        AsaTableAction(
+          label: 'Unidades de medida',
+          icon: Icons.straighten,
+          color: Colors.blue,
+          onPressed: (p) async {
+            await showDialog(
+              context: context,
+              builder: (_) => AssignUnitMeasureDialog(
+                productId: p.id,
+                unitBase: p.unitMeasure,
+                product: '${p.code} - ${p.name}',
+              ),
+            );
+            await _loadProducts();
+          },
+        ),
+        AsaTableAction(
+          label: 'Eliminar',
+          icon: Icons.delete,
+          color: Colors.red,
+          onPressed: (p) async {
+            final delete = await CofiDialog.confirm(
+              context,
+              subtitle: "Se eliminara el producto: ${p.code}-${p.name}",
+            );
+            if (delete) {
+              await _productService.delete(p.id);
+              await _loadProducts();
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  List<AsaTableColumn<ProductModel>> _productColumns(bool isNarrow) {
+    return [
+      AsaTableColumn(
+        key: "code",
+        label: "Codigo",
+        textStyle: TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: isNarrow ? 14 : 16,
+        ),
+        valueGetter: (p) => p.code,
+        sortValue: (p) => p.code,
+        align: TextAlign.center,
+      ),
+      AsaTableColumn(
+        key: "name",
+        label: "Nombre",
+        valueGetter: (p) => p.name,
+        sortValue: (p) => p.name,
+        align: TextAlign.center,
+        backgroundColorGetter: (p) => colorFromHex(p.color),
+      ),
+      // En móvil se ocultan columnas secundarias
+      if (!isNarrow)
+        AsaTableColumn(
+          key: "typeProcess",
+          label: "Tipo Proceso",
+          valueGetter: (p) =>
+              p.typeProcess == "" ? "SIN PROCESO" : p.typeProcess,
+          sortValue: (p) => p.typeProcess,
+          align: TextAlign.center,
+        ),
+      if (!isNarrow)
+        AsaTableColumn(
+          key: "feature",
+          label: "Titulo",
+          align: TextAlign.center,
+          valueGetter: (p) => p.feature ?? "Sin caracteristica",
+          sortValue: (p) => p.feature ?? '',
+        ),
+      AsaTableColumn(
+        key: "stock",
+        label: "Stock",
+        valueGetter: (p) => p.stock.toString(),
+        sortValue: (p) => p.stock,
+        align: TextAlign.center,
+      ),
+      AsaTableColumn(
+        key: "unitMeasure",
+        label: isNarrow ? "U.M." : "Unidad de medida",
+        valueGetter: (p) => p.unitMeasure.abbreviation,
+        sortValue: (p) => p.unitMeasure.abbreviation,
+        align: TextAlign.center,
+        backgroundColorGetter: (p) => Colors.purple,
+      ),
+    ];
+  }
+
+  Widget _buildPaginationControls() {
+    final result = _productPage;
+    if (result == null) return const SizedBox.shrink();
+
+    final displayedPage = result.totalPages == 0 ? 0 : result.page;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 8,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Filas por página:'),
+              const SizedBox(width: 8),
+              DropdownButton<int>(
+                value: _pageSize,
+                items: const [10, 25, 50, 100]
+                    .map(
+                      (size) =>
+                          DropdownMenuItem(value: size, child: Text('$size')),
+                    )
+                    .toList(),
+                onChanged: (size) {
+                  if (size != null && size != _pageSize) {
+                    _changePageSize(size);
+                  }
+                },
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Página $displayedPage de ${result.totalPages} · '
+                '${result.totalRecords} productos',
+              ),
+              IconButton(
+                tooltip: 'Página anterior',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: result.hasPreviousPage
+                    ? () => _goToPage(result.page - 1)
+                    : null,
+              ),
+              IconButton(
+                tooltip: 'Página siguiente',
+                icon: const Icon(Icons.chevron_right),
+                onPressed: result.hasNextPage
+                    ? () => _goToPage(result.page + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -710,7 +862,7 @@ class _ProductsPageState extends State<ProductsPage> {
           label: 'Filtro por categoria',
           onChanged: (id) {
             setState(() => _selectedCategory = id);
-            _loadProducts();
+            _loadProducts(resetPage: true);
           },
         ),
       ),
@@ -723,7 +875,7 @@ class _ProductsPageState extends State<ProductsPage> {
           label: 'Filtrar un titulo',
           onChanged: (value) {
             setState(() => _featureController.text = value ?? "");
-            _loadProducts();
+            _loadProducts(resetPage: true);
           },
         ),
       ),
@@ -740,7 +892,10 @@ class _ProductsPageState extends State<ProductsPage> {
       ),
       onChanged: (_) {
         _debounce?.cancel();
-        _debounce = Timer(const Duration(milliseconds: 400), _loadProducts);
+        _debounce = Timer(
+          const Duration(milliseconds: 400),
+          () => _loadProducts(resetPage: true),
+        );
       },
     );
   }

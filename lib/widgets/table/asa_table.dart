@@ -673,6 +673,17 @@ class AsaPaginatedTable<T> extends StatefulWidget {
 
   final List<int> rowsPerPageOptions;
   final int initialRowsPerPage;
+  final int? currentPage;
+  final int? pageSize;
+  final int? totalRecords;
+  final int? totalPages;
+  final bool? hasPreviousPage;
+  final bool? hasNextPage;
+  final ValueChanged<int>? onPageChanged;
+  final ValueChanged<int>? onPageSizeChanged;
+  final int? sortColumnIndex;
+  final bool sortAscending;
+  final void Function(int columnIndex, bool ascending)? onSort;
 
   const AsaPaginatedTable({
     super.key,
@@ -688,6 +699,17 @@ class AsaPaginatedTable<T> extends StatefulWidget {
     this.maxHeight,
     this.rowsPerPageOptions = const [10, 25, 50],
     this.initialRowsPerPage = 10,
+    this.currentPage,
+    this.pageSize,
+    this.totalRecords,
+    this.totalPages,
+    this.hasPreviousPage,
+    this.hasNextPage,
+    this.onPageChanged,
+    this.onPageSizeChanged,
+    this.sortColumnIndex,
+    this.sortAscending = true,
+    this.onSort,
   });
 
   @override
@@ -701,6 +723,8 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
   int? _sortColumn;
   bool _sortAsc = true;
 
+  bool get _isServerPaginated => widget.onPageChanged != null;
+
   @override
   void initState() {
     super.initState();
@@ -711,7 +735,7 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
   @override
   void didUpdateWidget(covariant AsaPaginatedTable<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.data != widget.data) {
+    if (!_isServerPaginated && oldWidget.data != widget.data) {
       _sorted = List.of(widget.data);
       if (_sortColumn != null) _applySort(_sortColumn!, _sortAsc);
       if (_page > _maxPage) _page = _maxPage;
@@ -753,15 +777,21 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final total = _sorted.length;
-    final start = total == 0 ? 0 : _page * _rowsPerPage + 1;
-    final end = ((_page + 1) * _rowsPerPage).clamp(0, total);
+    final serverPaginated = _isServerPaginated;
+    final page = serverPaginated ? widget.currentPage ?? 1 : _page + 1;
+    final rowsPerPage = serverPaginated
+        ? widget.pageSize ?? _rowsPerPage
+        : _rowsPerPage;
+    final total = serverPaginated ? widget.totalRecords ?? 0 : _sorted.length;
+    final totalPages = serverPaginated ? widget.totalPages ?? 0 : _maxPage + 1;
+    final start = total == 0 ? 0 : (page - 1) * rowsPerPage + 1;
+    final end = (page * rowsPerPage).clamp(0, total);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AsaTable<T>(
-          data: _pageData,
+          data: serverPaginated ? widget.data : _pageData,
           idGetter: widget.idGetter,
           columns: widget.columns,
           actions: widget.actions,
@@ -771,9 +801,13 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
           emptyWidget: widget.emptyWidget,
           striped: widget.striped,
           maxHeight: widget.maxHeight,
-          sortColumnIndex: _sortColumn,
-          sortAscending: _sortAsc,
-          onSort: _onSort,
+          sortColumnIndex: widget.onSort != null
+              ? widget.sortColumnIndex
+              : _sortColumn,
+          sortAscending: widget.onSort != null
+              ? widget.sortAscending
+              : _sortAsc,
+          onSort: widget.onSort ?? _onSort,
         ),
         const SizedBox(height: 12),
         LayoutBuilder(
@@ -795,7 +829,7 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
                       ),
                       const SizedBox(width: 8),
                       DropdownButton<int>(
-                        value: _rowsPerPage,
+                        value: rowsPerPage,
                         underline: Container(
                           height: 1,
                           color: colorScheme.outlineVariant,
@@ -806,10 +840,14 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
                         ],
                         onChanged: (value) {
                           if (value == null) return;
-                          setState(() {
-                            _rowsPerPage = value;
-                            _page = 0;
-                          });
+                          if (serverPaginated) {
+                            widget.onPageSizeChanged?.call(value);
+                          } else {
+                            setState(() {
+                              _rowsPerPage = value;
+                              _page = 0;
+                            });
+                          }
                         },
                       ),
                     ],
@@ -818,7 +856,11 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      total == 0 ? '0 de 0' : '$start–$end de $total',
+                      serverPaginated
+                          ? 'Página $page de $totalPages · $total registros'
+                          : total == 0
+                          ? '0 de 0'
+                          : '$start–$end de $total',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -826,14 +868,22 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
                     IconButton(
                       icon: const Icon(Icons.chevron_left),
                       color: colorScheme.onSurfaceVariant,
-                      onPressed: _page > 0
+                      onPressed: serverPaginated
+                          ? widget.hasPreviousPage == true
+                                ? () => widget.onPageChanged!(page - 1)
+                                : null
+                          : _page > 0
                           ? () => setState(() => _page--)
                           : null,
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right),
                       color: colorScheme.onSurfaceVariant,
-                      onPressed: _page < _maxPage
+                      onPressed: serverPaginated
+                          ? widget.hasNextPage == true
+                                ? () => widget.onPageChanged!(page + 1)
+                                : null
+                          : _page < _maxPage
                           ? () => setState(() => _page++)
                           : null,
                     ),

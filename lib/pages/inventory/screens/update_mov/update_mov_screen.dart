@@ -455,20 +455,24 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         if (mounted) {
           setState(() {
             item.lots = lots;
-            if (mode == MovMode.wasteIn &&
-                (item.lotId == null || item.lotId == 0)) {
+            if (mode == MovMode.wasteIn) {
               final originalLotNumber = (item.lotNumber ?? '').replaceFirst(
                 RegExp(r'/D$', caseSensitive: false),
                 '',
               );
-              item.lotId = lots
+              final matchingLot = lots
                   .where(
                     (lot) =>
-                        lot.label.toLowerCase() ==
-                        originalLotNumber.toLowerCase(),
+                        lot.label.trim().toLowerCase() ==
+                        originalLotNumber.trim().toLowerCase(),
                   )
                   .firstOrNull
                   ?.id;
+              if (matchingLot != null) {
+                item.lotId = matchingLot;
+              } else if (!lots.any((lot) => lot.id == item.lotId)) {
+                item.lotId = null;
+              }
             }
             item.lotsLoading = false;
           });

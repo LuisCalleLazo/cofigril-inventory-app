@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cofigril_app/models/inventory/lot_package_model.dart';
 import 'package:cofigril_app/models/inventory/product_model.dart';
+import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/services/base_service.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -23,24 +24,37 @@ class ProductService {
     );
   }
 
-  Future<List<ProductModel>> getAll(
+  Future<PagedResult<ProductModel>> getAll(
     int? category,
     String? codeOrName,
     String? feature,
-    String? typeProcess,
-  ) {
-    return _baseService.get<List<ProductModel>>(
-      endpoint: 'product',
-      queryParams: {
-        'codeOrName': codeOrName,
-        'category': category,
-        'feature': feature,
+    String? typeProcess, {
+    int page = 1,
+    int pageSize = 10,
+    String? orderBy,
+    String? orderDirection,
+  }) {
+    final queryParams = <String, dynamic>{
+      if (codeOrName != null && codeOrName.isNotEmpty) 'codeOrName': codeOrName,
+      if (feature != null && feature.isNotEmpty) 'feature': feature,
+      if (typeProcess != null && typeProcess.isNotEmpty)
         'typeProcess': typeProcess,
-      },
+      'page': page,
+      'pageSize': pageSize,
+      if (orderBy != null && orderBy.isNotEmpty) 'orderBy': orderBy,
+      if (orderDirection != null && orderDirection.isNotEmpty)
+        'orderDirection': orderDirection,
+    };
+    if (category != null) queryParams['category'] = category;
+
+    return _baseService.get<PagedResult<ProductModel>>(
+      endpoint: 'product',
+      queryParams: queryParams,
       fromJson: (json) {
-        return (json as List)
-            .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
-            .toList();
+        return PagedResult<ProductModel>.fromJson(
+          json as Map<String, dynamic>,
+          ProductModel.fromJson,
+        );
       },
     );
   }

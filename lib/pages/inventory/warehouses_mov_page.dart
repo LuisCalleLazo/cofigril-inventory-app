@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cofigril_app/models/inventory/movement_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
+import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_mov_screen.dart';
 import 'package:cofigril_app/pages/inventory/screens/update_mov/update_mov_screen.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
@@ -25,6 +26,14 @@ import 'package:cofigril_app/widgets/input/cofi_object_dropdown_base.dart';
 import 'package:cofigril_app/widgets/input/cofi_object_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
+
+const _movementCategories = [
+  CofiDropdownItem(id: 0, label: 'PRODUCTO TERMINADO'),
+  CofiDropdownItem(id: 1, label: 'MATERIA PRIMA'),
+  CofiDropdownItem(id: 2, label: 'DESPERDICIO'),
+  CofiDropdownItem(id: 3, label: 'REPUESTOS Y MATERIALES'),
+  CofiDropdownItem(id: 4, label: 'COLORES Y AUXILIARES'),
+];
 
 class WarehousesMovPage extends StatefulWidget {
   static String name = 'warehouse_mov_page';
@@ -54,7 +63,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   List<CofiDropdownItem> _unitMeasures = [];
 
   // ── Estado de la lista ───────────────────────────────────────────────────
-  List<MovementModel> _movements = [];
+  PagedResult<MovementModel>? _movementPage;
   bool _isLoading = true;
 
   // ── Filtros ──────────────────────────────────────────────────────────────
@@ -62,6 +71,12 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   DateTime? _fromDate;
   DateTime? _toDate;
   int? _selectedEmployeeId;
+  ProductCategoryEnum? _selectedCategory;
+  int _currentPage = 1;
+  int _pageSize = 10;
+  String? _orderBy;
+  String? _orderDirection;
+  int _movementRequestId = 0;
   int _selectedVoucherId = 1;
   int? _selectedWarehouseId = 1;
   List<CofiDropdownItem> _employees = [];
@@ -83,6 +98,8 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
 
   List<CofiDropdownItem> _products = [];
   bool _loadingProducts = true;
+
+  List<MovementModel> get _movements => _movementPage?.items ?? const [];
 
   // ── Ciclo de vida ────────────────────────────────────────────────────────
   @override
@@ -177,11 +194,15 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   }
 
   // ── Carga de movimientos (con filtros) ───────────────────────────────────
-  Future<void> _loadMovements() async {
+  Future<void> _loadMovements({bool resetPage = false}) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    final requestId = ++_movementRequestId;
+    setState(() {
+      if (resetPage) _currentPage = 1;
+      _isLoading = true;
+    });
     try {
-      final data = await _movementService.getMovements(
+      final result = await _movementService.getMovements(
         search: _searchController.text.trim().isEmpty
             ? null
             : _searchController.text.trim(),
@@ -190,19 +211,70 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         employeeId: _selectedEmployeeId,
         voucherTypeId: _selectedVoucherId,
         warehouseId: _selectedWarehouseId,
+        category: _selectedCategory,
         isActive: _selectedIsActive,
+        page: _currentPage,
+        pageSize: _pageSize,
+        orderBy: _orderBy,
+        orderDirection: _orderDirection,
       );
-      if (mounted) setState(() => _movements = data);
+      if (!mounted || requestId != _movementRequestId) return;
+      if (result.totalPages > 0 && result.page > result.totalPages) {
+        setState(() => _currentPage = result.totalPages);
+        await _loadMovements();
+        return;
+      }
+      setState(() {
+        _movementPage = result;
+        _currentPage = result.page;
+        _pageSize = result.pageSize;
+      });
     } catch (_) {
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && requestId == _movementRequestId) {
+        setState(() => _isLoading = false);
+      }
     }
+  }
+
+  void _onMovementSort(String column, bool ascending) {
+    const sortableColumns = {
+      'documentdate',
+      'number',
+      'quantity',
+      'totalamount',
+      'employee',
+    };
+    if (!sortableColumns.contains(column)) return;
+
+    setState(() {
+      _orderBy = column;
+      _orderDirection = ascending ? 'asc' : 'desc';
+      _currentPage = 1;
+    });
+    _loadMovements(resetPage: true);
+  }
+
+  void _goToPage(int page) {
+    setState(() => _currentPage = page);
+    _loadMovements();
+  }
+
+  void _changePageSize(int pageSize) {
+    setState(() {
+      _pageSize = pageSize;
+      _currentPage = 1;
+    });
+    _loadMovements();
   }
 
   // ── Debounce para el campo de búsqueda ───────────────────────────────────
   void _onSearchChanged(String _) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), _loadMovements);
+    _debounce = Timer(
+      const Duration(milliseconds: 500),
+      () => _loadMovements(resetPage: true),
+    );
   }
 
   void _onVoucherTypeChanged(VoucherTypeModel voucherType) {
@@ -229,7 +301,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       _fromDate = picked.start;
       _toDate = picked.end;
     });
-    _loadMovements();
+    _loadMovements(resetPage: true);
   }
 
   void _clearDateRange() {
@@ -237,7 +309,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       _fromDate = null;
       _toDate = null;
     });
-    _loadMovements();
+    _loadMovements(resetPage: true);
   }
 
   String _fmtDate(DateTime d) {
@@ -641,6 +713,66 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final columns = <AsaTableColumn<MovementModel>>[
+      AsaTableColumn(
+        key: 'number',
+        label: 'Número',
+        align: TextAlign.center,
+        valueGetter: (p) => p.number.toString(),
+        sortValue: (p) => p.number,
+      ),
+      AsaTableColumn(
+        key: 'warehouse',
+        label: 'Almacen',
+        align: TextAlign.center,
+        valueGetter: (p) => p.warehouse,
+      ),
+      AsaTableColumn(
+        key: 'voucherType',
+        label: 'Tipo de documento',
+        align: TextAlign.center,
+        valueGetter: (p) => p.voucherType,
+      ),
+      AsaTableColumn(
+        key: 'documentdate',
+        label: 'Fecha de documento',
+        align: TextAlign.center,
+        valueGetter: (p) => p.documentDate,
+        sortValue: (p) => p.documentDate,
+      ),
+      AsaTableColumn(
+        key: 'employee',
+        label: 'Empleado encargado',
+        align: TextAlign.center,
+        valueGetter: (p) => p.employee,
+        sortValue: (p) => p.employee,
+      ),
+      AsaTableColumn(
+        key: 'quantity',
+        label: 'Cantidad [ KG / GRS ]',
+        align: TextAlign.center,
+        valueGetter: (p) => p.quantity.toString(),
+        sortValue: (p) => p.quantity,
+      ),
+      if (_selectedVoucherId != 1)
+        AsaTableColumn(
+          key: 'totalamount',
+          label: 'Monto total [Bs]',
+          align: TextAlign.center,
+          valueGetter: (p) => p.totalAmount.toString(),
+          sortValue: (p) => p.totalAmount,
+        ),
+      AsaTableColumn(
+        key: 'isActice',
+        label: 'Activo',
+        align: TextAlign.center,
+        valueGetter: (p) => p.isActive ? 'Activo' : 'Eliminado',
+        backgroundColorGetter: (p) => p.isActive ? Colors.green : Colors.red,
+      ),
+    ];
+    final sortColumnIndex = _orderBy == null
+        ? null
+        : columns.indexWhere((column) => column.key == _orderBy);
 
     return Padding(
       padding: const EdgeInsets.all(12.0),
@@ -653,71 +785,28 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
           // ── Tabla ─────────────────────────────────────────────────────
           _isLoading
               ? const Center(child: CircularProgressIndicator())
-              : AsaTable<MovementModel>(
+              : AsaPaginatedTable<MovementModel>(
                   data: _movements,
                   idGetter: (p) => p.id,
-                  columns: [
-                    AsaTableColumn(
-                      key: 'number',
-                      label: 'Número',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.number.toString(),
-                      sortValue: (p) => p.number,
-                    ),
-                    AsaTableColumn(
-                      key: 'warehouse',
-                      label: 'Almacen',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.warehouse,
-                      sortValue: (p) => p.warehouse,
-                    ),
-                    AsaTableColumn(
-                      key: 'voucherType',
-                      label: 'Tipo de documento',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.voucherType,
-                      sortValue: (p) => p.voucherType,
-                    ),
-                    AsaTableColumn(
-                      key: 'documentDate',
-                      label: 'Fecha de documento',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.documentDate,
-                      sortValue: (p) => p.documentDate,
-                    ),
-                    AsaTableColumn(
-                      key: 'employee',
-                      label: 'Empleado encargado',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.employee,
-                      sortValue: (p) => p.employee,
-                    ),
-                    AsaTableColumn(
-                      key: 'quantity',
-                      label: 'Cantidad [ KG / GRS ]',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.quantity.toString(),
-                      sortValue: (p) => p.quantity,
-                    ),
-                    if (_selectedVoucherId != 1)
-                      AsaTableColumn(
-                        key: 'total',
-                        label: 'Monto total [Bs]',
-                        align: TextAlign.center,
-                        valueGetter: (p) => p.totalAmount.toString(),
-                        sortValue: (p) => p.totalAmount,
-                      ),
-
-                    AsaTableColumn(
-                      key: 'isActice',
-                      label: 'Activo',
-                      align: TextAlign.center,
-                      valueGetter: (p) => p.isActive ? 'Activo' : 'Eliminado',
-                      sortValue: (p) => p.isActive.toString(),
-                      backgroundColorGetter: (p) =>
-                          p.isActive ? Colors.green : Colors.red,
-                    ),
-                  ],
+                  columns: columns,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+                  rowsPerPageOptions: const [10, 25, 50, 100],
+                  currentPage: _movementPage?.page ?? _currentPage,
+                  pageSize: _movementPage?.pageSize ?? _pageSize,
+                  totalRecords: _movementPage?.totalRecords ?? 0,
+                  totalPages: _movementPage?.totalPages ?? 0,
+                  hasPreviousPage: _movementPage?.hasPreviousPage ?? false,
+                  hasNextPage: _movementPage?.hasNextPage ?? false,
+                  onPageChanged: _goToPage,
+                  onPageSizeChanged: _changePageSize,
+                  sortColumnIndex:
+                      sortColumnIndex != null && sortColumnIndex >= 0
+                      ? sortColumnIndex
+                      : null,
+                  sortAscending: _orderDirection != 'desc',
+                  onSort: (columnIndex, ascending) {
+                    _onMovementSort(columns[columnIndex].key, ascending);
+                  },
                   actions: [
                     AsaTableAction(
                       label: 'Ver Documento',
@@ -852,6 +941,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         final filters = <Widget>[
           _voucherTypeDropdown(),
           _warehouseDropdown(),
+          _categoryDropdown(),
           _dateRangeChip(cs),
           _employeeDropdown(),
           _isActiveDropdown(),
@@ -925,7 +1015,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
             _ => null,
           };
         });
-        _loadMovements();
+        _loadMovements(resetPage: true);
       },
     );
   }
@@ -943,7 +1033,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
                 icon: const Icon(Icons.clear, size: 18),
                 onPressed: () {
                   _searchController.clear();
-                  _loadMovements();
+                  _loadMovements(resetPage: true);
                 },
               )
             : null,
@@ -977,7 +1067,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       isLoading: _voucherTypesLoading,
       onChanged: (item) {
         _onVoucherTypeChanged(item!.object);
-        _loadMovements();
+        _loadMovements(resetPage: true);
       },
     );
   }
@@ -1002,7 +1092,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       showClearButton: true,
       onChanged: (v) {
         setState(() => _selectedEmployeeId = v);
-        _loadMovements();
+        _loadMovements(resetPage: true);
       },
     );
   }
@@ -1017,7 +1107,23 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
       showClearButton: true,
       onChanged: (v) {
         setState(() => _selectedWarehouseId = v);
-        _loadMovements();
+        _loadMovements(resetPage: true);
+      },
+    );
+  }
+
+  Widget _categoryDropdown() {
+    return CofiDropdownInput(
+      items: _movementCategories,
+      label: 'Categoría',
+      prefixIcon: Icons.category_outlined,
+      onChanged: (value) {
+        setState(() {
+          _selectedCategory = value == null
+              ? null
+              : ProductCategoryEnum.values[value];
+        });
+        _loadMovements(resetPage: true);
       },
     );
   }
@@ -1031,7 +1137,7 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
           context,
         ).push<bool>(_slideRoute(const GenerateMovScreen()));
         if (result == true) {
-          _loadMovements();
+          _loadMovements(resetPage: true);
         }
       },
     );
