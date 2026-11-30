@@ -18,6 +18,7 @@ class UpdateProductDialog extends StatefulWidget {
   final Color color;
   final int unitMeasureId;
   final String? feature;
+  final String? typeProcess;
   final ProductCategoryEnum category;
 
   const UpdateProductDialog({
@@ -30,6 +31,7 @@ class UpdateProductDialog extends StatefulWidget {
     required this.unitMeasureId,
     this.feature,
     required this.category,
+    this.typeProcess,
   });
 
   @override
@@ -49,6 +51,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
   String? _selectedDescription;
+  String? _selectedTypeProcess;
   Color? _selectedColor;
 
   List<String> _descriptions = [];
@@ -68,7 +71,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     // Valores iniciales
     _codeController.text = widget.code;
     _nameController.text = widget.name;
-
+    _selectedTypeProcess = widget.typeProcess;
     _selectedDescription = widget.description;
     _selectedFeature = widget.feature;
     _selectedColor = widget.color;
@@ -166,6 +169,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
         color: colorToHex(_selectedColor!),
         baseUnitId: _selectedUnitMeasureId!,
         feature: _selectedFeature,
+        typeProcess: _selectedTypeProcess,
       );
 
       if (!mounted) return;
@@ -255,6 +259,34 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
               ],
 
               if (widget.category == ProductCategoryEnum.finishedProduct) ...[
+                _spacing(),
+
+                CofiDropdownInput(
+                  items: [
+                    CofiDropdownItem(label: "SUAVIZADO", id: 1),
+                    CofiDropdownItem(label: "TEÑIDO", id: 2),
+                    CofiDropdownItem(label: "VAPORIZADO", id: 3),
+                  ],
+                  initialValue: switch (_selectedTypeProcess) {
+                    "SUAVIZADO" => 1,
+                    "TEÑIDO" => 2,
+                    "VAPORIZADO" => 3,
+                    _ => null,
+                  },
+                  prefixIcon: Icons.category,
+                  label: 'Selecciona el tipo proceso',
+                  validator: (v) => v == null ? 'Campo requerido' : null,
+                  onChanged: (id) {
+                    setState(() {
+                      _selectedTypeProcess = switch (id) {
+                        1 => "SUAVIZADO",
+                        2 => "TEÑIDO",
+                        3 => "VAPORIZADO",
+                        _ => null,
+                      };
+                    });
+                  },
+                ),
                 // FEATURE
                 _spacing(),
 

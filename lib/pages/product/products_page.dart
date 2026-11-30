@@ -23,6 +23,9 @@ import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+/// Acciones del header (usadas en el menú compacto de móvil).
+enum _ProductAction { balance, kardex, list, units }
+
 class ProductsPage extends StatefulWidget {
   static String name = 'products_page';
   const ProductsPage({super.key});
@@ -32,11 +35,21 @@ class ProductsPage extends StatefulWidget {
 }
 
 class _ProductsPageState extends State<ProductsPage> {
+  // ===== Breakpoints (ancho real disponible, ya descontado el sidebar) =====
+  static const double _narrowBreakpoint = 600; // < 600  -> móvil
+  static const double _wideBreakpoint = 1100; // < 1100 -> medio (2 columnas)
+  static const double _xWideBreakpoint =
+      1600; // >= 1600 -> filtros y acciones en una fila
+
   final ProductService _productService = ProductService();
-  final WarehouseLocationService _warehouseSerivice =
-      WarehouseLocationService();
+  final WarehouseLocationService _warehouseService = WarehouseLocationService();
   final _codeOrNameController = TextEditingController();
   final _featureController = TextEditingController();
+
+  // Keys para conservar el estado de cada filtro cuando cambia el layout
+  // (ej. al girar la tablet o redimensionar la ventana).
+  final List<GlobalKey> _filterKeys = List.generate(4, (_) => GlobalKey());
+
   List<ProductModel> _products = [];
   List<CofiDropdownItem> _productsList = [];
   List<CofiDropdownItem> _warehouses = [];
@@ -45,81 +58,66 @@ class _ProductsPageState extends State<ProductsPage> {
   bool _isLoading = true;
   bool _loadingFilters = true;
   bool _loadingWarehouses = true;
+  bool _showFilters = false; // solo aplica en móvil
+  String? _selectedTypeProcess;
   int? _selectedCategory;
   Timer? _debounce;
 
+  int get _activeFiltersCount => [
+    _selectedTypeProcess != null,
+    _selectedCategory != null,
+    _featureController.text.isNotEmpty,
+  ].where((active) => active).length;
+
+  // ============================================================
+  // CARGA DE DATOS
+  // ============================================================
   Future<void> _loadFilters() async {
-    setState(() {
-      _loadingFilters = true;
-    });
-
-    if (!mounted) return;
-
     final features = await _productService.getFeatures();
     final descriptions = await _productService.getDescriptions();
 
-    if (mounted) {
-      setState(() {
-        _features = features;
-        _descriptions = descriptions;
-        _loadingFilters = false;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _features = features;
+      _descriptions = descriptions;
+      _loadingFilters = false;
+    });
   }
 
   Future<void> _loadWarehouses() async {
-    setState(() {
-      _loadingWarehouses = true;
-    });
+    final warehouses = await _warehouseService.getList();
 
     if (!mounted) return;
-
-    final warehouses = await _warehouseSerivice.getList();
-
-    if (mounted) {
-      setState(() {
-        _warehouses = warehouses;
-        _loadingWarehouses = false;
-      });
-    }
+    setState(() {
+      _warehouses = warehouses;
+      _loadingWarehouses = false;
+    });
   }
 
   Future<void> _loadProducts() async {
-    setState(() {
-      _isLoading = true;
-    });
-
     if (!mounted) return;
+    setState(() => _isLoading = true);
 
     final products = await _productService.getAll(
       _selectedCategory,
       _codeOrNameController.text,
       _featureController.text,
+      _selectedTypeProcess,
     );
 
-    if (mounted) {
-      setState(() {
-        _products = products;
-        _isLoading = false;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _products = products;
+      _isLoading = false;
+    });
   }
 
+  /// Lista para los reportes. Ya no toca `_isLoading`, así la tabla
+  /// no parpadea cada vez que se abre un reporte.
   Future<void> _loadProductsList() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    if (!mounted) return;
-
     final products = await _productService.getList(null);
-
-    if (mounted) {
-      setState(() {
-        _productsList = products;
-        _isLoading = false;
-      });
-    }
+    if (!mounted) return;
+    _productsList = products;
   }
 
   @override
@@ -130,7 +128,76 @@ class _ProductsPageState extends State<ProductsPage> {
     _loadWarehouses();
   }
 
-  void _showListadoPdfDialog(BuildContext context) async {
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _codeOrNameController.dispose();
+    _featureController.dispose();
+    super.dispose();
+  }
+
+  // ============================================================
+  // ACCIONES
+  // ============================================================
+  Future<void> _onAddProduct(BuildContext context) async {
+    await showDialog(
+      context: context,
+      builder: (_) => const CreateProductDialog(),
+    );
+    await _loadProducts();
+  }
+
+  Future<void> _onGlobalUnits(BuildContext context) async {
+    await showDialog(
+      context: context,
+      builder: (_) => const AssignGlobalUnitMeasureDialog(),
+    );
+  }
+
+  void _runAction(BuildContext context, _ProductAction action) {
+    switch (action) {
+      case _ProductAction.balance:
+        _showBalanceProducts(context);
+      case _ProductAction.kardex:
+        _showKardexPdfDialog(context);
+      case _ProductAction.list:
+        _showListadoPdfDialog(context);
+      case _ProductAction.units:
+        _onGlobalUnits(context);
+    }
+  }
+
+  Future<void> _openLots(BuildContext context, ProductModel p) async {
+    final result = await Navigator.of(context).push<bool>(
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) {
+          return ProductLotScreen(
+            productId: p.id,
+            productName: p.name,
+            stock: p.stock,
+          );
+        },
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final tween = Tween(
+            begin: const Offset(1.0, 0.0),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: Curves.easeInOut));
+          return SlideTransition(
+            position: animation.drive(tween),
+            child: child,
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 350),
+      ),
+    );
+
+    if (result == true) _loadProducts();
+  }
+
+  // ============================================================
+  // DIÁLOGOS PDF
+  // ============================================================
+  void _showListadoPdfDialog(BuildContext context) {
     String? selectedFeature;
     int? selectedCategory;
     String? selectedDescription;
@@ -149,11 +216,8 @@ class _ProductsPageState extends State<ProductsPage> {
                 items: inventoryCategory,
                 prefixIcon: Icons.build,
                 label: 'Filtro por categoria',
-                onChanged: (id) => {
-                  setState(() {
-                    selectedCategory = id;
-                  }),
-                },
+                // Antes usaba setState de la página (reconstruía toda la tabla)
+                onChanged: (id) => setFilterState(() => selectedCategory = id),
               ),
               const SizedBox(height: 16),
               CofiDropdownTextInput(
@@ -196,11 +260,12 @@ class _ProductsPageState extends State<ProductsPage> {
     );
   }
 
-  void _showKardexPdfDialog(BuildContext context) async {
+  Future<void> _showKardexPdfDialog(BuildContext context) async {
     Set<int> selectedProducts = {};
     Set<int> selectedWarehouses = {};
     DateTimeRange? dateRange;
     await _loadProductsList();
+    if (!context.mounted) return;
 
     PdfFilterViewerDialog.show(
       context,
@@ -208,16 +273,6 @@ class _ProductsPageState extends State<ProductsPage> {
       fileName: 'kardex_productos.pdf',
       filterChild: StatefulBuilder(
         builder: (context, setFilterState) {
-          final theme = Theme.of(context);
-          final cs = theme.colorScheme;
-
-          String dateText = 'Todas las fechas';
-          if (dateRange != null) {
-            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
-            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
-            dateText = '$start - $end';
-          }
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -227,9 +282,8 @@ class _ProductsPageState extends State<ProductsPage> {
                 hint: 'Todos los productos',
                 prefixIcon: Icons.inventory_2_outlined,
                 initialValue: selectedProducts,
-                onChanged: (val) {
-                  setFilterState(() => selectedProducts = val ?? {});
-                },
+                onChanged: (val) =>
+                    setFilterState(() => selectedProducts = val ?? {}),
               ),
               const SizedBox(height: 16),
               CofiMultiDropdownInput(
@@ -239,51 +293,13 @@ class _ProductsPageState extends State<ProductsPage> {
                 hint: 'Todos los almacenes',
                 prefixIcon: Icons.warehouse_outlined,
                 initialValue: selectedWarehouses,
-                onChanged: (val) {
-                  setFilterState(() => selectedWarehouses = val ?? {});
-                },
+                onChanged: (val) =>
+                    setFilterState(() => selectedWarehouses = val ?? {}),
               ),
               const SizedBox(height: 16),
-              Text(
-                'Rango de fechas',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 6),
-              InkWell(
-                onTap: () async {
-                  final now = DateTime.now();
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(now.year - 10),
-                    lastDate: DateTime(now.year + 2),
-                    initialDateRange: dateRange,
-                  );
-                  if (picked != null) {
-                    setFilterState(() => dateRange = picked);
-                  }
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
-                    suffixIcon: dateRange != null
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () {
-                              setFilterState(() => dateRange = null);
-                            },
-                          )
-                        : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(dateText),
-                ),
+              _DateRangeField(
+                value: dateRange,
+                onChanged: (range) => setFilterState(() => dateRange = range),
               ),
             ],
           );
@@ -304,10 +320,9 @@ class _ProductsPageState extends State<ProductsPage> {
     );
   }
 
-  void _showBalanceProducts(BuildContext context) async {
+  Future<void> _showBalanceProducts(BuildContext context) async {
     Set<int> selectedWarehouses = {};
     DateTimeRange? dateRange;
-    await _loadProductsList();
 
     PdfFilterViewerDialog.show(
       context,
@@ -315,16 +330,6 @@ class _ProductsPageState extends State<ProductsPage> {
       fileName: 'saldos_productos.pdf',
       filterChild: StatefulBuilder(
         builder: (context, setFilterState) {
-          final theme = Theme.of(context);
-          final cs = theme.colorScheme;
-
-          String dateText = 'Todas las fechas';
-          if (dateRange != null) {
-            final start = DateFormat('dd/MM/yyyy').format(dateRange!.start);
-            final end = DateFormat('dd/MM/yyyy').format(dateRange!.end);
-            dateText = '$start - $end';
-          }
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -335,51 +340,13 @@ class _ProductsPageState extends State<ProductsPage> {
                 hint: 'Todos los almacenes',
                 prefixIcon: Icons.warehouse_outlined,
                 initialValue: selectedWarehouses,
-                onChanged: (val) {
-                  setFilterState(() => selectedWarehouses = val ?? {});
-                },
+                onChanged: (val) =>
+                    setFilterState(() => selectedWarehouses = val ?? {}),
               ),
               const SizedBox(height: 16),
-              Text(
-                'Rango de fechas',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 6),
-              InkWell(
-                onTap: () async {
-                  final now = DateTime.now();
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(now.year - 10),
-                    lastDate: DateTime(now.year + 2),
-                    initialDateRange: dateRange,
-                  );
-                  if (picked != null) {
-                    setFilterState(() => dateRange = picked);
-                  }
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
-                    suffixIcon: dateRange != null
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () {
-                              setFilterState(() => dateRange = null);
-                            },
-                          )
-                        : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(dateText),
-                ),
+              _DateRangeField(
+                value: dateRange,
+                onChanged: (range) => setFilterState(() => dateRange = range),
               ),
             ],
           );
@@ -397,35 +364,24 @@ class _ProductsPageState extends State<ProductsPage> {
     );
   }
 
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _codeOrNameController.dispose();
-    super.dispose();
-  }
-
+  // ============================================================
+  // BUILD
+  // ============================================================
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, pageConstraints) {
-        // Anchos reales disponibles
         final width = pageConstraints.maxWidth;
-        // 3 breakpoints considerando el sidebar de 200px
-        final isNarrow = width < 600;
-        final isMedium = width >= 600 && width < 1100;
-        // final isWide = width >= 1100; // no usado, pero útil para referencia
+        final isNarrow = width < _narrowBreakpoint;
+        final hPadding = isNarrow ? 10.0 : 15.0;
 
         return Column(
           children: [
             // ===== HEADER: filtros + acciones =====
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-              child: _buildHeader(
-                context,
-                isNarrow: isNarrow,
-                isMedium: isMedium,
-                width: width,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 10),
+              // Se pasa el ancho real que tiene el header (sin padding)
+              child: _buildHeader(context, width - hPadding * 2),
             ),
 
             // ===== TABLA =====
@@ -433,19 +389,23 @@ class _ProductsPageState extends State<ProductsPage> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      padding: EdgeInsets.fromLTRB(
+                        isNarrow ? 4 : 10,
+                        0,
+                        isNarrow ? 4 : 10,
+                        10,
+                      ),
                       child: AsaPaginatedTable<ProductModel>(
                         data: _products,
-                        // ✅ clave: no forzar maxHeight alto; dejar que se adapte
                         maxHeight: pageConstraints.maxHeight * 0.9,
                         idGetter: (p) => p.id,
                         columns: [
                           AsaTableColumn(
                             key: "code",
                             label: "Codigo",
-                            textStyle: const TextStyle(
+                            textStyle: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                              fontSize: isNarrow ? 14 : 16,
                             ),
                             valueGetter: (p) => p.code,
                             sortValue: (p) => p.code,
@@ -457,23 +417,29 @@ class _ProductsPageState extends State<ProductsPage> {
                             valueGetter: (p) => p.name,
                             sortValue: (p) => p.name,
                             align: TextAlign.center,
-                          ),
-                          AsaTableColumn(
-                            key: "color",
-                            label: "Color",
-                            valueGetter: (p) => p.color ?? "Sin color",
-                            sortValue: (p) => p.color ?? "Sin color",
-                            align: TextAlign.center,
                             backgroundColorGetter: (p) => colorFromHex(p.color),
                           ),
-                          AsaTableColumn(
-                            key: "title",
-                            label: "Titulo",
-                            align: TextAlign.center,
-                            valueGetter: (p) =>
-                                p.feature ?? "Sin caracteristica",
-                            sortValue: (p) => p.feature ?? "Sin Caracteristica",
-                          ),
+                          // En móvil se ocultan columnas secundarias
+                          if (!isNarrow)
+                            AsaTableColumn(
+                              key: "typeProcess",
+                              label: "Tipo Proceso",
+                              valueGetter: (p) => p.typeProcess == ""
+                                  ? "SIN PROCESO"
+                                  : p.typeProcess,
+                              sortValue: (p) => p.typeProcess,
+                              align: TextAlign.center,
+                            ),
+                          if (!isNarrow)
+                            AsaTableColumn(
+                              key: "title",
+                              label: "Titulo",
+                              align: TextAlign.center,
+                              valueGetter: (p) =>
+                                  p.feature ?? "Sin caracteristica",
+                              sortValue: (p) =>
+                                  p.feature ?? "Sin Caracteristica",
+                            ),
                           AsaTableColumn(
                             key: "stock",
                             label: "Stock",
@@ -483,7 +449,7 @@ class _ProductsPageState extends State<ProductsPage> {
                           ),
                           AsaTableColumn(
                             key: "unit_measure",
-                            label: "Unidad de medida",
+                            label: isNarrow ? "U.M." : "Unidad de medida",
                             valueGetter: (p) => p.unitMeasure.abbreviation,
                             sortValue: (p) => p.unitMeasure.abbreviation,
                             align: TextAlign.center,
@@ -508,6 +474,7 @@ class _ProductsPageState extends State<ProductsPage> {
                                   unitMeasureId: p.unitMeasure.id,
                                   feature: p.feature,
                                   category: p.category,
+                                  typeProcess: p.typeProcess,
                                 ),
                               );
                             },
@@ -515,55 +482,7 @@ class _ProductsPageState extends State<ProductsPage> {
                           AsaTableAction(
                             label: 'Lotes',
                             icon: Icons.production_quantity_limits,
-                            onPressed: (p) async {
-                              final result = await Navigator.of(context)
-                                  .push<bool>(
-                                    PageRouteBuilder(
-                                      pageBuilder:
-                                          (
-                                            context,
-                                            animation,
-                                            secondaryAnimation,
-                                          ) {
-                                            return ProductLotScreen(
-                                              productId: p.id,
-                                              productName: p.name,
-                                              stock: p.stock,
-                                            );
-                                          },
-                                      transitionsBuilder:
-                                          (
-                                            context,
-                                            animation,
-                                            secondaryAnimation,
-                                            child,
-                                          ) {
-                                            const begin = Offset(1.0, 0.0);
-                                            const end = Offset.zero;
-                                            final tween =
-                                                Tween(
-                                                  begin: begin,
-                                                  end: end,
-                                                ).chain(
-                                                  CurveTween(
-                                                    curve: Curves.easeInOut,
-                                                  ),
-                                                );
-                                            return SlideTransition(
-                                              position: animation.drive(tween),
-                                              child: child,
-                                            );
-                                          },
-                                      transitionDuration: const Duration(
-                                        milliseconds: 350,
-                                      ),
-                                    ),
-                                  );
-
-                              if (result == true) {
-                                _loadProducts();
-                              }
-                            },
+                            onPressed: (p) => _openLots(context, p),
                           ),
                           AsaTableAction(
                             label: 'Unidades de medida',
@@ -593,8 +512,8 @@ class _ProductsPageState extends State<ProductsPage> {
                               );
                               if (delete) {
                                 await _productService.delete(p.id);
+                                await _loadProducts();
                               }
-                              await _loadProducts();
                             },
                           ),
                         ],
@@ -608,77 +527,228 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 
   // ============================================================
-  // HEADER RESPONSIVE (filtros + acciones)
+  // HEADER RESPONSIVE
   // ============================================================
-  Widget _buildHeader(
-    BuildContext context, {
-    required bool isNarrow,
-    required bool isMedium,
-    required double width,
-  }) {
-    // Anchos adaptativos para los filtros
-    final double searchWidth = isNarrow
-        ? width - 30
-        : isMedium
-        ? (width - 80) / 2
-        : 280;
-    final double dropdownWidth = isNarrow
-        ? width - 30
-        : isMedium
-        ? (width - 80) / 2
-        : 260;
+  Widget _buildHeader(BuildContext context, double width) {
+    // 1) Móvil: búsqueda + botón de filtros + menú de acciones
+    if (width < _narrowBreakpoint) {
+      return _buildNarrowHeader(context, width);
+    }
 
-    final filters = Wrap(
-      spacing: 12,
-      runSpacing: 10,
-      children: [
-        SizedBox(
-          width: searchWidth,
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'Buscar producto...',
-              prefixIcon: Icon(Icons.search, size: 20),
-              isDense: true,
+    // 2) Muy ancho: filtros (4 columnas) y acciones en la misma fila
+    if (width >= _xWideBreakpoint) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) => _buildFiltersGrid(c.maxWidth, columns: 4),
             ),
-            onChanged: (v) {
-              _codeOrNameController.text = v;
-              if (_debounce?.isActive ?? false) _debounce!.cancel();
-              _debounce = Timer(
-                const Duration(milliseconds: 400),
-                () => _loadProducts(),
-              );
-            },
           ),
+          const SizedBox(width: 16),
+          _buildActionsWrap(context),
+        ],
+      );
+    }
+
+    // 3) Medio (2 columnas) o ancho (4 columnas): filtros arriba, acciones abajo
+    final columns = width < _wideBreakpoint ? 2 : 4;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildFiltersGrid(width, columns: columns),
+        const SizedBox(height: 10),
+        SizedBox(width: double.infinity, child: _buildActionsWrap(context)),
+      ],
+    );
+  }
+
+  Widget _buildNarrowHeader(BuildContext context, double width) {
+    final activeCount = _activeFiltersCount;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: KeyedSubtree(
+                key: _filterKeys[0],
+                child: _buildSearchField(),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filledTonal(
+              tooltip: _showFilters ? 'Ocultar filtros' : 'Mostrar filtros',
+              onPressed: () => setState(() => _showFilters = !_showFilters),
+              icon: Badge(
+                isLabelVisible: activeCount > 0,
+                label: Text('$activeCount'),
+                child: Icon(
+                  _showFilters ? Icons.filter_list_off : Icons.filter_list,
+                ),
+              ),
+            ),
+            IconButton.filled(
+              tooltip: 'Agregar producto',
+              onPressed: () => _onAddProduct(context),
+              icon: const Icon(Icons.add),
+            ),
+            PopupMenuButton<_ProductAction>(
+              tooltip: 'Más acciones',
+              icon: const Icon(Icons.more_vert),
+              onSelected: (action) => _runAction(context, action),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _ProductAction.balance,
+                  child: ListTile(
+                    leading: Icon(Icons.picture_as_pdf),
+                    title: Text('Saldos'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _ProductAction.kardex,
+                  child: ListTile(
+                    leading: Icon(Icons.picture_as_pdf),
+                    title: Text('Kardex / Reporte'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _ProductAction.list,
+                  child: ListTile(
+                    leading: Icon(Icons.picture_as_pdf),
+                    title: Text('Listado'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuDivider(),
+                PopupMenuItem(
+                  value: _ProductAction.units,
+                  child: ListTile(
+                    leading: Icon(Icons.build),
+                    title: Text('Unidades'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        SizedBox(
-          width: dropdownWidth,
-          child: CofiDropdownInput(
-            items: inventoryCategory,
-            prefixIcon: Icons.build,
-            label: 'Filtro por categoria',
-            onChanged: (id) {
-              setState(() => _selectedCategory = id);
-              _loadProducts();
-            },
-          ),
-        ),
-        SizedBox(
-          width: dropdownWidth,
-          child: CofiDropdownTextInput(
-            suggestions: _features,
-            prefixIcon: Icons.title_outlined,
-            isLoading: _loadingFilters,
-            label: 'Filtrar un titulo',
-            onChanged: (value) {
-              setState(() => _featureController.text = value ?? "");
-              _loadProducts();
-            },
+        // Panel de filtros colapsable. maintainState conserva lo elegido
+        // aunque el panel se oculte.
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: Visibility(
+            visible: _showFilters,
+            maintainState: true,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _buildFiltersGrid(width, columns: 1, includeSearch: false),
+            ),
           ),
         ),
       ],
     );
+  }
 
-    final actions = Wrap(
+  /// Grilla de filtros: reparte el ancho disponible en N columnas iguales.
+  Widget _buildFiltersGrid(
+    double width, {
+    required int columns,
+    bool includeSearch = true,
+  }) {
+    const spacing = 12.0;
+    final itemWidth = ((width - spacing * (columns - 1)) / columns)
+        .floorToDouble();
+
+    return Wrap(
+      spacing: spacing,
+      runSpacing: 10,
+      children: [
+        for (final filter in _filterWidgets(includeSearch: includeSearch))
+          SizedBox(width: itemWidth, child: filter),
+      ],
+    );
+  }
+
+  List<Widget> _filterWidgets({required bool includeSearch}) {
+    return [
+      if (includeSearch)
+        KeyedSubtree(key: _filterKeys[0], child: _buildSearchField()),
+      KeyedSubtree(
+        key: _filterKeys[1],
+        child: CofiDropdownInput(
+          items: [
+            CofiDropdownItem(label: "SUAVIZADO", id: 1),
+            CofiDropdownItem(label: "TEÑIDO", id: 2),
+            CofiDropdownItem(label: "VAPORIZADO", id: 3),
+          ],
+          prefixIcon: Icons.category,
+          label: 'Tipo de proceso',
+          onChanged: (id) {
+            setState(() {
+              _selectedTypeProcess = switch (id) {
+                1 => "SUAVIZADO",
+                2 => "TEÑIDO",
+                3 => "VAPORIZADO",
+                _ => null,
+              };
+            });
+            _loadProducts();
+          },
+        ),
+      ),
+      KeyedSubtree(
+        key: _filterKeys[2],
+        child: CofiDropdownInput(
+          items: inventoryCategory,
+          prefixIcon: Icons.build,
+          label: 'Filtro por categoria',
+          onChanged: (id) {
+            setState(() => _selectedCategory = id);
+            _loadProducts();
+          },
+        ),
+      ),
+      KeyedSubtree(
+        key: _filterKeys[3],
+        child: CofiDropdownTextInput(
+          suggestions: _features,
+          prefixIcon: Icons.title_outlined,
+          isLoading: _loadingFilters,
+          label: 'Filtrar un titulo',
+          onChanged: (value) {
+            setState(() => _featureController.text = value ?? "");
+            _loadProducts();
+          },
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _codeOrNameController,
+      decoration: const InputDecoration(
+        hintText: 'Buscar producto...',
+        prefixIcon: Icon(Icons.search, size: 20),
+        isDense: true,
+      ),
+      onChanged: (_) {
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 400), _loadProducts);
+      },
+    );
+  }
+
+  /// Acciones completas (tablet / escritorio). Se envuelven a la siguiente
+  /// línea si no entran, en lugar de usar scroll horizontal.
+  Widget _buildActionsWrap(BuildContext context) {
+    return Wrap(
       alignment: WrapAlignment.end,
       spacing: 10,
       runSpacing: 10,
@@ -701,76 +771,75 @@ class _ProductsPageState extends State<ProductsPage> {
         CofiActionButton(
           icon: Icons.build,
           text: "Unidades",
-          onPressed: () async {
-            await showDialog(
-              context: context,
-              builder: (_) => const AssignGlobalUnitMeasureDialog(),
-            );
-          },
+          onPressed: () => _onGlobalUnits(context),
         ),
         CofiActionButton(
           icon: Icons.add,
           text: "Agregar",
-          onPressed: () async {
-            await showDialog(
-              context: context,
-              builder: (_) => const CreateProductDialog(),
-            );
-            await _loadProducts();
-          },
+          onPressed: () => _onAddProduct(context),
         ),
       ],
     );
+  }
+}
 
-    // ===== Layout según breakpoint =====
+// ============================================================
+// Campo de rango de fechas reutilizable (Kardex y Saldos)
+// ============================================================
+class _DateRangeField extends StatelessWidget {
+  final DateTimeRange? value;
+  final ValueChanged<DateTimeRange?> onChanged;
 
-    // 1) Muy estrecho: todo apilado, acciones scrolleables horizontal
-    if (isNarrow) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          filters,
-          const SizedBox(height: 10),
-          // Scroll horizontal para que no se salgan las acciones
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: actions,
-          ),
-        ],
-      );
-    }
+  const _DateRangeField({required this.value, required this.onChanged});
 
-    // 2) Medio: filtros arriba, acciones abajo alineadas a la derecha
-    if (isMedium) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          filters,
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: actions,
-            ),
-          ),
-        ],
-      );
-    }
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
-    // 3) Ancho: filtros a la izquierda (Expanded), acciones a la derecha
-    return Row(
+    final dateText = value == null
+        ? 'Todas las fechas'
+        : '${DateFormat('dd/MM/yyyy').format(value!.start)} - '
+              '${DateFormat('dd/MM/yyyy').format(value!.end)}';
+
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: filters),
-        const SizedBox(width: 16),
-        Flexible(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: actions,
+        Text(
+          'Rango de fechas',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: () async {
+            final now = DateTime.now();
+            final picked = await showDateRangePicker(
+              context: context,
+              firstDate: DateTime(now.year - 10),
+              lastDate: DateTime(now.year + 2),
+              initialDateRange: value,
+            );
+            if (picked != null) onChanged(picked);
+          },
+          borderRadius: BorderRadius.circular(10),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+              suffixIcon: value != null
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () => onChanged(null),
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(dateText, overflow: TextOverflow.ellipsis),
           ),
         ),
       ],

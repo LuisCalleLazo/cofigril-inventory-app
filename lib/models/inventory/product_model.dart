@@ -7,6 +7,7 @@ class ProductModel {
   final String name;
   final String? description;
   final String? color;
+  final String typeProcess;
   final String? feature;
   final UnitMeasureModel unitMeasure;
   final ProductCategoryEnum category;
@@ -18,6 +19,7 @@ class ProductModel {
     required this.name,
     this.description,
     this.color,
+    required this.typeProcess,
     required this.unitMeasure,
     required this.stock,
     required this.category,
@@ -30,8 +32,9 @@ class ProductModel {
       code: json['code'] as String,
       name: json['name'] as String,
       description: json['description'] as String?,
-      feature: json['feature'] as String?,
       color: json['color'] as String?,
+      feature: json['feature'] as String?,
+      typeProcess: json['typeProcess'] as String,
       category: ProductCategoryEnum.values[json['category'] as int],
       unitMeasure: UnitMeasureModel.fromJson(
         json['unitMeasure'] as Map<String, dynamic>,

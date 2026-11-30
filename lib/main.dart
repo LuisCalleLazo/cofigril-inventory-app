@@ -51,7 +51,7 @@ class MyApp extends ConsumerWidget {
           final mq = MediaQuery.of(context);
           final width = mq.size.width;
           final bool isSmallDesktop = width >= 1100 && width <= 1500;
-          final double scale = isSmallDesktop ? 0.85 : 1.0;
+          final double scale = isSmallDesktop ? 0.75 : 1.0;
 
           return MediaQuery(
             data: mq.copyWith(textScaler: TextScaler.linear(scale)),

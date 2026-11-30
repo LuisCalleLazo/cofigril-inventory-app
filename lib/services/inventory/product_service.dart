@@ -27,6 +27,7 @@ class ProductService {
     int? category,
     String? codeOrName,
     String? feature,
+    String? typeProcess,
   ) {
     return _baseService.get<List<ProductModel>>(
       endpoint: 'product',
@@ -34,6 +35,7 @@ class ProductService {
         'codeOrName': codeOrName,
         'category': category,
         'feature': feature,
+        'typeProcess': typeProcess,
       },
       fromJson: (json) {
         return (json as List)
@@ -51,6 +53,7 @@ class ProductService {
     required String color,
     required int baseUnitId,
     required int category,
+    String? typeProcess,
     List<int>? warehouses,
   }) {
     return _baseService.post<ProductModel>(
@@ -64,6 +67,7 @@ class ProductService {
         'feature': feature,
         'warehouses': warehouses,
         'category': category,
+        'typeProcess': typeProcess,
       },
       fromJson: (json) {
         return ProductModel.fromJson(json as Map<String, dynamic>);
@@ -80,6 +84,7 @@ class ProductService {
     required int baseUnitId,
     String? feature,
     List<int>? warehouses,
+    String? typeProcess,
   }) {
     return _baseService.put<bool>(
       endpoint: 'product/$id',
@@ -91,6 +96,7 @@ class ProductService {
         'baseUnitId': baseUnitId,
         'feature': feature,
         'warehouses': warehouses,
+        'typeProcess': typeProcess,
       },
       fromJson: (_) => true,
     );

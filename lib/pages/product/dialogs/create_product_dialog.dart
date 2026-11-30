@@ -29,6 +29,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
   String? _selectedDescription;
+  String? _selectedTypeProcess;
   Color? _selectedColor;
   int? _selectedCategory;
 
@@ -148,6 +149,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
         feature: _selectedFeature,
         warehouses: warehouseIds,
         category: _selectedCategory!,
+        typeProcess: _selectedTypeProcess,
       );
 
       if (!mounted) return;
@@ -244,6 +246,28 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
               if (_selectedCategory == 0) ...[
                 _spacing(),
 
+                CofiDropdownInput(
+                  items: [
+                    CofiDropdownItem(label: "SUAVIZADO", id: 1),
+                    CofiDropdownItem(label: "TEÑIDO", id: 2),
+                    CofiDropdownItem(label: "VAPORIZADO", id: 3),
+                  ],
+                  prefixIcon: Icons.category,
+                  label: 'Selecciona el tipo proceso',
+                  validator: (v) => v == null ? 'Campo requerido' : null,
+                  onChanged: (id) {
+                    setState(() {
+                      _selectedTypeProcess = switch (id) {
+                        1 => "SUAVIZADO",
+                        2 => "TEÑIDO",
+                        3 => "VAPORIZADO",
+                        _ => null,
+                      };
+                    });
+                  },
+                ),
+
+                _spacing(),
                 CofiDropdownTextInput(
                   suggestions: _features,
                   label: 'Título',
