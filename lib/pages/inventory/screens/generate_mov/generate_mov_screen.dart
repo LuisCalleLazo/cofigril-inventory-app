@@ -104,9 +104,21 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   bool get _withDetails => _selectedVoucherType?.withDetails ?? false;
 
   MovMode get _movMode {
-    final code = _selectedVoucherType?.code;
     final category = _selectedWarehouse?.category;
-    if (code == null || category == null) return MovMode.unknown;
+    final voucherType = _selectedVoucherType;
+    if (voucherType == null || category == null) return MovMode.unknown;
+
+    if (category == ProductCategoryEnum.waste) {
+      if (voucherType.voucherCategory == VoucherCategoryEnum.income) {
+        return MovMode.wasteIn;
+      }
+      if (voucherType.voucherCategory == VoucherCategoryEnum.egress) {
+        return MovMode.wasteOut;
+      }
+      return MovMode.unknown;
+    }
+
+    final code = voucherType.code;
 
     if (code == 'TC' && category == ProductCategoryEnum.rawMaterial) {
       return MovMode.rawMaterialIn;
@@ -234,6 +246,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             'lotNumber': item.lotNumber,
             'packageId': item.packageId,
             'machineId': item.machineId,
+            'quality': item.quality,
             'quantity': item.quantityController.text,
             'cost': item.costController.text,
             'lotNumberText': item.lotNumberController.text,
@@ -327,7 +340,11 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     List<CofiDropdownItem> products = [];
     if (warehouse != null) {
       try {
-        products = await _productService.getList(warehouse.category);
+        products = await _productService.getList(
+          warehouse.category == ProductCategoryEnum.waste
+              ? ProductCategoryEnum.rawMaterial
+              : warehouse.category,
+        );
       } catch (_) {}
     }
 
@@ -385,6 +402,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         item.lotNumber = map['lotNumber'] as String?;
         item.packageId = map['packageId'] as int?;
         item.machineId = map['machineId'] as int?;
+        item.quality = map['quality'] as String?;
         item.quantityController.text = map['quantity'] as String? ?? '';
         item.costController.text = map['cost'] as String? ?? '';
         item.lotNumberController.text = map['lotNumberText'] as String? ?? '';
@@ -446,7 +464,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         try {
           if (mode == MovMode.finishedProductOut ||
               mode == MovMode.finishedProductSale ||
-              mode == MovMode.rawMaterialOut) {
+              mode == MovMode.rawMaterialOut ||
+              mode == MovMode.wasteOut) {
             final flatList = await _getFlatLotPackagesForProduct(
               pid,
               _warehouseId,
@@ -454,6 +473,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             flatPackagesByProduct[pid] = flatList;
             final mapLots = <int, CofiDropdownItem>{};
             for (final p in flatList) {
+              if (mode == MovMode.wasteOut &&
+                  !p.lotNumber.trim().toUpperCase().endsWith('/D')) {
+                continue;
+              }
               if (!mapLots.containsKey(p.lotId)) {
                 mapLots[p.lotId] = CofiDropdownItem(
                   id: p.lotId,
@@ -462,8 +485,17 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
               }
             }
             lotsByProduct[pid] = mapLots.values.toList();
-          } else if (mode == MovMode.dyesIn || mode == MovMode.dyesOut) {
-            final lots = await _lotService.getListByProduct(pid);
+          } else if (mode == MovMode.dyesIn ||
+              mode == MovMode.dyesOut ||
+              mode == MovMode.wasteIn) {
+            var lots = await _lotService.getListByProduct(pid);
+            if (mode == MovMode.wasteIn) {
+              lots = lots
+                  .where(
+                    (lot) => !lot.label.trim().toUpperCase().endsWith('/D'),
+                  )
+                  .toList();
+            }
             lotsByProduct[pid] = lots;
           }
         } catch (_) {}
@@ -703,7 +735,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     if (_selectedWarehouse == null) return;
     try {
       final products = await _productService.getList(
-        _selectedWarehouse!.category,
+        _selectedWarehouse!.category == ProductCategoryEnum.waste
+            ? ProductCategoryEnum.rawMaterial
+            : _selectedWarehouse!.category,
       );
 
       if (!mounted) return;
@@ -748,18 +782,19 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
   }
 
   // Cache de la estructura plana de lotes y bultos por producto
-  final Map<int, List<LotPackageModel>> _flatLotPackagesCache = {};
+  final Map<String, List<LotPackageModel>> _flatLotPackagesCache = {};
 
   Future<List<LotPackageModel>> _getFlatLotPackagesForProduct(
     int productId,
     int? warehouseId,
   ) async {
-    if (_flatLotPackagesCache.containsKey(productId)) {
-      return _flatLotPackagesCache[productId]!;
+    final cacheKey = '$productId|$warehouseId';
+    if (_flatLotPackagesCache.containsKey(cacheKey)) {
+      return _flatLotPackagesCache[cacheKey]!;
     }
     try {
       final list = await _productService.getLotPackages(productId, warehouseId);
-      _flatLotPackagesCache[productId] = list;
+      _flatLotPackagesCache[cacheKey] = list;
       return list;
     } catch (_) {
       return [];
@@ -778,7 +813,8 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     try {
       if (mode == MovMode.finishedProductOut ||
           mode == MovMode.finishedProductSale ||
-          mode == MovMode.rawMaterialOut) {
+          mode == MovMode.rawMaterialOut ||
+          mode == MovMode.wasteOut) {
         final flatList = await _getFlatLotPackagesForProduct(
           item.productId!,
           _warehouseId,
@@ -787,6 +823,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           setState(() {
             final Map<int, CofiDropdownItem> uniqueLots = {};
             for (final p in flatList) {
+              if (mode == MovMode.wasteOut &&
+                  !p.lotNumber.trim().toUpperCase().endsWith('/D')) {
+                continue;
+              }
               if (!uniqueLots.containsKey(p.lotId)) {
                 uniqueLots[p.lotId] = CofiDropdownItem(
                   id: p.lotId,
@@ -798,8 +838,15 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             item.lotsLoading = false;
           });
         }
-      } else if (mode == MovMode.dyesIn || mode == MovMode.dyesOut) {
-        final lots = await _lotService.getListByProduct(item.productId!);
+      } else if (mode == MovMode.dyesIn ||
+          mode == MovMode.dyesOut ||
+          mode == MovMode.wasteIn) {
+        var lots = await _lotService.getListByProduct(item.productId!);
+        if (mode == MovMode.wasteIn) {
+          lots = lots
+              .where((lot) => !lot.label.trim().toUpperCase().endsWith('/D'))
+              .toList();
+        }
         if (mounted) {
           setState(() {
             item.lots = lots;
@@ -1353,6 +1400,38 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       }
     }
 
+    if (mode == MovMode.wasteOut) {
+      final quantitiesByLot = <int, double>{};
+      final firstRowByLot = <int, int>{};
+      for (var i = 0; i < _items.length; i++) {
+        final lotId = _items[i].lotId!;
+        quantitiesByLot.update(
+          lotId,
+          (quantity) => quantity + _items[i].quantity,
+          ifAbsent: () => _items[i].quantity,
+        );
+        firstRowByLot.putIfAbsent(lotId, () => i);
+      }
+
+      for (final entry in quantitiesByLot.entries) {
+        late final double stock;
+        try {
+          stock = await _lotService.getProductLotStock(entry.key);
+        } catch (error) {
+          _showError('No se pudo validar el stock del lote: $error');
+          return;
+        }
+        if (entry.value > stock) {
+          final row = firstRowByLot[entry.key]! + 1;
+          _showError(
+            'Stock insuficiente para el lote de la fila $row. '
+            'Disponible: ${stock.toStringAsFixed(2)}.',
+          );
+          return;
+        }
+      }
+    }
+
     // personId: proveedor en ingresos, cliente en egresos, null en traspasos
     final personId = _isIncome
         ? _supplierId
@@ -1371,18 +1450,24 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         'description': _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
-        'productLotId': mode.isLotFreeText ? null : item.lotId,
+        'productLotId': mode.isLotFreeText || mode == MovMode.wasteIn
+            ? null
+            : item.lotId,
         'productPackageId': mode.hasPackage && !mode.isLotFreeText
             ? item.packageId
             : null,
-        'lotNumber': mode.isLotFreeText
+        'lotNumber': mode == MovMode.wasteIn
+            ? '${(item.lotNumber ?? '').replaceFirst(RegExp(r'/D$', caseSensitive: false), '')}/D'
+            : mode.isLotFreeText
             ? item.lotNumberController.text.trim()
             : null,
         'packageNumber': mode.hasPackage && mode.isLotFreeText
             ? item.packageNumberController.text.trim()
             : null,
         'machineId': mode.hasMachine ? item.machineId : null,
-        'quality': null,
+        'quality': mode == MovMode.wasteIn || mode == MovMode.wasteOut
+            ? item.quality
+            : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
       };
     }).toList();
@@ -1496,6 +1581,11 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       if (mode.isLotFreeText) {
         lotNumber = item.lotNumberController.text.trim();
         if (lotNumber.isEmpty) lotNumber = null;
+      } else if (mode == MovMode.wasteIn) {
+        final selectedLot = item.lotNumber?.trim() ?? '';
+        lotNumber = selectedLot.isEmpty
+            ? null
+            : '${selectedLot.replaceFirst(RegExp(r'/D$', caseSensitive: false), '')}/D';
       } else if (mode.hasLot && item.lotNumber != null) {
         lotNumber = item.lotNumber;
       }
@@ -1525,7 +1615,9 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         'product': productLabel,
         'lotNumber': lotNumber,
         'packageNumber': packageNumber,
-        'quality': null,
+        'quality': _movMode == MovMode.wasteIn || _movMode == MovMode.wasteOut
+            ? item.quality
+            : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
         'quantity': item.quantity,
         'amount': mode.hasCost ? item.cost : 0.0,

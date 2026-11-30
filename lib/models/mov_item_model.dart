@@ -12,6 +12,7 @@ class MovItem {
   String? lotNumber; // para pasar al dialog de paquete
   int? packageId;
   String? unitMeasure;
+  String? quality;
   int? machineId; // solo para sparePartsAndMaterials
 
   /// Stock disponible (limitado según el modo):

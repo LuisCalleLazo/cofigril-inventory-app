@@ -25,6 +25,7 @@ class MovItemsTable extends StatelessWidget {
   final WarehouseLocationsListModel? warehouseSelection;
   final int? warehouseId;
   final Map<int, double>? restoredStockByPackage;
+  final Map<int, double>? restoredStockByLot;
 
   /// Si es `true`, los modos de ingreso (como `rawMaterialIn`) que normalmente
   /// usan texto libre para lote/partida, pasan a usar selector (dropdown/dialog),
@@ -70,11 +71,15 @@ class MovItemsTable extends StatelessWidget {
     this.voucherTypeSelection,
     this.warehouseSelection,
     this.restoredStockByPackage,
+    this.restoredStockByLot,
     this.isUpdateMode = false,
     this.onBulkInsert,
   });
 
   double get _grandTotal => items.fold(0, (sum, item) => sum + item.total);
+  bool get _hasQuality => movMode == MovMode.wasteIn;
+
+  static const _qualities = ['1RA', '2DA', '3RA', 'POLVILLO', 'QUEMADO'];
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +196,10 @@ class MovItemsTable extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(flex: 2, child: Text('Lote', style: style)),
           ],
+          if (_hasQuality) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: Text('Calidad', style: style)),
+          ],
           if (movMode.hasPackage) ...[
             const SizedBox(width: 8),
             Expanded(flex: 2, child: Text(packageLabel, style: style)),
@@ -207,7 +216,13 @@ class MovItemsTable extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(flex: 1, child: Text(movMode.costLabel, style: style)),
             const SizedBox(width: 8),
-            Expanded(flex: 1, child: Text('Total', style: style)),
+            Expanded(
+              flex: 1,
+              child: Text(
+                movMode == MovMode.wasteOut ? 'Subtotal' : 'Total',
+                style: style,
+              ),
+            ),
           ],
           const SizedBox(width: 40),
         ],
@@ -252,6 +267,9 @@ class MovItemsTable extends StatelessWidget {
       currentItemIndex: idx,
       allowPackageReuse: movMode == MovMode.finishedProductSale,
       restoredStockByPackage: restoredStockByPackage,
+      restoredStockByLot: restoredStockByLot,
+      onlyWasteLots: movMode == MovMode.wasteOut,
+      selectLotWithoutPackage: movMode == MovMode.wasteOut,
     );
     if (result != null) {
       onLotPackageSelected(idx, result);
@@ -432,6 +450,30 @@ class MovItemsTable extends StatelessWidget {
           if (movMode.hasLot) ...[
             const SizedBox(width: 8),
             Expanded(flex: 2, child: _buildLotField(context, idx, item)),
+          ],
+
+          if (_hasQuality) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: CofiDropdownInput(
+                items: List.generate(
+                  _qualities.length,
+                  (index) =>
+                      CofiDropdownItem(id: index + 1, label: _qualities[index]),
+                ),
+                label: 'Calidad',
+                initialValue:
+                    item.quality == null || !_qualities.contains(item.quality)
+                    ? null
+                    : _qualities.indexOf(item.quality!) + 1,
+                validator: (value) => value == null ? 'Requerido' : null,
+                onChanged: (value) {
+                  item.quality = value == null ? null : _qualities[value - 1];
+                  onItemChanged();
+                },
+              ),
+            ),
           ],
 
           // Bulto / Partida
@@ -620,7 +662,16 @@ class MovItemsTable extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 38), // Counter padding
-          Expanded(flex: 3, child: const SizedBox()), // Producto
+          Expanded(
+            flex: 3,
+            child: Text(
+              'Totales:',
+              textAlign: TextAlign.right,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
           if (movMode.hasMachine) ...[
             const SizedBox(width: 8),
             Expanded(flex: 2, child: const SizedBox()),
@@ -629,26 +680,13 @@ class MovItemsTable extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(flex: 2, child: const SizedBox()),
           ],
+          if (_hasQuality) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: const SizedBox()),
+          ],
           if (movMode.hasPackage) ...[
             const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: Text(
-                'Totales:',
-                textAlign: TextAlign.right,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(width: 8),
-            Text(
-              'Totales: ',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
+            Expanded(flex: 2, child: const SizedBox()),
           ],
           const SizedBox(width: 8),
 

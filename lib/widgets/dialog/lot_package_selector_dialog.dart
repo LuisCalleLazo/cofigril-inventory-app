@@ -13,6 +13,9 @@ class LotPackageSelectorDialog extends StatefulWidget {
   final int? warehouseId;
   final bool allowPackageReuse;
   final Map<int, double>? restoredStockByPackage;
+  final Map<int, double>? restoredStockByLot;
+  final bool onlyWasteLots;
+  final bool selectLotWithoutPackage;
 
   const LotPackageSelectorDialog({
     super.key,
@@ -22,6 +25,9 @@ class LotPackageSelectorDialog extends StatefulWidget {
     this.warehouseId,
     this.allowPackageReuse = false,
     this.restoredStockByPackage,
+    this.restoredStockByLot,
+    this.onlyWasteLots = false,
+    this.selectLotWithoutPackage = false,
   });
 
   static Future<LotPackageModel?> show(
@@ -32,6 +38,9 @@ class LotPackageSelectorDialog extends StatefulWidget {
     int? currentItemIndex,
     bool allowPackageReuse = false,
     Map<int, double>? restoredStockByPackage,
+    Map<int, double>? restoredStockByLot,
+    bool onlyWasteLots = false,
+    bool selectLotWithoutPackage = false,
   }) {
     return showDialog<LotPackageModel>(
       context: context,
@@ -42,6 +51,9 @@ class LotPackageSelectorDialog extends StatefulWidget {
         currentItemIndex: currentItemIndex,
         allowPackageReuse: allowPackageReuse,
         restoredStockByPackage: restoredStockByPackage,
+        restoredStockByLot: restoredStockByLot,
+        onlyWasteLots: onlyWasteLots,
+        selectLotWithoutPackage: selectLotWithoutPackage,
       ),
     );
   }
@@ -97,7 +109,14 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
       );
       if (mounted) {
         setState(() {
-          _packages = data;
+          _packages = widget.onlyWasteLots
+              ? data
+                    .where(
+                      (package) =>
+                          package.lotNumber.trim().toUpperCase().endsWith('/D'),
+                    )
+                    .toList()
+              : data;
           _isLoading = false;
         });
       }
@@ -155,7 +174,9 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
         .length;
 
     return CofiDialog(
-      title: 'Seleccionar Lote y Bulto',
+      title: widget.selectLotWithoutPackage
+          ? 'Seleccionar lote de desperdicio'
+          : 'Seleccionar Lote y Bulto',
       icon: Icons.inventory_2_outlined,
       showActions: false,
       showCloseButton: true,
@@ -299,7 +320,7 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                       : '';
 
                   // Si el lote NO tiene bultos/partidas, la tarjeta del Lote es el elemento seleccionable directamente
-                  if (!hasPackages) {
+                  if (!hasPackages || widget.selectLotWithoutPackage) {
                     double usedInOtherRows = 0.0;
                     bool isUsedInOtherRow = false;
 
@@ -328,9 +349,14 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                       0.0,
                       (sum, p) => sum + p.stock,
                     );
-                    final double liveStock = (groupStockSum - usedInOtherRows)
-                        .clamp(0.0, double.infinity);
-                    final bool isEnabled = !isUsedInOtherRow && liveStock > 0;
+                    final restoredStock =
+                        widget.restoredStockByLot?[group.lotId] ?? 0.0;
+                    final double liveStock =
+                        (groupStockSum + restoredStock - usedInOtherRows).clamp(
+                          0.0,
+                          double.infinity,
+                        );
+                    final bool isEnabled = liveStock > 0;
 
                     return Container(
                       margin: const EdgeInsets.only(top: 8, bottom: 4),
@@ -377,7 +403,17 @@ class _LotPackageSelectorDialogState extends State<LotPackageSelectorDialog> {
                                 : cs.onSurface.withValues(alpha: 0.4),
                           ),
                         ),
-                        subtitle: isUsedInOtherRow
+                        subtitle: widget.selectLotWithoutPackage
+                            ? Text(
+                                'Seleccionar lote completo',
+                                style: TextStyle(
+                                  color: cs.onSurfaceVariant.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                  fontSize: 11,
+                                ),
+                              )
+                            : isUsedInOtherRow
                             ? Text(
                                 'En uso en otra fila',
                                 style: TextStyle(

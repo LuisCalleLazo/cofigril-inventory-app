@@ -89,6 +89,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
   // ── Ítems ──────────────────────────────────────────────────────────────
   final List<MovItem> _items = [];
   final Map<int, double> _originalQuantityByPackage = {};
+  final Map<int, double> _originalQuantityByLot = {};
 
   static final _paymentOptions = [
     const CofiDropdownItem(id: 1, label: 'Al contado'),
@@ -114,9 +115,21 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
   }
 
   MovMode get _movMode {
-    final code = _voucherTypeModel?.code;
     final category = _warehouseModel?.category;
-    if (code == null || category == null) return MovMode.unknown;
+    final voucherType = _voucherTypeModel;
+    if (voucherType == null || category == null) return MovMode.unknown;
+
+    if (category == ProductCategoryEnum.waste) {
+      if (voucherType.voucherCategory == VoucherCategoryEnum.income) {
+        return MovMode.wasteIn;
+      }
+      if (voucherType.voucherCategory == VoucherCategoryEnum.egress) {
+        return MovMode.wasteOut;
+      }
+      return MovMode.unknown;
+    }
+
+    final code = voucherType.code;
 
     if (code == 'TC' && category == ProductCategoryEnum.rawMaterial) {
       return MovMode.rawMaterialIn;
@@ -217,7 +230,11 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
               ),
       );
 
-      final products = await _productService.getList(_warehouseModel!.category);
+      final products = await _productService.getList(
+        _warehouseModel!.category == ProductCategoryEnum.waste
+            ? ProductCategoryEnum.rawMaterial
+            : _warehouseModel!.category,
+      );
 
       final supplierList = results[2] as List<DropdownOptionModel>;
       _suppliers = supplierList
@@ -270,7 +287,15 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       // Asignar ítems de los detalles
       _items.clear();
       _originalQuantityByPackage.clear();
+      _originalQuantityByLot.clear();
       for (final d in movement.details) {
+        if (d.productLotId != null && d.productLotId! > 0) {
+          _originalQuantityByLot.update(
+            d.productLotId!,
+            (quantity) => quantity + d.quantity,
+            ifAbsent: () => d.quantity,
+          );
+        }
         if (d.productPackageId != null && d.productPackageId! > 0) {
           _originalQuantityByPackage.update(
             d.productPackageId!,
@@ -296,6 +321,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         }
         item.lotId = d.productLotId;
         item.lotNumber = d.lotNumber;
+        item.quality = d.quality;
         item.packageId = d.productPackageId;
         item.lotNumberController.text = d.lotNumber;
         item.packageNumberController.text = d.packageNumber;
@@ -364,20 +390,19 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
   }
 
   // Cache de la estructura plana de lotes y bultos por producto
-  final Map<int, List<LotPackageModel>> _flatLotPackagesCache = {};
+  final Map<String, List<LotPackageModel>> _flatLotPackagesCache = {};
 
   Future<List<LotPackageModel>> _getFlatLotPackagesForProduct(
     int productId,
   ) async {
-    if (_flatLotPackagesCache.containsKey(productId)) {
-      return _flatLotPackagesCache[productId]!;
+    final warehouseId = _warehouseModel!.id;
+    final cacheKey = '$productId|$warehouseId';
+    if (_flatLotPackagesCache.containsKey(cacheKey)) {
+      return _flatLotPackagesCache[cacheKey]!;
     }
     try {
-      final list = await _productService.getLotPackages(
-        productId,
-        _warehouseModel!.id,
-      );
-      _flatLotPackagesCache[productId] = list;
+      final list = await _productService.getLotPackages(productId, warehouseId);
+      _flatLotPackagesCache[cacheKey] = list;
       return list;
     } catch (_) {
       return [];
@@ -396,12 +421,17 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     try {
       if (mode == MovMode.finishedProductOut ||
           mode == MovMode.finishedProductSale ||
-          mode == MovMode.rawMaterialOut) {
+          mode == MovMode.rawMaterialOut ||
+          mode == MovMode.wasteOut) {
         final flatList = await _getFlatLotPackagesForProduct(item.productId!);
         if (mounted) {
           setState(() {
             final Map<int, CofiDropdownItem> uniqueLots = {};
             for (final p in flatList) {
+              if (mode == MovMode.wasteOut &&
+                  !p.lotNumber.trim().toUpperCase().endsWith('/D')) {
+                continue;
+              }
               if (!uniqueLots.containsKey(p.lotId)) {
                 uniqueLots[p.lotId] = CofiDropdownItem(
                   id: p.lotId,
@@ -413,11 +443,33 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
             item.lotsLoading = false;
           });
         }
-      } else if (mode == MovMode.dyesIn || mode == MovMode.dyesOut) {
-        final lots = await _lotService.getListByProduct(item.productId!);
+      } else if (mode == MovMode.dyesIn ||
+          mode == MovMode.dyesOut ||
+          mode == MovMode.wasteIn) {
+        var lots = await _lotService.getListByProduct(item.productId!);
+        if (mode == MovMode.wasteIn) {
+          lots = lots
+              .where((lot) => !lot.label.trim().toUpperCase().endsWith('/D'))
+              .toList();
+        }
         if (mounted) {
           setState(() {
             item.lots = lots;
+            if (mode == MovMode.wasteIn &&
+                (item.lotId == null || item.lotId == 0)) {
+              final originalLotNumber = (item.lotNumber ?? '').replaceFirst(
+                RegExp(r'/D$', caseSensitive: false),
+                '',
+              );
+              item.lotId = lots
+                  .where(
+                    (lot) =>
+                        lot.label.toLowerCase() ==
+                        originalLotNumber.toLowerCase(),
+                  )
+                  .firstOrNull
+                  ?.id;
+            }
             item.lotsLoading = false;
           });
         }
@@ -438,7 +490,8 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
     try {
       if (mode == MovMode.finishedProductOut ||
           mode == MovMode.finishedProductSale ||
-          mode == MovMode.rawMaterialOut) {
+          mode == MovMode.rawMaterialOut ||
+          mode == MovMode.wasteOut) {
         if (item.productId != null) {
           final flatList = await _getFlatLotPackagesForProduct(item.productId!);
           final lotPackages = flatList
@@ -482,10 +535,15 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       }
 
       if (mounted && stock != null) {
+        if (mode == MovMode.wasteOut && item.lotId != null) {
+          stock += _originalQuantityByLot[item.lotId!] ?? 0;
+        }
         // En modo EDICIÓN: el backend ya descontó la cantidad original del
         // movimiento que estamos editando. La sumamos de vuelta para obtener
         // el presupuesto real disponible para este ítem.
-        final restoredQuantity = mode.hasPackage && item.packageId != null
+        final restoredQuantity = mode == MovMode.wasteOut
+            ? 0
+            : mode.hasPackage && item.packageId != null
             ? _originalQuantityByPackage[item.packageId!] ?? 0
             : item.originalQuantity;
         final adjustedStock = stock + restoredQuantity;
@@ -726,6 +784,11 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         _showError('Selecciona el producto en la fila ${i + 1}.');
         return;
       }
+      if ((mode == MovMode.wasteIn || mode == MovMode.wasteOut) &&
+          item.lotId == null) {
+        _showError('Selecciona el lote en la fila ${i + 1}.');
+        return;
+      }
     }
 
     if (mode == MovMode.finishedProductSale) {
@@ -763,6 +826,39 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       }
     }
 
+    if (mode == MovMode.wasteOut) {
+      final quantitiesByLot = <int, double>{};
+      final firstRowByLot = <int, int>{};
+      for (var i = 0; i < _items.length; i++) {
+        final lotId = _items[i].lotId!;
+        quantitiesByLot.update(
+          lotId,
+          (quantity) => quantity + _items[i].quantity,
+          ifAbsent: () => _items[i].quantity,
+        );
+        firstRowByLot.putIfAbsent(lotId, () => i);
+      }
+
+      for (final entry in quantitiesByLot.entries) {
+        late final double stock;
+        try {
+          stock = await _lotService.getProductLotStock(entry.key);
+        } catch (error) {
+          _showError('No se pudo validar el stock del lote: $error');
+          return;
+        }
+        final availableStock = stock + (_originalQuantityByLot[entry.key] ?? 0);
+        if (entry.value > availableStock) {
+          final row = firstRowByLot[entry.key]! + 1;
+          _showError(
+            'Stock insuficiente para el lote de la fila $row. '
+            'Disponible: ${availableStock.toStringAsFixed(2)}.',
+          );
+          return;
+        }
+      }
+    }
+
     final personId = _isIncome
         ? _supplierId
         : _isEgress
@@ -784,20 +880,26 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         'description': _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
-        'productLotId': mode.isLotFreeText ? null : item.lotId,
+        'productLotId': mode.isLotFreeText || mode == MovMode.wasteIn
+            ? null
+            : item.lotId,
         'productPackageId': mode.hasPackage && !mode.isLotFreeText
             ? (item.packageId != null && item.packageId! > 0
                   ? item.packageId
                   : null)
             : null,
-        'lotNumber': mode.isLotFreeText
+        'lotNumber': mode == MovMode.wasteIn
+            ? '${(item.lotNumber ?? '').replaceFirst(RegExp(r'/D$', caseSensitive: false), '')}/D'
+            : mode.isLotFreeText
             ? item.lotNumberController.text.trim()
             : null,
         'packageNumber': mode.hasPackage && mode.isLotFreeText
             ? item.packageNumberController.text.trim()
             : null,
         'machineId': mode.hasMachine ? item.machineId : null,
-        'quality': null,
+        'quality': mode == MovMode.wasteIn || mode == MovMode.wasteOut
+            ? item.quality
+            : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
       };
     }).toList();
@@ -898,6 +1000,11 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
       if (mode.isLotFreeText) {
         lotNumber = item.lotNumberController.text.trim();
         if (lotNumber.isEmpty) lotNumber = null;
+      } else if (mode == MovMode.wasteIn) {
+        final selectedLot = item.lotNumber?.trim() ?? '';
+        lotNumber = selectedLot.isEmpty
+            ? null
+            : '${selectedLot.replaceFirst(RegExp(r'/D$', caseSensitive: false), '')}/D';
       } else if (mode.hasLot && item.lotNumber != null) {
         lotNumber = item.lotNumber;
       }
@@ -922,7 +1029,9 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         'product': productLabel,
         'lotNumber': lotNumber,
         'packageNumber': packageNumber,
-        'quality': null,
+        'quality': mode == MovMode.wasteIn || mode == MovMode.wasteOut
+            ? item.quality
+            : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
         'quantity': item.quantity,
         'amount': mode.hasCost ? item.cost : 0.0,
@@ -1116,6 +1225,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
                         isInitLoading: _isLoading,
                         warehouseId: _warehouseModel?.id,
                         restoredStockByPackage: _originalQuantityByPackage,
+                        restoredStockByLot: _originalQuantityByLot,
                         onAddItem: _onAddItem,
                         onRemoveItem: (idx) => setState(() {
                           _items[idx].dispose();

@@ -25,6 +25,12 @@ enum MovMode {
   /// TO + sparePartsAndMaterials → sin lote, sin partida, máquina, sin costo
   spareOut,
 
+  /// Ingreso de desperdicio: producto de materia prima y lote existente.
+  wasteIn,
+
+  /// Salida de desperdicio: selección del lote de desperdicio con stock.
+  wasteOut,
+
   /// Combinación no reconocida → oculta la tabla de ítems
   unknown,
 }
@@ -38,7 +44,9 @@ extension MovModeX on MovMode {
 
   /// ¿Incluye lote?
   bool get hasLot =>
-      this != MovMode.spareIn && this != MovMode.spareOut && this != MovMode.unknown;
+      this != MovMode.spareIn &&
+      this != MovMode.spareOut &&
+      this != MovMode.unknown;
 
   /// ¿Incluye partida/bulto?
   bool get hasPackage =>
@@ -53,17 +61,18 @@ extension MovModeX on MovMode {
       this == MovMode.finishedProductSale ||
       this == MovMode.dyesIn ||
       this == MovMode.dyesOut ||
-      this == MovMode.spareIn;
+      this == MovMode.spareIn ||
+      this == MovMode.wasteOut;
 
   /// ¿Incluye máquina?
-  bool get hasMachine =>
-      this == MovMode.spareIn || this == MovMode.spareOut;
+  bool get hasMachine => this == MovMode.spareIn || this == MovMode.spareOut;
 
   /// ¿Usa el diálogo selector (LotPackageSelectorDialog)?
   bool get usesDialog =>
       this == MovMode.finishedProductSale ||
       this == MovMode.rawMaterialOut ||
-      this == MovMode.dyesOut;
+      this == MovMode.dyesOut ||
+      this == MovMode.wasteOut;
 
   /// ¿La partida se llama "Partida" (vs "Bulto/Partida")?
   bool get packageLabelIsPartida => hasPackage;
@@ -72,11 +81,13 @@ extension MovModeX on MovMode {
   bool get isInMode =>
       this == MovMode.rawMaterialIn ||
       this == MovMode.dyesIn ||
-      this == MovMode.spareIn;
+      this == MovMode.spareIn ||
+      this == MovMode.wasteIn;
 
   /// ¿Debe limitar la cantidad al stock disponible?
   bool get limitStock => !isInMode;
 
   /// Etiqueta amigable del costo / precio
-  String get costLabel => hasCost ? (isInMode || this == MovMode.dyesOut ? 'Costo' : 'Precio') : '';
+  String get costLabel =>
+      hasCost ? (isInMode || this == MovMode.dyesOut ? 'Costo' : 'Precio') : '';
 }
