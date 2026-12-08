@@ -585,9 +585,10 @@ class _ProductsPageState extends State<ProductsPage> {
         AsaTableColumn(
           key: "typeProcess",
           label: "Tipo Proceso",
-          valueGetter: (p) =>
-              p.typeProcess == "" ? "SIN PROCESO" : p.typeProcess,
-          sortValue: (p) => p.typeProcess,
+          valueGetter: (p) => (p.typeProcess == null || p.typeProcess!.isEmpty)
+              ? "SIN PROCESO"
+              : p.typeProcess!,
+          sortValue: (p) => p.typeProcess ?? "",
           align: TextAlign.center,
         ),
       if (!isNarrow)
