@@ -27,8 +27,7 @@ class ProductService {
   Future<PagedResult<ProductModel>> getAll(
     int? category,
     String? codeOrName,
-    String? feature,
-    String? typeProcess, {
+    String? feature, {
     int page = 1,
     int pageSize = 10,
     String? orderBy,
@@ -37,8 +36,6 @@ class ProductService {
     final queryParams = <String, dynamic>{
       if (codeOrName != null && codeOrName.isNotEmpty) 'codeOrName': codeOrName,
       if (feature != null && feature.isNotEmpty) 'feature': feature,
-      if (typeProcess != null && typeProcess.isNotEmpty)
-        'typeProcess': typeProcess,
       'page': page,
       'pageSize': pageSize,
       if (orderBy != null && orderBy.isNotEmpty) 'orderBy': orderBy,
@@ -67,7 +64,6 @@ class ProductService {
     required String color,
     required int baseUnitId,
     required int category,
-    String? typeProcess,
     List<int>? warehouses,
   }) {
     return _baseService.post<ProductModel>(
@@ -81,7 +77,6 @@ class ProductService {
         'feature': feature,
         'warehouses': warehouses,
         'category': category,
-        'typeProcess': typeProcess,
       },
       fromJson: (json) {
         return ProductModel.fromJson(json as Map<String, dynamic>);
@@ -98,7 +93,6 @@ class ProductService {
     required int baseUnitId,
     String? feature,
     List<int>? warehouses,
-    String? typeProcess,
   }) {
     return _baseService.put<bool>(
       endpoint: 'product/$id',
@@ -110,7 +104,6 @@ class ProductService {
         'baseUnitId': baseUnitId,
         'feature': feature,
         'warehouses': warehouses,
-        'typeProcess': typeProcess,
       },
       fromJson: (_) => true,
     );

@@ -60,7 +60,6 @@ class _ProductsPageState extends State<ProductsPage> {
   bool _loadingFilters = true;
   bool _loadingWarehouses = true;
   bool _showFilters = false; // solo aplica en móvil
-  String? _selectedTypeProcess;
   int? _selectedCategory;
   int _currentPage = 1;
   int _pageSize = 10;
@@ -72,7 +71,6 @@ class _ProductsPageState extends State<ProductsPage> {
   List<ProductModel> get _products => _productPage?.items ?? const [];
 
   int get _activeFiltersCount => [
-    _selectedTypeProcess != null,
     _selectedCategory != null,
     _featureController.text.isNotEmpty,
   ].where((active) => active).length;
@@ -115,7 +113,6 @@ class _ProductsPageState extends State<ProductsPage> {
         _selectedCategory,
         _codeOrNameController.text,
         _featureController.text,
-        _selectedTypeProcess,
         page: _currentPage,
         pageSize: _pageSize,
         orderBy: _orderBy,
@@ -146,7 +143,6 @@ class _ProductsPageState extends State<ProductsPage> {
       'code',
       'name',
       'stock',
-      'typeProcess',
       'unitMeasure',
       'feature',
     };
@@ -514,7 +510,6 @@ class _ProductsPageState extends State<ProductsPage> {
                 unitMeasureId: p.unitMeasure.id,
                 feature: p.feature,
                 category: p.category,
-                typeProcess: p.typeProcess,
               ),
             );
           },
@@ -581,16 +576,7 @@ class _ProductsPageState extends State<ProductsPage> {
         backgroundColorGetter: (p) => colorFromHex(p.color),
       ),
       // En móvil se ocultan columnas secundarias
-      if (!isNarrow)
-        AsaTableColumn(
-          key: "typeProcess",
-          label: "Tipo Proceso",
-          valueGetter: (p) => (p.typeProcess == null || p.typeProcess!.isEmpty)
-              ? "SIN PROCESO"
-              : p.typeProcess!,
-          sortValue: (p) => p.typeProcess ?? "",
-          align: TextAlign.center,
-        ),
+      
       if (!isNarrow)
         AsaTableColumn(
           key: "feature",
@@ -832,29 +818,6 @@ class _ProductsPageState extends State<ProductsPage> {
     return [
       if (includeSearch)
         KeyedSubtree(key: _filterKeys[0], child: _buildSearchField()),
-      KeyedSubtree(
-        key: _filterKeys[1],
-        child: CofiDropdownInput(
-          items: [
-            CofiDropdownItem(label: "SUAVIZADO", id: 1),
-            CofiDropdownItem(label: "TEÑIDO", id: 2),
-            CofiDropdownItem(label: "VAPORIZADO", id: 3),
-          ],
-          prefixIcon: Icons.category,
-          label: 'Tipo de proceso',
-          onChanged: (id) {
-            setState(() {
-              _selectedTypeProcess = switch (id) {
-                1 => "SUAVIZADO",
-                2 => "TEÑIDO",
-                3 => "VAPORIZADO",
-                _ => null,
-              };
-            });
-            _loadProducts();
-          },
-        ),
-      ),
       KeyedSubtree(
         key: _filterKeys[2],
         child: CofiDropdownInput(
