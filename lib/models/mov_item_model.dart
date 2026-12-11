@@ -13,6 +13,7 @@ class MovItem {
   int? packageId;
   String? unitMeasure;
   String? quality;
+  String? typeProcess;
   int? machineId; // solo para sparePartsAndMaterials
 
   /// Stock disponible (limitado según el modo):

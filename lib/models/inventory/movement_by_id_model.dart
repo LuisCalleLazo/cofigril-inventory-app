@@ -90,6 +90,7 @@ class MovementDetailByIdModel {
   final int? machineId;
   final String? machine;
   final String? quality;
+  final String? typeProcess;
   final String packageNumber;
   final double? quantityGross;
 
@@ -107,6 +108,7 @@ class MovementDetailByIdModel {
     this.machineId,
     this.machine,
     this.quality,
+    this.typeProcess,
     required this.packageNumber,
     this.quantityGross,
   });
@@ -134,6 +136,7 @@ class MovementDetailByIdModel {
       machineId: (json['machineId'] as num?)?.toInt(),
       machine: json['machine'] as String?,
       quality: json['quality'] as String?,
+      typeProcess: json['typeProcess'] as String?,
       packageNumber: json['packageNumber'] as String? ?? '',
       quantityGross: (json['quantityGross'] as num?)?.toDouble(),
     );

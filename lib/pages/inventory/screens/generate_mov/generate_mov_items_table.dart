@@ -3,6 +3,7 @@ import 'package:cofigril_app/models/inventory/mov_mode.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 import 'package:cofigril_app/models/inventory/warehouse_locations_list_model.dart';
 import 'package:cofigril_app/models/mov_item_model.dart';
+import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/lot_package_selector_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -78,8 +79,12 @@ class MovItemsTable extends StatelessWidget {
 
   double get _grandTotal => items.fold(0, (sum, item) => sum + item.total);
   bool get _hasQuality => movMode == MovMode.wasteIn;
+  bool get _showTypeProcess =>
+      warehouseSelection?.category == ProductCategoryEnum.finishedProduct &&
+      voucherTypeSelection?.voucherCategory == VoucherCategoryEnum.income;
 
   static const _qualities = ['1RA', '2DA', '3RA', 'POLVILLO', 'QUEMADO'];
+  static const _typeProcesses = ['SUAVIZADO', 'TEÑIDO', 'VAPORIZADO'];
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +193,10 @@ class MovItemsTable extends StatelessWidget {
         children: [
           const SizedBox(width: 38), // Counter width (30) + 8 spacing
           Expanded(flex: 3, child: Text('Producto / Repuesto', style: style)),
+          if (_showTypeProcess) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: Text('Tipo proceso', style: style)),
+          ],
           if (movMode.hasMachine) ...[
             const SizedBox(width: 8),
             Expanded(flex: 2, child: Text('Máquina', style: style)),
@@ -431,6 +440,35 @@ class MovItemsTable extends StatelessWidget {
           // Producto / Repuesto
           Expanded(flex: 3, child: _buildProductField(context, idx, item)),
 
+          if (_showTypeProcess) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: CofiDropdownInput(
+                items: List.generate(
+                  _typeProcesses.length,
+                  (index) => CofiDropdownItem(
+                    id: index + 1,
+                    label: _typeProcesses[index],
+                  ),
+                ),
+                label: 'Tipo proceso',
+                initialValue: _typeProcesses.contains(item.typeProcess)
+                    ? _typeProcesses.indexOf(item.typeProcess!) + 1
+                    : null,
+                validator: isUpdateMode
+                    ? null
+                    : (value) => value == null ? 'Campo requerido' : null,
+                onChanged: (value) {
+                  item.typeProcess = value == null
+                      ? null
+                      : _typeProcesses[value - 1];
+                  onItemChanged();
+                },
+              ),
+            ),
+          ],
+
           // Máquina (solo repuestos)
           if (movMode.hasMachine) ...[
             const SizedBox(width: 8),
@@ -672,6 +710,10 @@ class MovItemsTable extends StatelessWidget {
               ),
             ),
           ),
+          if (_showTypeProcess) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: const SizedBox()),
+          ],
           if (movMode.hasMachine) ...[
             const SizedBox(width: 8),
             Expanded(flex: 2, child: const SizedBox()),

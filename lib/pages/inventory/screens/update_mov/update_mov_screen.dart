@@ -322,6 +322,7 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         item.lotId = d.productLotId;
         item.lotNumber = d.lotNumber;
         item.quality = d.quality;
+        item.typeProcess = d.typeProcess;
         item.packageId = d.productPackageId;
         item.lotNumberController.text = d.lotNumber;
         item.packageNumberController.text = d.packageNumber;
@@ -904,6 +905,11 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         'quality': mode == MovMode.wasteIn || mode == MovMode.wasteOut
             ? item.quality
             : null,
+        'typeProcess':
+            _isIncome &&
+                _warehouseModel?.category == ProductCategoryEnum.finishedProduct
+            ? item.typeProcess
+            : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
       };
     }).toList();
@@ -1035,6 +1041,11 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
         'packageNumber': packageNumber,
         'quality': mode == MovMode.wasteIn || mode == MovMode.wasteOut
             ? item.quality
+            : null,
+        'typeProcess':
+            _isIncome &&
+                _warehouseModel?.category == ProductCategoryEnum.finishedProduct
+            ? item.typeProcess
             : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
         'quantity': item.quantity,

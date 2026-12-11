@@ -198,6 +198,14 @@ class _HistoricMovementDetailScreenState
     final category = _warehouse?.category;
     if (code == null || category == null) return MovMode.unknown;
 
+    if (category == ProductCategoryEnum.waste) {
+      return switch (_voucherTypeModel?.voucherCategory) {
+        VoucherCategoryEnum.income => MovMode.wasteIn,
+        VoucherCategoryEnum.egress => MovMode.wasteOut,
+        _ => MovMode.unknown,
+      };
+    }
+
     if (code == 'TC' && category == ProductCategoryEnum.rawMaterial) {
       return MovMode.rawMaterialIn;
     }
@@ -421,6 +429,10 @@ class _HistoricMovementDetailScreenState
 
   Widget _buildItemsTable(List<MovementDetailByIdModel> details) {
     final mode = _movMode;
+    final showTypeProcess =
+        _warehouse?.category == ProductCategoryEnum.finishedProduct &&
+        _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.income;
+    final showQuality = _warehouse?.category == ProductCategoryEnum.waste;
     final packageLabel = mode == MovMode.rawMaterialIn
         ? 'Fardo'
         : mode.packageLabelIsPartida
@@ -458,6 +470,21 @@ class _HistoricMovementDetailScreenState
             key: 'machine',
             label: 'Máquina',
             valueGetter: (row) => row.isTotal ? '' : row.detail!.machine ?? '—',
+            textStyleBuilder: totalStyle,
+          ),
+        if (showTypeProcess)
+          AsaTableColumn(
+            key: 'typeProcess',
+            label: 'Tipo proceso',
+            valueGetter: (row) =>
+                row.isTotal ? '' : row.detail!.typeProcess ?? '—',
+            textStyleBuilder: totalStyle,
+          ),
+        if (showQuality)
+          AsaTableColumn(
+            key: 'quality',
+            label: 'Calidad',
+            valueGetter: (row) => row.isTotal ? '' : row.detail!.quality ?? '—',
             textStyleBuilder: totalStyle,
           ),
         if (mode.hasLot)

@@ -247,6 +247,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             'packageId': item.packageId,
             'machineId': item.machineId,
             'quality': item.quality,
+            'typeProcess': item.typeProcess,
             'quantity': item.quantityController.text,
             'cost': item.costController.text,
             'lotNumberText': item.lotNumberController.text,
@@ -403,6 +404,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         item.packageId = map['packageId'] as int?;
         item.machineId = map['machineId'] as int?;
         item.quality = map['quality'] as String?;
+        item.typeProcess = map['typeProcess'] as String?;
         item.quantityController.text = map['quantity'] as String? ?? '';
         item.costController.text = map['cost'] as String? ?? '';
         item.lotNumberController.text = map['lotNumberText'] as String? ?? '';
@@ -1468,6 +1470,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         'quality': mode == MovMode.wasteIn || mode == MovMode.wasteOut
             ? item.quality
             : null,
+        'typeProcess':
+            _isIncome &&
+                _selectedWarehouse?.category ==
+                    ProductCategoryEnum.finishedProduct
+            ? item.typeProcess
+            : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
       };
     }).toList();
@@ -1617,6 +1625,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
         'packageNumber': packageNumber,
         'quality': _movMode == MovMode.wasteIn || _movMode == MovMode.wasteOut
             ? item.quality
+            : null,
+        'typeProcess':
+            _isIncome &&
+                _selectedWarehouse?.category ==
+                    ProductCategoryEnum.finishedProduct
+            ? item.typeProcess
             : null,
         'quantityGross': mode == MovMode.rawMaterialIn ? item.quantityGross : 0,
         'quantity': item.quantity,
