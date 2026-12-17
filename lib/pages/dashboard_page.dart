@@ -1,5 +1,6 @@
 import 'package:cofigril_app/models/dashboard_model.dart';
 import 'package:cofigril_app/services/dashboard_service.dart';
+import 'package:cofigril_app/widgets/dashboard/dashboard_charts.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -11,12 +12,64 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
+enum _RangePreset { last7, last30, thisMonth, thisYear, custom }
+
 class _DashboardPageState extends State<DashboardPage> {
   final _dashboardService = DashboardService();
 
   DashboardMetricsModel? _metrics;
   bool _isLoading = true;
   String? _errorMessage;
+
+  _RangePreset _preset = _RangePreset.last30;
+  late DateTimeRange _range = _rangeFor(_RangePreset.last30);
+  bool _showPurchases = true;
+
+  static DateTimeRange _rangeFor(_RangePreset preset) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    switch (preset) {
+      case _RangePreset.last7:
+        return DateTimeRange(
+          start: today.subtract(const Duration(days: 6)),
+          end: today,
+        );
+      case _RangePreset.thisMonth:
+        return DateTimeRange(start: DateTime(now.year, now.month), end: today);
+      case _RangePreset.thisYear:
+        return DateTimeRange(start: DateTime(now.year), end: today);
+      case _RangePreset.last30:
+      case _RangePreset.custom:
+        return DateTimeRange(
+          start: today.subtract(const Duration(days: 29)),
+          end: today,
+        );
+    }
+  }
+
+  void _selectPreset(_RangePreset preset) {
+    setState(() {
+      _preset = preset;
+      _range = _rangeFor(preset);
+    });
+    _loadDashboard();
+  }
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 10),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: _range,
+    );
+    if (picked == null) return;
+    setState(() {
+      _preset = _RangePreset.custom;
+      _range = picked;
+    });
+    _loadDashboard();
+  }
 
   @override
   void initState() {
@@ -30,7 +83,10 @@ class _DashboardPageState extends State<DashboardPage> {
       _errorMessage = null;
     });
     try {
-      final metrics = await _dashboardService.getDashboard();
+      final metrics = await _dashboardService.getDashboard(
+        startDate: _range.start,
+        endDate: _range.end,
+      );
       if (mounted) {
         setState(() {
           _metrics = metrics;
@@ -89,7 +145,8 @@ class _DashboardPageState extends State<DashboardPage> {
       );
     }
 
-    final metrics = _metrics ??
+    final metrics =
+        _metrics ??
         DashboardMetricsModel(
           totalCustomers: 0,
           totalProducts: 0,
@@ -123,7 +180,9 @@ class _DashboardPageState extends State<DashboardPage> {
                         ),
                       ),
                       Text(
-                        'Resumen general del sistema',
+                        metrics.period.isEmpty
+                            ? 'Resumen general del sistema'
+                            : metrics.period,
                         style: tt.bodyMedium?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -138,7 +197,16 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+
+            // ── Filtros de fecha (una fila, sobre las gráficas) ───────
+            _DateFilterBar(
+              preset: _preset,
+              range: _range,
+              onPreset: _selectPreset,
+              onCustom: _pickCustomRange,
+            ),
+            const SizedBox(height: 20),
 
             // ── KPI Cards ─────────────────────────────────────────────
             LayoutBuilder(
@@ -146,35 +214,35 @@ class _DashboardPageState extends State<DashboardPage> {
                 final cols = constraints.maxWidth > 1100
                     ? 4
                     : constraints.maxWidth > 650
-                        ? 2
-                        : 1;
+                    ? 2
+                    : 1;
                 return _KpiGrid(
                   cols: cols,
                   cards: [
                     _KpiCardData(
                       icon: Icons.receipt_long_rounded,
-                      label: 'Ventas acumuladas',
+                      label: 'Ventas del periodo (${metrics.salesCount} notas)',
                       value: 'Bs ${fmt.format(metrics.totalSalesAmount)}',
                       color: cs.primaryContainer,
                       iconColor: cs.primary,
                     ),
                     _KpiCardData(
                       icon: Icons.shopping_bag_rounded,
-                      label: 'Compras acumuladas',
+                      label: 'Ingresos / compras del periodo',
                       value: 'Bs ${fmt.format(metrics.totalPurchasesAmount)}',
                       color: cs.secondaryContainer,
                       iconColor: cs.secondary,
                     ),
                     _KpiCardData(
                       icon: Icons.people_rounded,
-                      label: 'Total Clientes',
+                      label: 'Clientes activos',
                       value: '${metrics.totalCustomers}',
                       color: cs.tertiaryContainer,
                       iconColor: cs.tertiary,
                     ),
                     _KpiCardData(
                       icon: Icons.inventory_2_rounded,
-                      label: 'Total Productos',
+                      label: 'Productos con stock',
                       value: '${metrics.totalProducts}',
                       color: cs.surfaceContainerHighest,
                       iconColor: cs.onSurfaceVariant,
@@ -185,34 +253,66 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             const SizedBox(height: 24),
 
-            // ── Fila de tablas ────────────────────────────────────────
-            LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth > 900) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: _RecentSalesCard(sales: metrics.lastWeekSales),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        flex: 2,
-                        child: _StockAlertCard(products: metrics.stockProducts),
-                      ),
-                    ],
-                  );
-                }
-                return Column(
-                  children: [
-                    _RecentSalesCard(sales: metrics.lastWeekSales),
-                    const SizedBox(height: 16),
-                    _StockAlertCard(products: metrics.stockProducts),
-                  ],
-                );
-              },
+            // ── Histograma ────────────────────────────────────────────
+            ChartCard(
+              title: 'Ventas e ingresos por periodo',
+              subtitle:
+                  'Agrupado por ${switch (metrics.granularity) {
+                    'SEMANA' => 'semana',
+                    'MES' => 'mes',
+                    _ => 'día',
+                  }} · montos en Bs',
+              trailing: FilterChip(
+                label: const Text('Mostrar ingresos'),
+                selected: _showPurchases,
+                onSelected: (v) => setState(() => _showPurchases = v),
+              ),
+              child: SalesHistogramChart(
+                data: metrics.salesByPeriod,
+                granularity: metrics.granularity,
+                showPurchases: _showPurchases,
+              ),
             ),
+            const SizedBox(height: 16),
+
+            // ── Pasteles ──────────────────────────────────────────────
+            _ResponsiveRow(
+              children: [
+                ChartCard(
+                  title: 'Ventas por producto',
+                  subtitle: 'Participación sobre el total vendido',
+                  child: SharePieChart(
+                    data: metrics.salesShareByProduct,
+                    emptyMessage: 'Sin ventas en el periodo.',
+                  ),
+                ),
+                ChartCard(
+                  title: 'Ventas por cliente',
+                  subtitle: 'Participación sobre el total vendido',
+                  child: SharePieChart(
+                    data: metrics.salesShareByCustomer,
+                    emptyMessage: 'Sin ventas en el periodo.',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // ── Más vendidos + stock ──────────────────────────────────
+            _ResponsiveRow(
+              children: [
+                ChartCard(
+                  title: 'Productos más vendidos',
+                  subtitle: 'Top 10 por monto vendido',
+                  child: TopProductsChart(data: metrics.topProducts),
+                ),
+                _StockAlertCard(products: metrics.stockProducts),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // ── Ventas recientes ──────────────────────────────────────
+            _RecentSalesCard(sales: metrics.lastWeekSales),
             const SizedBox(height: 16),
           ],
         ),
@@ -349,10 +449,8 @@ class _RecentSalesCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: Text(
-                    'Sin ventas registradas en la última semana.',
-                    style: tt.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                    'Sin ventas registradas en el periodo.',
+                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
               )
@@ -396,7 +494,9 @@ class _RecentSalesCard extends StatelessWidget {
                             ),
                             if (sale.product.isNotEmpty)
                               Text(
-                                sale.product,
+                                sale.date == null
+                                    ? sale.product
+                                    : '${DateFormat('dd/MM/yyyy').format(sale.date!)} · ${sale.product}',
                                 style: tt.bodySmall?.copyWith(
                                   color: cs.onSurfaceVariant,
                                 ),
@@ -453,7 +553,7 @@ class _StockAlertCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Stock por producto',
+              'Stock de producto terminado',
               style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
@@ -462,16 +562,16 @@ class _StockAlertCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: Text(
-                    'Sin productos en stock.',
-                    style: tt.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                    'Sin productos con stock.',
+                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
               )
             else
               ...products.map((p) {
-                final ratio = maxVal > 0 ? (p.stock / maxVal).clamp(0.0, 1.0) : 0.0;
+                final ratio = maxVal > 0
+                    ? (p.stock / maxVal).clamp(0.0, 1.0)
+                    : 0.0;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Column(
@@ -542,6 +642,92 @@ class _StatusChip extends StatelessWidget {
         status,
         style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w600),
       ),
+    );
+  }
+}
+
+// ── Filtros de fecha ──────────────────────────────────────────────────────────
+
+class _DateFilterBar extends StatelessWidget {
+  final _RangePreset preset;
+  final DateTimeRange range;
+  final ValueChanged<_RangePreset> onPreset;
+  final VoidCallback onCustom;
+
+  const _DateFilterBar({
+    required this.preset,
+    required this.range,
+    required this.onPreset,
+    required this.onCustom,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = DateFormat('dd/MM/yyyy');
+    const presets = {
+      _RangePreset.last7: 'Últimos 7 días',
+      _RangePreset.last30: 'Últimos 30 días',
+      _RangePreset.thisMonth: 'Este mes',
+      _RangePreset.thisYear: 'Este año',
+    };
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final entry in presets.entries)
+          ChoiceChip(
+            label: Text(entry.value),
+            selected: preset == entry.key,
+            onSelected: (_) => onPreset(entry.key),
+          ),
+        ActionChip(
+          avatar: const Icon(Icons.date_range_outlined, size: 18),
+          label: Text(
+            preset == _RangePreset.custom
+                ? '${fmt.format(range.start)} - ${fmt.format(range.end)}'
+                : 'Personalizado',
+          ),
+          backgroundColor: preset == _RangePreset.custom
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : null,
+          onPressed: onCustom,
+        ),
+      ],
+    );
+  }
+}
+
+/// Dos tarjetas lado a lado en pantallas anchas, apiladas en angostas.
+class _ResponsiveRow extends StatelessWidget {
+  final List<Widget> children;
+  const _ResponsiveRow({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth > 1000) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
+                Expanded(child: children[i]),
+              ],
+            ],
+          );
+        }
+        return Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const SizedBox(height: 16),
+              children[i],
+            ],
+          ],
+        );
+      },
     );
   }
 }

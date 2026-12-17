@@ -5,9 +5,16 @@ class DashboardService {
   DashboardService();
   final BaseService _baseService = BaseService();
 
-  Future<DashboardMetricsModel> getDashboard() {
+  Future<DashboardMetricsModel> getDashboard({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
     return _baseService.get<DashboardMetricsModel>(
       endpoint: 'dashboard',
+      queryParams: {
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
       fromJson: (json) {
         return DashboardMetricsModel.fromJson(json as Map<String, dynamic>);
       },
