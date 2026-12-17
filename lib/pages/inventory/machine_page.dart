@@ -302,11 +302,14 @@ class _MachinesPageState extends State<MachinesPage> {
                                 "Se eliminará la máquina: ${m.code} - ${m.name}",
                           );
 
-                          if (delete) {
+                          if (!delete) return;
+                          try {
                             await _machineService.delete(m.id);
                             await _loadMachines();
                             await _loadBrands();
                             await _loadModels();
+                          } catch (_) {
+                            // El error ya se muestra con un toast desde BaseService
                           }
                         },
                       ),

@@ -45,6 +45,8 @@ class _UpdatePackageDialogState extends State<UpdatePackageDialog> {
         packageNumber: _packageNumberController.text.trim(),
       );
       if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      // El error ya se muestra con un toast desde BaseService
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

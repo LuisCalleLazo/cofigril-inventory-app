@@ -44,6 +44,8 @@ class _UpdateLotDialogState extends State<UpdateLotDialog> {
         lotNumber: _lotNumberController.text.trim(),
       );
       if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      // El error ya se muestra con un toast desde BaseService
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

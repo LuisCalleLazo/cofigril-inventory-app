@@ -93,28 +93,28 @@ class ProductLotService {
   }
 
   /// Actualiza el número de un lote.
-  Future<ProductLotModel> updateLot({
+  /// PUT api/product-lot/lot/{id} — el backend responde `true`.
+  Future<bool> updateLot({
     required int id,
     required String lotNumber,
   }) {
-    return _baseService.put<ProductLotModel>(
-      endpoint: 'product-lot/$id', // TODO: ajustar URL al endpoint real
+    return _baseService.put<bool>(
+      endpoint: 'product-lot/lot/$id',
       data: {'lotNumber': lotNumber},
-      fromJson: (json) =>
-          ProductLotModel.fromJson(json as Map<String, dynamic>),
+      fromJson: (_) => true,
     );
   }
 
   /// Actualiza el número de un bulto/partida.
-  Future<ProductPackageModel> updatePackage({
+  /// PUT api/product-lot/package/{id} — el backend responde `true`.
+  Future<bool> updatePackage({
     required int id,
     required String packageNumber,
   }) {
-    return _baseService.put<ProductPackageModel>(
-      endpoint: 'product-lot/package/$id', // TODO: ajustar URL al endpoint real
+    return _baseService.put<bool>(
+      endpoint: 'product-lot/package/$id',
       data: {'packageNumber': packageNumber},
-      fromJson: (json) =>
-          ProductPackageModel.fromJson(json as Map<String, dynamic>),
+      fromJson: (_) => true,
     );
   }
 

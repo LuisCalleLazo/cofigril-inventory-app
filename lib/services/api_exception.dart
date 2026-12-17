@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 class ApiException implements Exception {
@@ -22,10 +24,20 @@ class ApiException implements Exception {
 
         String message = 'Ha ocurrido un error.';
 
-        if (data is Map<String, dynamic>) {
+        // Las descargas (PDF, backup) piden bytes: el error JSON llega como bytes
+        dynamic body = data;
+        if (data is List<int>) {
+          try {
+            body = jsonDecode(utf8.decode(data));
+          } catch (_) {
+            body = null;
+          }
+        }
+
+        if (body is Map<String, dynamic>) {
           message =
-              data['message']?.toString() ??
-              data['title']?.toString() ??
+              body['message']?.toString() ??
+              body['title']?.toString() ??
               message;
         }
 

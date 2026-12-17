@@ -603,64 +603,83 @@ class _ProductsPageState extends State<ProductsPage> {
     ];
   }
 
+  /// Paginación con el mismo diseño que la tabla de movimientos
+  /// (AsaPaginatedTable): "Filas por página" a la izquierda y
+  /// "Página X de N" a la derecha, de esquina a esquina.
   Widget _buildPaginationControls() {
     final result = _productPage;
     if (result == null) return const SizedBox.shrink();
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final displayedPage = result.totalPages == 0 ? 0 : result.page;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 8,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Filas por página:'),
-              const SizedBox(width: 8),
-              DropdownButton<int>(
-                value: _pageSize,
-                items: const [10, 25, 50, 100]
-                    .map(
-                      (size) =>
-                          DropdownMenuItem(value: size, child: Text('$size')),
-                    )
-                    .toList(),
-                onChanged: (size) {
-                  if (size != null && size != _pageSize) {
-                    _changePageSize(size);
-                  }
-                },
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Página $displayedPage de ${result.totalPages} · '
-                '${result.totalRecords} productos',
-              ),
-              IconButton(
-                tooltip: 'Página anterior',
-                icon: const Icon(Icons.chevron_left),
-                onPressed: result.hasPreviousPage
-                    ? () => _goToPage(result.page - 1)
-                    : null,
-              ),
-              IconButton(
-                tooltip: 'Página siguiente',
-                icon: const Icon(Icons.chevron_right),
-                onPressed: result.hasNextPage
-                    ? () => _goToPage(result.page + 1)
-                    : null,
-              ),
-            ],
-          ),
-        ],
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        // Ancho completo: sin esto el Wrap se encoge y queda centrado
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Filas por página:', style: theme.textTheme.bodyMedium),
+                const SizedBox(width: 8),
+                DropdownButton<int>(
+                  value: _pageSize,
+                  underline: Container(
+                    height: 1,
+                    color: colorScheme.outlineVariant,
+                  ),
+                  items: const [10, 25, 50, 100]
+                      .map(
+                        (size) =>
+                            DropdownMenuItem(value: size, child: Text('$size')),
+                      )
+                      .toList(),
+                  onChanged: (size) {
+                    if (size != null && size != _pageSize) {
+                      _changePageSize(size);
+                    }
+                  },
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Página $displayedPage de ${result.totalPages} · '
+                  '${result.totalRecords} registros',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Página anterior',
+                  icon: const Icon(Icons.chevron_left),
+                  color: colorScheme.onSurfaceVariant,
+                  onPressed: result.hasPreviousPage
+                      ? () => _goToPage(result.page - 1)
+                      : null,
+                ),
+                IconButton(
+                  tooltip: 'Página siguiente',
+                  icon: const Icon(Icons.chevron_right),
+                  color: colorScheme.onSurfaceVariant,
+                  onPressed: result.hasNextPage
+                      ? () => _goToPage(result.page + 1)
+                      : null,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

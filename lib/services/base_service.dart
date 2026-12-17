@@ -21,7 +21,7 @@ class BaseService {
       final response = await _dio.get(endpoint, queryParameters: queryParams);
       return _handleResponse(response, fromJson, false);
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
   }
 
@@ -45,7 +45,7 @@ class BaseService {
         fileName: fileName,
       );
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
   }
 
@@ -61,7 +61,7 @@ class BaseService {
       );
       return Uint8List.fromList(response.data as List<int>);
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
   }
 
@@ -74,7 +74,7 @@ class BaseService {
       );
       return Uint8List.fromList(response.data as List<int>);
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
   }
 
@@ -88,7 +88,7 @@ class BaseService {
       final response = await _dio.post(endpoint, data: data);
       return _handleResponse(response, fromJson, true);
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
   }
 
@@ -102,7 +102,7 @@ class BaseService {
       final response = await _dio.put(endpoint, data: data);
       return _handleResponse(response, fromJson, true);
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
   }
 
@@ -116,8 +116,22 @@ class BaseService {
       final response = await _dio.delete(endpoint, data: data);
       return _handleResponse(response, fromJson, true);
     } on DioException catch (e) {
-      throw ApiException.fromDio(e);
+      throw _fromDio(e);
     }
+  }
+
+  /// Convierte el error de Dio y avisa con un toast cuando falta permiso (403).
+  ApiException _fromDio(DioException e) {
+    final exception = ApiException.fromDio(e);
+    if (exception.statusCode == 403) {
+      toastification.show(
+        title: const Text('Acceso denegado'),
+        description: Text(exception.message),
+        type: ToastificationType.warning,
+        autoCloseDuration: const Duration(seconds: 5),
+      );
+    }
+    return exception;
   }
 
   /// Procesa la respuesta esperando el wrapper ApiResponse
