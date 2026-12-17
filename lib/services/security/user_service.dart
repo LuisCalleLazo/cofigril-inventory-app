@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cofigril_app/models/user/user_model.dart';
 import 'package:cofigril_app/services/base_service.dart';
 
@@ -60,6 +62,21 @@ class UserService {
     await _baseService.delete<bool>(
       endpoint: 'user/$id',
       fromJson: (_) => true,
+    );
+  }
+
+  /// Reporte PDF de accesos (inicios de sesión) del usuario.
+  Future<Uint8List> getAccessLogPdf(
+    int userId, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'user/access-log/pdf/$userId',
+      queryParams: {
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
     );
   }
 }

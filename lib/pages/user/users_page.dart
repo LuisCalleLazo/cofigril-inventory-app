@@ -6,6 +6,7 @@ import 'package:cofigril_app/pages/user/dialogs/manage_user_roles_dialog.dart';
 import 'package:cofigril_app/services/security/user_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -51,6 +52,117 @@ class _UsersPageState extends State<UsersPage> {
         _isLoading = false;
       });
     }
+  }
+
+  /// Reporte PDF de accesos del usuario, con filtro de fechas.
+  void _showAccessLogPdf(UserModel user) {
+    DateTimeRange? dateRange;
+
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Accesos de ${user.name}',
+      fileName: 'accesos_${user.name}.pdf',
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+          final dayFormat = DateFormat('dd/MM/yyyy');
+
+          final dateText = dateRange == null
+              ? 'Todas las fechas'
+              : '${dayFormat.format(dateRange!.start)} - '
+                    '${dayFormat.format(dateRange!.end)}';
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.2)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline, size: 20, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Usuario',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            user.name,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Rango de fechas',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(now.year - 10),
+                    lastDate: DateTime(now.year + 2),
+                    initialDateRange: dateRange,
+                  );
+                  if (picked != null) {
+                    setFilterState(() => dateRange = picked);
+                  }
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.date_range_outlined, size: 20),
+                    suffixIcon: dateRange != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () =>
+                                setFilterState(() => dateRange = null),
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(dateText),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      onGeneratePdf: () => _userService.getAccessLogPdf(
+        user.id,
+        startDate: dateRange?.start,
+        endDate: dateRange?.end,
+      ),
+    );
   }
 
   @override
@@ -146,6 +258,11 @@ class _UsersPageState extends State<UsersPage> {
                 ),
               ],
               actions: [
+                AsaTableAction(
+                  label: 'Accesos',
+                  icon: Icons.history,
+                  onPressed: (u) => _showAccessLogPdf(u),
+                ),
                 AsaTableAction(
                   label: 'Roles',
                   icon: Icons.admin_panel_settings_outlined,
