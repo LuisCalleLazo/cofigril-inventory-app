@@ -1,3 +1,4 @@
+import 'package:cofigril_app/models/business/payment_document_detail_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
 import 'package:cofigril_app/services/business/customer_account_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
@@ -28,13 +29,17 @@ class _PaymentRow {
   }
 }
 
+/// Crea un documento de pago, o lo edita si se pasa [documentId].
+/// Devuelve `true` al cerrarse si se guardó.
 class GeneratePaymentDocumentDialog extends StatefulWidget {
   final int customerId;
   final int customerAccountId;
+  final int? documentId;
   const GeneratePaymentDocumentDialog({
     super.key,
     required this.customerId,
     required this.customerAccountId,
+    this.documentId,
   });
 
   @override
@@ -65,6 +70,13 @@ class _GeneratePaymentDocumentDialogState
   bool _loadingMovements = true;
   List<MovementWithDebtModel> _allMovements = [];
 
+  /// Documento que se está editando (null al crear).
+  PaymentDocumentDetailModel? _document;
+  late bool _loadingDocument = _isEdit;
+  int _typeTransaction = TransactionEnum.customerReceipt.value;
+
+  bool get _isEdit => widget.documentId != null;
+
   final List<_PaymentRow> _rows = [_PaymentRow()];
 
   // Altura máxima visible de las filas de movimientos antes de hacer scroll.
@@ -73,7 +85,7 @@ class _GeneratePaymentDocumentDialogState
   @override
   void initState() {
     super.initState();
-    _loadExchangeRate();
+    if (!_isEdit) _loadExchangeRate();
     _loadEmployees();
     _loadMovements();
   }
@@ -113,17 +125,103 @@ class _GeneratePaymentDocumentDialogState
 
   Future<void> _loadMovements() async {
     try {
-      final list = await _movService.getMovementsWithDebt(widget.customerId);
-      if (mounted) setState(() => _allMovements = list);
+      final movementsFuture = _movService.getMovementsWithDebt(
+        widget.customerId,
+      );
+      final documentFuture = _isEdit
+          ? _paymentService.getPaymentDocumentDetail(widget.documentId!)
+          : Future<PaymentDocumentDetailModel?>.value(null);
+
+      final list = await movementsFuture;
+      final document = await documentFuture;
+      if (!mounted) return;
+
+      if (document == null) {
+        setState(() => _allMovements = list);
+        return;
+      }
+
+      _fillFromDocument(document, list);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(e.toString())));
+        // Sin el documento no se puede editar
+        if (_isEdit && _document == null) Navigator.pop(context);
       }
     } finally {
-      if (mounted) setState(() => _loadingMovements = false);
+      if (mounted) {
+        setState(() {
+          _loadingMovements = false;
+          _loadingDocument = false;
+        });
+      }
     }
+  }
+
+  /// Precarga el formulario con el documento a editar. La deuda de cada
+  /// movimiento se incrementa con lo que este mismo documento ya le pagó,
+  /// así el tope de cada fila es "deuda actual + lo pagado en este documento".
+  void _fillFromDocument(
+    PaymentDocumentDetailModel document,
+    List<MovementWithDebtModel> movements,
+  ) {
+    final paidHere = {for (final i in document.items) i.movementId: i.amount};
+
+    final adjusted = movements
+        .map(
+          (m) => paidHere.containsKey(m.id)
+              ? MovementWithDebtModel(
+                  id: m.id,
+                  name: m.name,
+                  debt: double.parse(
+                    (m.debt + paidHere[m.id]!).toStringAsFixed(2),
+                  ),
+                )
+              : m,
+        )
+        .toList();
+
+    // Movimientos del documento que ya no vienen en la lista
+    for (final item in document.items) {
+      if (adjusted.every((m) => m.id != item.movementId)) {
+        adjusted.add(
+          MovementWithDebtModel(
+            id: item.movementId,
+            name: item.movement,
+            debt: item.amount,
+          ),
+        );
+      }
+    }
+
+    for (final row in _rows) {
+      row.dispose();
+    }
+    _rows.clear();
+    for (final item in document.items) {
+      final row = _PaymentRow()
+        ..movement = adjusted.firstWhere((m) => m.id == item.movementId)
+        ..amount = item.amount;
+      row.amountController.text = item.amount.toStringAsFixed(2);
+      _rows.add(row);
+    }
+    if (_rows.isEmpty) _rows.add(_PaymentRow());
+
+    _paymentRefController.text = document.paymentRef ?? '';
+    _descriptionController.text = document.observation ?? '';
+    _exchangeRateController.text = document.exchangeRate.toString();
+
+    setState(() {
+      _document = document;
+      _allMovements = adjusted;
+      _selectedPaymentMethod = document.paymentMethod;
+      _selectedEmployeeId = document.employeeId;
+      _documentDate = document.documentDate;
+      _typeTransaction = document.typeTransaction;
+      _loadingRate = false;
+    });
   }
 
   Future<void> _pickDate() async {
@@ -256,26 +354,48 @@ class _GeneratePaymentDocumentDialogState
           .map((r) => {'movementId': r.movement!.id, 'amount': r.amount!})
           .toList();
 
-      await _paymentService.registerDocumentPayment(
-        customerAccountId: widget.customerAccountId,
-        paymentMethod: _selectedPaymentMethod!.value,
-        paymentRef: _paymentRefController.text.trim().isEmpty
-            ? null
-            : _paymentRefController.text.trim(),
-        currency: 'BOB',
-        exchangeRate: double.parse(_exchangeRateController.text),
-        typeTransaction: TransactionEnum.customerReceipt.value,
-        employeeId: _selectedEmployeeId!,
-        documentDate: _documentDate,
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
-        transactions: transactions,
+      final paymentRef = _paymentRefController.text.trim().isEmpty
+          ? null
+          : _paymentRefController.text.trim();
+      final description = _descriptionController.text.trim().isEmpty
+          ? null
+          : _descriptionController.text.trim();
+      final exchangeRate = double.parse(
+        _exchangeRateController.text.trim().replaceAll(',', '.'),
       );
+
+      if (_isEdit) {
+        await _paymentService.updateDocumentPayment(
+          widget.documentId!,
+          customerAccountId: widget.customerAccountId,
+          paymentMethod: _selectedPaymentMethod!.value,
+          paymentRef: paymentRef,
+          currency: _document?.currency ?? 'BOB',
+          exchangeRate: exchangeRate,
+          typeTransaction: _typeTransaction,
+          employeeId: _selectedEmployeeId!,
+          documentDate: _documentDate,
+          description: description,
+          transactions: transactions,
+        );
+      } else {
+        await _paymentService.registerDocumentPayment(
+          customerAccountId: widget.customerAccountId,
+          paymentMethod: _selectedPaymentMethod!.value,
+          paymentRef: paymentRef,
+          currency: 'BOB',
+          exchangeRate: exchangeRate,
+          typeTransaction: _typeTransaction,
+          employeeId: _selectedEmployeeId!,
+          documentDate: _documentDate,
+          description: description,
+          transactions: transactions,
+        );
+      }
 
       if (!mounted) return;
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
 
@@ -301,7 +421,13 @@ class _GeneratePaymentDocumentDialogState
             ),
             label: 'Movimiento',
             isLoading: _loadingMovements,
-            initialValue: null,
+            initialValue: row.movement == null
+                ? null
+                : CofiObjectDropdownItem<MovementWithDebtModel>(
+                    id: row.movement!.id,
+                    label: row.movement!.name,
+                    object: row.movement!,
+                  ),
             onChanged: (item) => _onRowMovementChanged(row, item?.object),
           ),
         ),
@@ -370,278 +496,323 @@ class _GeneratePaymentDocumentDialogState
     final cs = Theme.of(context).colorScheme;
 
     return CofiDialog(
-      title: "Generar Documento de pago",
-      subtitle: "Pago a mas de 1 movimiento",
+      title: _isEdit
+          ? 'Editar Documento de pago${_document != null ? ' N° ${_document!.number}' : ''}'
+          : 'Generar Documento de pago',
+      subtitle: _isEdit
+          ? 'Modifica los montos pagados a cada movimiento'
+          : 'Pago a mas de 1 movimiento',
       showCloseButton: true,
       maxWidth: 900,
       onCancel: () => Navigator.pop(context),
-      onConfirm: _creating ? null : _submit,
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ------- Cabecera -------
-              Row(
-                children: [
-                  Expanded(
-                    child: CofiDropdownInput(
-                      items: PaymentMethodEnum.values
-                          .map(
-                            (e) =>
-                                CofiDropdownItem(id: e.value, label: e.label),
-                          )
-                          .toList(),
-                      prefixIcon: Icons.payments_outlined,
-                      label: 'Método de pago',
-                      validator: (v) => v == null ? 'Campo requerido' : null,
-                      onChanged: (id) {
-                        setState(() {
-                          _selectedPaymentMethod = PaymentMethodEnum.values
-                              .firstWhere((e) => e.value == id);
-                        });
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CofiTextInput(
-                      controller: _paymentRefController,
-                      labelText: 'Nro. Cheque, Nro. de Qr, etc (Opcional)',
-                      keyboardType: TextInputType.text,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: CofiDropdownInput(
-                      enabled: false,
-                      initialValue: TransactionEnum.customerReceipt.value,
-                      items: TransactionEnum.values
-                          .map(
-                            (e) =>
-                                CofiDropdownItem(id: e.value, label: e.label),
-                          )
-                          .toList(),
-                      prefixIcon: Icons.swap_horiz,
-                      label: 'Tipo de transacción',
-                      validator: (v) => v == null ? 'Campo requerido' : null,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _loadingEmployees
-                        ? const InputDecorator(
-                            decoration: InputDecoration(
-                              labelText: 'Empleado encargado',
-                              border: OutlineInputBorder(),
-                            ),
-                            child: SizedBox(
-                              height: 20,
-                              child: Center(
-                                child: SizedBox(
-                                  height: 16,
-                                  width: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+      onConfirm: _creating || _loadingDocument ? null : _submit,
+      child: _loadingDocument
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 60),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ------- Cabecera -------
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CofiDropdownInput(
+                            items: PaymentMethodEnum.values
+                                .map(
+                                  (e) => CofiDropdownItem(
+                                    id: e.value,
+                                    label: e.label,
                                   ),
-                                ),
-                              ),
-                            ),
-                          )
-                        : CofiDropdownInput(
-                            items: _employees,
-                            prefixIcon: Icons.badge_outlined,
-                            label: 'Empleado',
+                                )
+                                .toList(),
+                            initialValue: _selectedPaymentMethod?.value,
+                            prefixIcon: Icons.payments_outlined,
+                            label: 'Método de pago',
                             validator: (v) =>
                                 v == null ? 'Campo requerido' : null,
                             onChanged: (id) {
-                              setState(() => _selectedEmployeeId = id);
+                              setState(() {
+                                _selectedPaymentMethod = PaymentMethodEnum
+                                    .values
+                                    .firstWhere((e) => e.value == id);
+                              });
                             },
                           ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  SizedBox(
-                    width: 150,
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: 'Moneda',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
                         ),
-                        filled: true,
-                        fillColor: cs.surfaceContainerHighest.withValues(
-                          alpha: 0.4,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: CofiTextInput(
+                            controller: _paymentRefController,
+                            labelText:
+                                'Nro. Cheque, Nro. de Qr, etc (Opcional)',
+                            keyboardType: TextInputType.text,
+                          ),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                      ),
-                      child: const Row(
-                        children: [
-                          Text('🇧🇴', style: TextStyle(fontSize: 16)),
-                          SizedBox(width: 8),
-                          Text('BOB'),
-                        ],
-                      ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 130,
-                    child: _loadingRate
-                        ? const InputDecorator(
-                            decoration: InputDecoration(
-                              labelText: 'T. Cambio',
-                              border: OutlineInputBorder(),
-                            ),
-                            child: SizedBox(
-                              height: 20,
-                              child: Center(
-                                child: SizedBox(
-                                  height: 16,
-                                  width: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CofiDropdownInput(
+                            enabled: false,
+                            initialValue: _typeTransaction,
+                            items: TransactionEnum.values
+                                .map(
+                                  (e) => CofiDropdownItem(
+                                    id: e.value,
+                                    label: e.label,
                                   ),
+                                )
+                                .toList(),
+                            prefixIcon: Icons.swap_horiz,
+                            label: 'Tipo de transacción',
+                            validator: (v) =>
+                                v == null ? 'Campo requerido' : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _loadingEmployees
+                              ? const InputDecorator(
+                                  decoration: InputDecoration(
+                                    labelText: 'Empleado encargado',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  child: SizedBox(
+                                    height: 20,
+                                    child: Center(
+                                      child: SizedBox(
+                                        height: 16,
+                                        width: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : CofiDropdownInput(
+                                  items: _employees,
+                                  initialValue: _selectedEmployeeId,
+                                  prefixIcon: Icons.badge_outlined,
+                                  label: 'Empleado',
+                                  validator: (v) =>
+                                      v == null ? 'Campo requerido' : null,
+                                  onChanged: (id) {
+                                    setState(() => _selectedEmployeeId = id);
+                                  },
+                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        SizedBox(
+                          width: 150,
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: 'Moneda',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              filled: true,
+                              fillColor: cs.surfaceContainerHighest.withValues(
+                                alpha: 0.4,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
+                            child: const Row(
+                              children: [
+                                Text('🇧🇴', style: TextStyle(fontSize: 16)),
+                                SizedBox(width: 8),
+                                Text('BOB'),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 130,
+                          child: _loadingRate
+                              ? const InputDecorator(
+                                  decoration: InputDecoration(
+                                    labelText: 'T. Cambio',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  child: SizedBox(
+                                    height: 20,
+                                    child: Center(
+                                      child: SizedBox(
+                                        height: 16,
+                                        width: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : CofiTextInput(
+                                  controller: _exchangeRateController,
+                                  labelText: 'T. Cambio',
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(
+                                      RegExp(r'[0-9.,]'),
+                                    ),
+                                  ],
+                                  validator: (v) {
+                                    if (v == null || v.trim().isEmpty) {
+                                      return 'Campo requerido';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 150,
+                          child: InkWell(
+                            onTap: _pickDate,
+                            borderRadius: BorderRadius.circular(12),
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'Fecha',
+                                prefixIcon: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 18,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                filled: true,
+                                fillColor: cs.surfaceContainerHighest
+                                    .withValues(alpha: 0.4),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
                                 ),
                               ),
-                            ),
-                          )
-                        : CofiTextInput(
-                            controller: _exchangeRateController,
-                            labelText: 'T. Cambio',
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.,]'),
+                              child: Text(
+                                '${_documentDate.day.toString().padLeft(2, '0')}/'
+                                '${_documentDate.month.toString().padLeft(2, '0')}/'
+                                '${_documentDate.year}',
                               ),
-                            ],
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) {
-                                return 'Campo requerido';
-                              }
-                              return null;
-                            },
-                          ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 150,
-                    child: InkWell(
-                      onTap: _pickDate,
-                      borderRadius: BorderRadius.circular(12),
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Fecha',
-                          prefixIcon: const Icon(
-                            Icons.calendar_today_outlined,
-                            size: 18,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          filled: true,
-                          fillColor: cs.surfaceContainerHighest.withValues(
-                            alpha: 0.4,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          '${_documentDate.day.toString().padLeft(2, '0')}/'
-                          '${_documentDate.month.toString().padLeft(2, '0')}/'
-                          '${_documentDate.year}',
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    CofiTextInput(
+                      controller: _descriptionController,
+                      labelText: 'Descripción (Opcional)',
+                      keyboardType: TextInputType.text,
+                      maxLines: 2,
+                    ),
+
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 8),
+
+                    // ------- Filas de movimientos (todas editables) -------
+                    if (!_loadingMovements && _allMovements.isEmpty) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest.withValues(
+                            alpha: 0.4,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline, color: cs.primary),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Este cliente no tiene movimientos con deuda pendiente.',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxHeight: _rowsMaxHeight,
+                      ),
+                      child: Scrollbar(
+                        thumbVisibility: _rows.length > 3,
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.only(right: 4),
+                          itemCount: _rows.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final row = _rows[index];
+                            return KeyedSubtree(
+                              key: ValueKey(row),
+                              child: _buildMovementRow(row, cs),
+                            );
+                          },
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              CofiTextInput(
-                controller: _descriptionController,
-                labelText: 'Descripción (Opcional)',
-                keyboardType: TextInputType.text,
-                maxLines: 2,
-              ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _addRow,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Agregar movimiento'),
+                      ),
+                    ),
 
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 8),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 12),
 
-              // ------- Filas de movimientos (todas editables) -------
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: _rowsMaxHeight),
-                child: Scrollbar(
-                  thumbVisibility: _rows.length > 3,
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.only(right: 4),
-                    itemCount: _rows.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final row = _rows[index];
-                      return KeyedSubtree(
-                        key: ValueKey(row),
-                        child: _buildMovementRow(row, cs),
-                      );
-                    },
-                  ),
+                    // ------- Total -------
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Total a pagar',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                        Text(
+                          'Bs. ${_totalToPay.toStringAsFixed(2)}',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: cs.primary,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _addRow,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Agregar movimiento'),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-              const Divider(),
-              const SizedBox(height: 12),
-
-              // ------- Total -------
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Total a pagar',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    'Bs. ${_totalToPay.toStringAsFixed(2)}',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: cs.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

@@ -110,9 +110,17 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     _loadList();
   }
 
-  void _viewDocument(TransactionModel transaction) {
-    // TODO: abrir diálogo de edición del movimiento y refrescar con
-    // _loadAccount() al guardar.
+  /// Transacción de pago: muestra el documento de pago (con el detalle de
+  /// cuánto se aplicó a cada movimiento).
+  Future<void> _viewDocument(TransactionModel transaction) async {
+    final documentId = transaction.documentId;
+    if (documentId == null) return;
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _service.getPaymentDocumentPdf(documentId),
+      title: 'Documento de pago',
+      fileName: 'documento_pago_$documentId.pdf',
+    );
   }
 
   Future<void> _viewPaymentDocument(PaymentDocumentModel document) async {
@@ -124,6 +132,20 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     );
   }
 
+  /// Abre el diálogo en modo edición. Al guardar se recarga la cuenta para
+  /// reflejar el nuevo saldo y las transacciones recalculadas.
+  Future<void> _editPaymentDocument(PaymentDocumentModel document) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => GeneratePaymentDocumentDialog(
+        customerId: widget.customerId,
+        customerAccountId: _account!.id,
+        documentId: document.id,
+      ),
+    );
+    if (saved == true) await _loadAccount();
+  }
+
   Future<void> _deletePaymentDocument(PaymentDocumentModel document) async {
     final deleted = await CofiDialog.confirmAsync(
       context,
@@ -133,7 +155,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
       onConfirm: () => _service.delete(document.id),
     );
 
-    if (deleted) await _loadList();
+    if (deleted) await _loadAccount();
   }
 
   Future<void> _viewMovement(TransactionModel transaction) async {
@@ -365,14 +387,14 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           text: 'Generar Documento',
                           icon: Icons.receipt_long_rounded,
                           onPressed: () async {
-                            await showDialog(
+                            final saved = await showDialog<bool>(
                               context: context,
                               builder: (_) => GeneratePaymentDocumentDialog(
                                 customerId: widget.customerId,
                                 customerAccountId: _account!.id,
                               ),
                             );
-                            await _loadList();
+                            if (saved == true) await _loadAccount();
                           },
                         ),
                     ],
@@ -394,6 +416,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         : _PaymentDocumentsTable(
                             documents: _documents,
                             onViewDocument: _viewPaymentDocument,
+                            onEditDocument: _editPaymentDocument,
                             onDeleteDocument: _deletePaymentDocument,
                           ),
                   ),
@@ -411,11 +434,13 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
 class _PaymentDocumentsTable extends StatelessWidget {
   final List<PaymentDocumentModel> documents;
   final Future<void> Function(PaymentDocumentModel document) onViewDocument;
+  final Future<void> Function(PaymentDocumentModel document) onEditDocument;
   final Future<void> Function(PaymentDocumentModel document) onDeleteDocument;
 
   const _PaymentDocumentsTable({
     required this.documents,
     required this.onViewDocument,
+    required this.onEditDocument,
     required this.onDeleteDocument,
   });
 
@@ -478,12 +503,12 @@ class _PaymentDocumentsTable extends StatelessWidget {
           icon: Icons.visibility_outlined,
           onPressed: (d) => onViewDocument(d),
         ),
-        // AsaTableAction(
-        //   label: 'Editar documento',
-        //   icon: Icons.edit,
-        //   color: Colors.blue,
-        //   onPressed: (d) => onViewDocument(d),
-        // ),
+        AsaTableAction(
+          label: 'Editar documento',
+          icon: Icons.edit,
+          color: Colors.blue,
+          onPressed: (d) => onEditDocument(d),
+        ),
         AsaTableAction(
           label: 'Eliminar documento',
           icon: Icons.delete,
