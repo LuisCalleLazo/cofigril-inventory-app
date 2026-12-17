@@ -1,11 +1,19 @@
 import 'package:cofigril_app/models/business/supplier_account_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
+import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
 import 'package:cofigril_app/services/base_service.dart';
+import 'package:cofigril_app/services/business/payment_document_service.dart';
+import 'package:cofigril_app/services/inventory/movement_service.dart';
 
-class SupplierAccountService {
-  SupplierAccountService();
+class SupplierAccountService extends PaymentDocumentService {
+  SupplierAccountService()
+    : super(basePath: 'supplier-account', accountIdKey: 'supplierAccountId');
 
   final BaseService _baseService = BaseService();
+
+  @override
+  Future<List<MovementWithDebtModel>> getMovementsWithDebt(int holderId) =>
+      MovementService().getSupplierMovementsWithDebt(holderId);
 
   Future<SupplierAccountModel> getAll(int supplierId) {
     return _baseService.get<SupplierAccountModel>(
@@ -26,10 +34,10 @@ class SupplierAccountService {
     return _baseService.get<List<TransactionModel>>(
       endpoint: 'supplier-account/transactions/$supplierAccountId',
       queryParams: {
-        'search': search,
-        'type': type,
-        'startDate': startDate,
-        'endDate': endDate,
+        if (search != null && search.isNotEmpty) 'search': search,
+        'type': ?type,
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
       },
       fromJson: (json) {
         return (json as List)

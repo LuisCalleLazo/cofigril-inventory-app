@@ -1,0 +1,162 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cofigril_app/pages/organizations/screens/supplier_account_screen.dart';
+import 'package:cofigril_app/services/api_client.dart';
+import 'package:cofigril_app/services/api_config.dart';
+import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// API falsa: responde por ruta y guarda las peticiones recibidas.
+class _FakeApi implements HttpClientAdapter {
+  final requests = <RequestOptions>[];
+
+  static const _document = {
+    'id': 5,
+    'number': 3,
+    'supplierAccountId': 70,
+    'documentDate': '2026-01-11T00:00:00Z',
+    'paymentMethod': 1,
+    'typeTransaction': 5,
+    'employeeId': 2,
+    'total': 400,
+    'currency': 'BOB',
+    'exchangeRate': 6.96,
+    'items': [
+      {'id': 1, 'movementId': 9, 'movement': '1 - COMPRA', 'amount': 400},
+    ],
+  };
+
+  Object? _data(RequestOptions o) {
+    if (o.method != 'GET') return true;
+    final path = o.path;
+    if (path == 'supplier-account/7') {
+      return {'id': 70, 'currentBalance': 1100, 'status': 1, 'supplierId': 7};
+    }
+    if (path == 'supplier-account/payment-document/70') return [_document];
+    if (path == 'supplier-account/payment-document/detail/5') return _document;
+    if (path == 'movement/with-debt/supplier/list/7') {
+      return [
+        {'id': 9, 'name': '1 - COMPRA', 'debt': 1100},
+      ];
+    }
+    if (path.contains('exchange-rate')) return 6.96;
+    return [];
+  }
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    return ResponseBody.fromString(
+      jsonEncode({'success': true, 'message': '', 'data': _data(options)}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+void main() {
+  late _FakeApi api;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    dotenv.loadFromString(envString: 'API_URL="https://env.example.com/api/"');
+    await ApiConfig.load();
+    api = _FakeApi();
+    final original = ApiClient.dio.httpClientAdapter;
+    ApiClient.dio.httpClientAdapter = api;
+    addTearDown(() => ApiClient.dio.httpClientAdapter = original);
+  });
+
+  // La IP local se lee del sistema operativo, por eso hace falta runAsync
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 15; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> openScreen(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        // La fuente de los tests es mucho más ancha que la real
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(0.6)),
+          child: child!,
+        ),
+        home: const SupplierAccountScreen(supplierId: 7, supplierName: 'PROV'),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('"Generar Documento" carga las compras del proveedor', (
+    tester,
+  ) async {
+    await openScreen(tester);
+    await tester.tap(find.text('Generar Documento'));
+    await settle(tester);
+
+    expect(find.text('Generar Documento de pago'), findsOneWidget);
+    expect(
+      api.requests.map((r) => r.path),
+      contains('movement/with-debt/supplier/list/7'),
+    );
+  });
+
+  testWidgets('editar un pago lo guarda en la cuenta del proveedor', (
+    tester,
+  ) async {
+    await openScreen(tester);
+    await tester.tap(find.text('Documentos'));
+    await settle(tester);
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await settle(tester);
+    await tester.tap(find.text('Editar documento'));
+    await settle(tester);
+
+    expect(find.text('Editar Documento de pago N° 3'), findsOneWidget);
+    // Tope = deuda actual (1100) + lo pagado en este documento (400)
+    expect(find.text('Bs. 1500.00'), findsOneWidget);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is CofiTextInput && w.labelText == 'Monto a pagar',
+        ),
+        matching: find.byType(TextFormField),
+      ),
+      '600',
+    );
+    await tester.tap(find.text('Aceptar'));
+    await settle(tester);
+
+    final put = api.requests.singleWhere((r) => r.method == 'PUT');
+    expect(put.path, 'supplier-account/payment-document/5');
+    expect(put.data['supplierAccountId'], 70);
+    expect(put.data['typeTransaction'], 5);
+    expect(put.data['transactions'], [
+      {'movementId': 9, 'amount': 600.0},
+    ]);
+  });
+}

@@ -26,6 +26,22 @@ class LocalStorageService {
     await prefs.remove(_kApiUrl);
   }
 
+  // ── Última sección del menú (por usuario) ────────────────────────────────
+  //
+  // [clearSession] no la borra: al volver a entrar se abre donde se quedó.
+
+  static String _lastRouteKey(String user) => 'asa_last_route_$user';
+
+  static Future<String?> getLastRoute() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_lastRouteKey(await getUserDisplayName()));
+  }
+
+  static Future<void> saveLastRoute(String route) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastRouteKey(await getUserDisplayName()), route);
+  }
+
   // ── Auth ──────────────────────────────────────────────────────────────────
 
   static Future<void> saveSession({

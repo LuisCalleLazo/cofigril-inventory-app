@@ -150,9 +150,18 @@ class MovementService {
     );
   }
 
-  Future<List<MovementWithDebtModel>> getMovementsWithDebt(int customerId) {
+  /// Ventas a crédito con deuda pendiente de un cliente.
+  Future<List<MovementWithDebtModel>> getMovementsWithDebt(int customerId) =>
+      _getWithDebt('movement/with-debt/list/$customerId');
+
+  /// Compras a crédito con deuda pendiente con un proveedor.
+  Future<List<MovementWithDebtModel>> getSupplierMovementsWithDebt(
+    int supplierId,
+  ) => _getWithDebt('movement/with-debt/supplier/list/$supplierId');
+
+  Future<List<MovementWithDebtModel>> _getWithDebt(String endpoint) {
     return _baseService.get<List<MovementWithDebtModel>>(
-      endpoint: 'movement/with-debt/list/$customerId',
+      endpoint: endpoint,
       fromJson: (json) {
         return (json as List)
             .map(

@@ -63,8 +63,13 @@ final appRouter = GoRouter(
       }
     }
 
-    // 3. Autenticado y no en login → dejar pasar
-    if (isAuth && isLoginRoute) return '/';
+    // 3. Autenticado en login → volver a la última sección visitada
+    if (isAuth && isLoginRoute) return lastMenuRoute();
+
+    // 4. Autenticado y navegando → recordar la sección
+    if (isAuth && isMenuRoute(state.matchedLocation)) {
+      await LocalStorageService.saveLastRoute(state.matchedLocation);
+    }
 
     return null;
   },

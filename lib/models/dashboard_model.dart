@@ -103,6 +103,9 @@ class PeriodAmountModel {
 class ProductSalesModel {
   final int productId;
   final String product;
+
+  /// Color del producto ("#RRGGBB"), o null si no tiene
+  final String? color;
   final double quantity;
   final String unitMeasure;
   final double amount;
@@ -110,6 +113,7 @@ class ProductSalesModel {
   ProductSalesModel({
     required this.productId,
     required this.product,
+    this.color,
     required this.quantity,
     required this.unitMeasure,
     required this.amount,
@@ -119,6 +123,7 @@ class ProductSalesModel {
       ProductSalesModel(
         productId: json['productId'] as int? ?? 0,
         product: json['product'] as String? ?? '',
+        color: json['color'] as String?,
         quantity: _d(json['quantity']),
         unitMeasure: json['unitMeasure'] as String? ?? '',
         amount: _d(json['amount']),
@@ -133,7 +138,15 @@ class ShareModel {
   /// 0..1
   final double share;
 
-  ShareModel({required this.label, required this.amount, required this.share});
+  /// Color del producto ("#RRGGBB"); null en clientes, "OTROS" o sin color
+  final String? color;
+
+  ShareModel({
+    required this.label,
+    required this.amount,
+    required this.share,
+    this.color,
+  });
 
   bool get isOther => label == 'OTROS';
 
@@ -141,16 +154,21 @@ class ShareModel {
     label: json['label'] as String? ?? '',
     amount: _d(json['amount']),
     share: _d(json['share']),
+    color: json['color'] as String?,
   );
 }
 
 class StockProductModel {
   final String product;
+
+  /// Color del producto ("#RRGGBB"), o null si no tiene
+  final String? color;
   final double stock;
   final String unitMeasure;
 
   StockProductModel({
     required this.product,
+    this.color,
     required this.stock,
     required this.unitMeasure,
   });
@@ -158,6 +176,7 @@ class StockProductModel {
   factory StockProductModel.fromJson(Map<String, dynamic> json) =>
       StockProductModel(
         product: json['product'] as String? ?? '',
+        color: json['color'] as String?,
         stock: _d(json['stock']),
         unitMeasure: json['unitMeasure'] as String? ?? '',
       );

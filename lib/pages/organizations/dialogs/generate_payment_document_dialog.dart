@@ -1,6 +1,8 @@
 import 'package:cofigril_app/models/business/payment_document_detail_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
 import 'package:cofigril_app/services/business/customer_account_service.dart';
+import 'package:cofigril_app/services/business/payment_document_service.dart';
+import 'package:cofigril_app/services/business/supplier_account_service.dart';
 import 'package:cofigril_app/services/business/employee_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -29,16 +31,20 @@ class _PaymentRow {
   }
 }
 
-/// Crea un documento de pago, o lo edita si se pasa [documentId].
+/// Crea un documento de pago, o lo edita si se pasa [documentId]. Sirve para el
+/// cobro a un cliente y, con [isSupplier], para el pago a un proveedor.
 /// Devuelve `true` al cerrarse si se guardó.
 class GeneratePaymentDocumentDialog extends StatefulWidget {
-  final int customerId;
-  final int customerAccountId;
+  /// Id del cliente o del proveedor.
+  final int holderId;
+  final int accountId;
+  final bool isSupplier;
   final int? documentId;
   const GeneratePaymentDocumentDialog({
     super.key,
-    required this.customerId,
-    required this.customerAccountId,
+    required this.holderId,
+    required this.accountId,
+    this.isSupplier = false,
     this.documentId,
   });
 
@@ -52,7 +58,9 @@ class _GeneratePaymentDocumentDialogState
   final _formKey = GlobalKey<FormState>();
   final _employeeService = EmployeeService();
   final _movService = MovementService();
-  final _paymentService = CustomerAccountService();
+  late final PaymentDocumentService _paymentService = widget.isSupplier
+      ? SupplierAccountService()
+      : CustomerAccountService();
 
   final _paymentRefController = TextEditingController();
   final _exchangeRateController = TextEditingController();
@@ -73,7 +81,11 @@ class _GeneratePaymentDocumentDialogState
   /// Documento que se está editando (null al crear).
   PaymentDocumentDetailModel? _document;
   late bool _loadingDocument = _isEdit;
-  int _typeTransaction = TransactionEnum.customerReceipt.value;
+  late int _typeTransaction =
+      (widget.isSupplier
+              ? TransactionEnum.supplierPayment
+              : TransactionEnum.customerReceipt)
+          .value;
 
   bool get _isEdit => widget.documentId != null;
 
@@ -125,8 +137,8 @@ class _GeneratePaymentDocumentDialogState
 
   Future<void> _loadMovements() async {
     try {
-      final movementsFuture = _movService.getMovementsWithDebt(
-        widget.customerId,
+      final movementsFuture = _paymentService.getMovementsWithDebt(
+        widget.holderId,
       );
       final documentFuture = _isEdit
           ? _paymentService.getPaymentDocumentDetail(widget.documentId!)
@@ -367,7 +379,7 @@ class _GeneratePaymentDocumentDialogState
       if (_isEdit) {
         await _paymentService.updateDocumentPayment(
           widget.documentId!,
-          customerAccountId: widget.customerAccountId,
+          accountId: widget.accountId,
           paymentMethod: _selectedPaymentMethod!.value,
           paymentRef: paymentRef,
           currency: _document?.currency ?? 'BOB',
@@ -380,7 +392,7 @@ class _GeneratePaymentDocumentDialogState
         );
       } else {
         await _paymentService.registerDocumentPayment(
-          customerAccountId: widget.customerAccountId,
+          accountId: widget.accountId,
           paymentMethod: _selectedPaymentMethod!.value,
           paymentRef: paymentRef,
           currency: 'BOB',
@@ -744,9 +756,9 @@ class _GeneratePaymentDocumentDialogState
                           children: [
                             Icon(Icons.info_outline, color: cs.primary),
                             const SizedBox(width: 8),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Este cliente no tiene movimientos con deuda pendiente.',
+                                'Este ${widget.isSupplier ? 'proveedor' : 'cliente'} no tiene movimientos con deuda pendiente.',
                               ),
                             ),
                           ],

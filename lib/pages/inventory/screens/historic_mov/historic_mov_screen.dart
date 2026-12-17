@@ -1,9 +1,8 @@
-import 'package:cofigril_app/models/inventory/historic_movement_model.dart';
 import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_movement_detail_screen.dart';
+import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_widgets.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 class HistoricMovScreen extends StatefulWidget {
   final int movementId;
@@ -22,7 +21,7 @@ class HistoricMovScreen extends StatefulWidget {
 
 class _HistoricMovScreenState extends State<HistoricMovScreen> {
   final _movementService = MovementService();
-  List<HistoricMovementModel> _historics = [];
+  List<HistoricVersion> _versions = [];
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -42,7 +41,9 @@ class _HistoricMovScreenState extends State<HistoricMovScreen> {
       final historics = await _movementService.getHistoricMovements(
         widget.movementId,
       );
-      if (mounted) setState(() => _historics = historics);
+      if (mounted) {
+        setState(() => _versions = HistoricVersion.fromHistorics(historics));
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _errorMessage = 'Error al cargar históricos: $error');
@@ -52,22 +53,14 @@ class _HistoricMovScreenState extends State<HistoricMovScreen> {
     }
   }
 
-  String _formatDate(String? value) {
-    if (value == null || value.isEmpty) return '—';
-    final date = DateTime.tryParse(value);
-    if (date == null) return value;
-    return DateFormat('dd/MM/yyyy HH:mm').format(date.toLocal());
-  }
-
   String _displayValue(String? value) =>
       value == null || value.trim().isEmpty ? '—' : value;
 
-  Future<void> _showHistoricDetail(HistoricMovementModel historic) async {
+  Future<void> _showHistoricDetail(HistoricVersion version) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => HistoricMovementDetailScreen(
-          historicId: historic.historicId,
-          isActive: historic.isActive,
+          version: version,
           number: widget.number,
           voucherType: widget.voucherType,
         ),
@@ -116,12 +109,9 @@ class _HistoricMovScreenState extends State<HistoricMovScreen> {
                     ],
                   ),
                 )
-              : AsaTable<HistoricMovementModel>(
-                  data: _historics,
-                  idGetter: (historic) =>
-                      '${historic.historicId}|${historic.createdAt}|'
-                      '${historic.updatedAt}|${historic.deletedAt}|'
-                      '${historic.isActive}',
+              : AsaTable<HistoricVersion>(
+                  data: _versions,
+                  idGetter: (version) => version.number,
                   emptyWidget: const Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
@@ -133,61 +123,61 @@ class _HistoricMovScreenState extends State<HistoricMovScreen> {
                       key: 'createAt',
                       label: 'Fecha de creación',
                       align: TextAlign.center,
-                      valueGetter: (historic) =>
-                          _formatDate(historic.createdAt),
-                      sortValue: (historic) =>
-                          DateTime.tryParse(historic.createdAt) ??
+                      valueGetter: (version) =>
+                          formatHistoricDateTime(version.data.createdAt),
+                      sortValue: (version) =>
+                          DateTime.tryParse(version.data.createdAt) ??
                           DateTime.fromMillisecondsSinceEpoch(0),
                     ),
                     AsaTableColumn(
                       key: 'createdUser',
                       label: 'Creado por',
-                      valueGetter: (historic) => historic.createdUser,
-                      sortValue: (historic) => historic.createdUser,
+                      valueGetter: (version) => version.data.createdUser,
+                      sortValue: (version) => version.data.createdUser,
                     ),
                     AsaTableColumn(
                       key: 'updatedAt',
                       label: 'Fecha de actualización',
                       align: TextAlign.center,
-                      valueGetter: (historic) =>
-                          _formatDate(historic.updatedAt),
-                      sortValue: (historic) =>
-                          DateTime.tryParse(historic.updatedAt ?? '') ??
+                      valueGetter: (version) =>
+                          formatHistoricDateTime(version.data.updatedAt),
+                      sortValue: (version) =>
+                          DateTime.tryParse(version.data.updatedAt ?? '') ??
                           DateTime.fromMillisecondsSinceEpoch(0),
                     ),
                     AsaTableColumn(
                       key: 'updatedUser',
                       label: 'Actualizado por',
-                      valueGetter: (historic) =>
-                          _displayValue(historic.updatedUser),
-                      sortValue: (historic) => historic.updatedUser ?? '',
+                      valueGetter: (version) =>
+                          _displayValue(version.data.updatedUser),
+                      sortValue: (version) => version.data.updatedUser ?? '',
                     ),
                     AsaTableColumn(
                       key: 'deletedAt',
                       label: 'Fecha de eliminación',
                       align: TextAlign.center,
-                      valueGetter: (historic) =>
-                          _formatDate(historic.deletedAt),
-                      sortValue: (historic) =>
-                          DateTime.tryParse(historic.deletedAt ?? '') ??
+                      valueGetter: (version) =>
+                          formatHistoricDateTime(version.data.deletedAt),
+                      sortValue: (version) =>
+                          DateTime.tryParse(version.data.deletedAt ?? '') ??
                           DateTime.fromMillisecondsSinceEpoch(0),
                     ),
                     AsaTableColumn(
                       key: 'deletedUser',
                       label: 'Eliminado por',
-                      valueGetter: (historic) =>
-                          _displayValue(historic.deletedUser),
-                      sortValue: (historic) => historic.deletedUser ?? '',
+                      valueGetter: (version) =>
+                          _displayValue(version.data.deletedUser),
+                      sortValue: (version) => version.data.deletedUser ?? '',
                     ),
                     AsaTableColumn(
                       key: 'isActive',
                       label: 'Estado',
                       align: TextAlign.center,
-                      valueGetter: (historic) =>
-                          historic.isActive ? 'Activo' : 'Eliminado',
-                      sortValue: (historic) => historic.isActive.toString(),
-                      backgroundColorGetter: (historic) =>
-                          historic.isActive ? Colors.green : Colors.red,
+                      valueGetter: (version) =>
+                          version.data.isActive ? 'Activo' : 'Eliminado',
+                      sortValue: (version) => version.data.isActive.toString(),
+                      backgroundColorGetter: (version) =>
+                          version.data.isActive ? Colors.green : Colors.red,
                     ),
                   ],
                   actions: [

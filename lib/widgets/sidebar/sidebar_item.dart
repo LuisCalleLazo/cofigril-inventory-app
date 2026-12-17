@@ -35,6 +35,14 @@ class SidebarItem {
 
   bool get isGroup => hasChildren && route == null;
 
+  /// Si [location] es la ruta de este ítem o una subruta suya. Se compara por
+  /// segmentos: '/' solo coincide consigo misma y no con todas las demás.
+  bool matches(String? location) {
+    if (route == null || location == null) return false;
+    final path = Uri.parse(location).path;
+    return path == route || path.startsWith('$route/');
+  }
+
   /// Copia con modificaciones.
   SidebarItem copyWith({
     String? id,

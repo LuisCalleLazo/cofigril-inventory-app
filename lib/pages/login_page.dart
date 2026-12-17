@@ -1,3 +1,4 @@
+import 'package:cofigril_app/menu/sidebar_menu.dart';
 import 'package:cofigril_app/services/auth_service.dart';
 import 'package:cofigril_app/widgets/dialog/server_config_dialog.dart';
 import 'package:flutter/material.dart';
@@ -53,10 +54,12 @@ class _LoginPageState extends State<LoginPage>
       // La contraseña se envía tal cual (sin trim ni mayúsculas)
       password: _passwordCtrl.text,
     );
+    // Con la sesión ya guardada se sabe dónde se quedó este usuario
+    final destination = result.success ? await lastMenuRoute() : null;
     if (!mounted) return;
     setState(() => _loading = false);
-    if (result.success) {
-      context.go('/');
+    if (destination != null) {
+      context.go(destination);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

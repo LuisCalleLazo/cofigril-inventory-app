@@ -1,5 +1,18 @@
+import 'package:cofigril_app/services/local_storage_service.dart';
 import 'package:cofigril_app/widgets/sidebar/sidebar_item.dart';
 import 'package:flutter/material.dart';
+
+/// Si [route] es una de las secciones del menú.
+bool isMenuRoute(String route, [List<SidebarItem>? items]) =>
+    (items ?? sidebarMenu).any(
+      (item) => item.route == route || isMenuRoute(route, item.children),
+    );
+
+/// Sección donde se quedó el usuario, o el resumen si todavía no hay ninguna.
+Future<String> lastMenuRoute() async {
+  final route = await LocalStorageService.getLastRoute();
+  return route != null && isMenuRoute(route) ? route : '/';
+}
 
 final List<SidebarItem> sidebarMenu = [
   SidebarItem(

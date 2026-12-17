@@ -1,4 +1,5 @@
 import 'package:cofigril_app/models/dashboard_model.dart';
+import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -41,6 +42,48 @@ class ChartPalette {
   /// Gris neutro para "OTROS".
   static Color other(BuildContext context) =>
       _isDark(context) ? const Color(0xFF6B6B6B) : const Color(0xFFB4B4B4);
+}
+
+/// Barra horizontal de un producto, pintada con su color.
+class ProductBar extends StatelessWidget {
+  /// 0..1
+  final double ratio;
+
+  /// Color guardado en el producto; si no tiene, se usa [fallback].
+  final String? color;
+  final Color fallback;
+
+  const ProductBar({
+    super.key,
+    required this.ratio,
+    required this.color,
+    required this.fallback,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final productColor = colorFromHex(color);
+    return Container(
+      height: 8,
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: FractionallySizedBox(
+        widthFactor: ratio.clamp(0.0, 1.0),
+        child: Container(
+          decoration: BoxDecoration(
+            color: productColor ?? fallback,
+            borderRadius: BorderRadius.circular(4),
+            // Sin contorno, un blanco o un negro se perderían en el fondo
+            border: productColor == null ? null : Border.all(color: cs.outline),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Tarjeta contenedora con título y subtítulo.
@@ -362,9 +405,26 @@ class SharePieChart extends StatefulWidget {
 class _SharePieChartState extends State<SharePieChart> {
   int? _touched;
 
-  Color _color(int index, ShareModel item) => item.isOther
-      ? ChartPalette.other(context)
-      : ChartPalette.series(context, index);
+  Color _color(int index, ShareModel item) =>
+      colorFromHex(item.color) ??
+      (item.isOther
+          ? ChartPalette.other(context)
+          : ChartPalette.series(context, index));
+
+  /// Texto oscuro sobre colores de producto claros; blanco en el resto.
+  TextStyle _titleStyle(Color background, ShareModel item) {
+    final dark =
+        item.color != null &&
+        ThemeData.estimateBrightnessForColor(background) == Brightness.light;
+    return TextStyle(
+      color: dark ? Colors.black87 : Colors.white,
+      fontWeight: FontWeight.w700,
+      fontSize: 12,
+      shadows: dark
+          ? null
+          : const [Shadow(blurRadius: 2, color: Colors.black54)],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -373,6 +433,9 @@ class _SharePieChartState extends State<SharePieChart> {
     final data = widget.data;
 
     if (data.isEmpty) return _EmptyChart(widget.emptyMessage);
+
+    // Con colores de producto puede haber porciones del color del fondo
+    final hasProductColors = data.any((d) => d.color != null);
 
     final pie = SizedBox(
       height: 200,
@@ -398,17 +461,14 @@ class _SharePieChartState extends State<SharePieChart> {
                 value: data[i].amount,
                 color: _color(i, data[i]),
                 radius: _touched == i ? 96 : 88,
-                borderSide: BorderSide(color: cs.surface, width: 2),
+                borderSide: hasProductColors
+                    ? BorderSide(color: cs.outline)
+                    : BorderSide(color: cs.surface, width: 2),
                 // Porcentaje solo en porciones grandes (legible)
                 title: data[i].share >= 0.06
                     ? '${(data[i].share * 100).toStringAsFixed(0)}%'
                     : '',
-                titleStyle: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                  shadows: [Shadow(blurRadius: 2, color: Colors.black54)],
-                ),
+                titleStyle: _titleStyle(_color(i, data[i]), data[i]),
               ),
           ],
         ),
@@ -439,6 +499,9 @@ class _SharePieChartState extends State<SharePieChart> {
                     decoration: BoxDecoration(
                       color: _color(i, data[i]),
                       borderRadius: BorderRadius.circular(3),
+                      border: data[i].color == null
+                          ? null
+                          : Border.all(color: cs.outline),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -560,28 +623,10 @@ class TopProductsChart extends StatelessWidget {
                     children: [
                       const SizedBox(width: 26),
                       Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, c) => Stack(
-                            children: [
-                              Container(
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: cs.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                              Container(
-                                height: 8,
-                                width:
-                                    c.maxWidth *
-                                    (data[i].amount / max).clamp(0.0, 1.0),
-                                decoration: BoxDecoration(
-                                  color: barColor,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ],
-                          ),
+                        child: ProductBar(
+                          ratio: data[i].amount / max,
+                          color: data[i].color,
+                          fallback: barColor,
                         ),
                       ),
                       const SizedBox(width: 8),

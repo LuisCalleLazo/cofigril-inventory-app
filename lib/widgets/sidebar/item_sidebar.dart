@@ -48,25 +48,13 @@ class _ItemSidebarState extends State<ItemSidebar>
 
   bool get _isExpanded => widget.expandedIds.contains(widget.item.id);
 
-  bool get _isActive {
-    if (widget.activeRoute == null) return false;
-    if (widget.item.route != null &&
-        widget.activeRoute!.startsWith(widget.item.route!)) {
-      return true;
-    }
-    return false;
-  }
+  bool get _isActive => widget.item.matches(widget.activeRoute);
 
-  bool get _hasActiveChild {
-    if (widget.activeRoute == null) return false;
-    return _checkActiveChild(widget.item.children);
-  }
+  bool get _hasActiveChild => _checkActiveChild(widget.item.children);
 
   bool _checkActiveChild(List<SidebarItem> items) {
     for (final item in items) {
-      if (item.route != null && widget.activeRoute!.startsWith(item.route!)) {
-        return true;
-      }
+      if (item.matches(widget.activeRoute)) return true;
       if (_checkActiveChild(item.children)) return true;
     }
     return false;

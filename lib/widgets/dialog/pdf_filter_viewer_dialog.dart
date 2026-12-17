@@ -14,6 +14,10 @@ class PdfFilterViewerDialog extends StatefulWidget {
   final String visualizeButtonText;
   final double filterPanelWidth;
 
+  /// Si genera el PDF al abrirse. En false espera a que el usuario configure
+  /// los filtros y presione el botón.
+  final bool autoGenerate;
+
   const PdfFilterViewerDialog({
     super.key,
     this.title = 'Reporte PDF',
@@ -23,6 +27,7 @@ class PdfFilterViewerDialog extends StatefulWidget {
     this.initialBytes,
     this.visualizeButtonText = 'Visualizar',
     this.filterPanelWidth = 320,
+    this.autoGenerate = true,
   });
 
   /// Helper estático para mostrar el diálogo fácilmente.
@@ -35,6 +40,7 @@ class PdfFilterViewerDialog extends StatefulWidget {
     Uint8List? initialBytes,
     String visualizeButtonText = 'Visualizar',
     double filterPanelWidth = 320,
+    bool autoGenerate = true,
   }) {
     return showDialog(
       context: context,
@@ -47,6 +53,7 @@ class PdfFilterViewerDialog extends StatefulWidget {
         initialBytes: initialBytes,
         visualizeButtonText: visualizeButtonText,
         filterPanelWidth: filterPanelWidth,
+        autoGenerate: autoGenerate,
       ),
     );
   }
@@ -56,6 +63,9 @@ class PdfFilterViewerDialog extends StatefulWidget {
 }
 
 class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
+  /// Panel de filtros en pantallas angostas
+  final _filterTileController = ExpansibleController();
+
   Uint8List? _bytes;
   bool _isLoading = false;
   String? _errorMessage;
@@ -64,9 +74,15 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
   void initState() {
     super.initState();
     _bytes = widget.initialBytes;
-    if (_bytes == null) {
+    if (_bytes == null && widget.autoGenerate) {
       _generatePdf();
     }
+  }
+
+  @override
+  void dispose() {
+    _filterTileController.dispose();
+    super.dispose();
   }
 
   Future<void> _generatePdf() async {
@@ -102,9 +118,9 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo imprimir: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No se pudo imprimir: $e')));
       }
     }
   }
@@ -116,9 +132,9 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
       await Printing.sharePdf(bytes: cleanBytes, filename: widget.fileName);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al descargar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al descargar: $e')));
       }
     }
   }
@@ -210,6 +226,8 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
 
         // Acordeón de Filtros en la parte superior para móviles
         ExpansionTile(
+          controller: _filterTileController,
+          initiallyExpanded: !widget.autoGenerate,
           shape: const Border(),
           leading: Icon(Icons.filter_alt_outlined, color: cs.primary),
           title: Text(
@@ -224,7 +242,11 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              child: _buildVisualizeButton(cs),
+              child: _buildVisualizeButton(
+                cs,
+                // Cierra los filtros para dejarle el espacio al PDF
+                beforeGenerate: _filterTileController.collapse,
+              ),
             ),
           ],
         ),
@@ -273,8 +295,9 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
             message: 'Descargar',
             child: IconButton(
               icon: const Icon(Icons.download_outlined, size: 20),
-              onPressed:
-                  hasPdf && !_isLoading ? () => _download(context) : null,
+              onPressed: hasPdf && !_isLoading
+                  ? () => _download(context)
+                  : null,
             ),
           ),
           if (showCloseInHeader) ...[
@@ -317,16 +340,18 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
   Widget _buildFilterActions(ColorScheme cs, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: SizedBox(
-        width: double.infinity,
-        child: _buildVisualizeButton(cs),
-      ),
+      child: SizedBox(width: double.infinity, child: _buildVisualizeButton(cs)),
     );
   }
 
-  Widget _buildVisualizeButton(ColorScheme cs) {
+  Widget _buildVisualizeButton(ColorScheme cs, {VoidCallback? beforeGenerate}) {
     return FilledButton.icon(
-      onPressed: _isLoading ? null : _generatePdf,
+      onPressed: _isLoading
+          ? null
+          : () {
+              beforeGenerate?.call();
+              _generatePdf();
+            },
       style: FilledButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -395,7 +420,7 @@ class _PdfFilterViewerDialogState extends State<PdfFilterViewerDialog> {
 
     if (_bytes == null || _bytes!.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

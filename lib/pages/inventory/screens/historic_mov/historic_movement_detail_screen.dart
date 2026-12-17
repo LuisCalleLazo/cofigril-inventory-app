@@ -3,29 +3,31 @@ import 'package:cofigril_app/models/inventory/mov_mode.dart';
 import 'package:cofigril_app/models/inventory/movement_by_id_model.dart';
 import 'package:cofigril_app/models/inventory/voucher_type_model.dart';
 import 'package:cofigril_app/models/inventory/warehouse_locations_list_model.dart';
-import 'package:cofigril_app/pages/inventory/screens/generate_mov/generate_mov_widgets.dart';
+import 'package:cofigril_app/pages/inventory/screens/historic_mov/historic_widgets.dart';
 import 'package:cofigril_app/services/business/customer_service.dart';
 import 'package:cofigril_app/services/business/supplier_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/services/inventory/product_service.dart';
+import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/services/inventory/voucher_type_service.dart';
 import 'package:cofigril_app/services/inventory/warehouse_location_service.dart';
+import 'package:cofigril_app/tokens/app_spacing.dart';
+import 'package:cofigril_app/utils/currency_formatter.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+/// Ficha de solo lectura de una versión del movimiento.
 class HistoricMovementDetailScreen extends StatefulWidget {
-  final String historicId;
-  final bool isActive;
+  final HistoricVersion version;
   final int number;
   final String voucherType;
 
   const HistoricMovementDetailScreen({
     super.key,
-    required this.historicId,
-    required this.isActive,
+    required this.version,
     required this.number,
     required this.voucherType,
   });
@@ -43,12 +45,14 @@ class _HistoricMovementDetailScreenState
   final _productService = ProductService();
   final _customerService = CustomerService();
   final _supplierService = SupplierService();
+  final _unitMeasureService = UnitMeasureService();
 
   MovementByIdModel? _movement;
   VoucherTypeModel? _voucherTypeModel;
   WarehouseLocationsListModel? _warehouse;
   String? _personName;
   Map<int, String> _productNames = {};
+  Map<int, String> _unitNames = {};
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -66,8 +70,8 @@ class _HistoricMovementDetailScreenState
 
     try {
       final movement = await _movementService.getHistoricMovementById(
-        widget.historicId,
-        widget.isActive,
+        widget.version.data.historicId,
+        widget.version.data.isActive,
       );
       final voucherTypes = await _voucherTypeService.getAll();
       VoucherTypeModel? voucherType;
@@ -107,6 +111,8 @@ class _HistoricMovementDetailScreenState
         }
       }
 
+      final unitNames = await _loadUnitNames();
+
       if (!mounted) return;
       setState(() {
         _movement = movement;
@@ -114,6 +120,7 @@ class _HistoricMovementDetailScreenState
         _warehouse = warehouse;
         _personName = personName;
         _productNames = productNames;
+        _unitNames = unitNames;
       });
     } catch (error) {
       if (mounted) {
@@ -121,6 +128,16 @@ class _HistoricMovementDetailScreenState
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Las unidades son un dato accesorio: si fallan, la ficha se muestra igual.
+  Future<Map<int, String>> _loadUnitNames() async {
+    try {
+      final units = await _unitMeasureService.getListAbbreviation();
+      return {for (final unit in units) unit.id: unit.label};
+    } catch (_) {
+      return {};
     }
   }
 
@@ -169,7 +186,7 @@ class _HistoricMovementDetailScreenState
           .where((measure) => measure.isNotEmpty)
           .join(' / ');
     }
-    return detail.unitMeasureId > 0 ? 'Unidad ${detail.unitMeasureId}' : '—';
+    return _unitNames[detail.unitMeasureId] ?? '—';
   }
 
   double _detailTotal(MovementDetailByIdModel detail) =>
@@ -235,13 +252,17 @@ class _HistoricMovementDetailScreenState
     return MovMode.unknown;
   }
 
+  bool get _isIncome =>
+      _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.income;
+
+  bool _showPrice(List<MovementDetailByIdModel> details) =>
+      _movMode.hasCost || details.any((detail) => detail.amount != 0);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Histórico del movimiento Nro ${widget.number} - ${widget.voucherType}',
-        ),
+        title: Text('Versión ${widget.version.number}'),
         actions: [
           IconButton(
             onPressed: _isLoading ? null : _loadMovement,
@@ -253,345 +274,468 @@ class _HistoricMovementDetailScreenState
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-          ? _buildError()
+          ? HistoricMessage(
+              icon: Icons.error_outline,
+              message: _errorMessage!,
+              onRetry: _loadMovement,
+            )
           : _movement == null
-          ? const Center(child: Text('No se encontró el histórico.'))
+          ? const HistoricMessage(
+              icon: Icons.search_off,
+              message: 'No se encontró el histórico.',
+            )
           : _buildMovement(_movement!),
     );
   }
 
-  Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+  Widget _buildMovement(MovementByIdModel movement) {
+    const gap = SizedBox(height: AppSpacing.base);
+    final generated = movement.movementProduct;
+    return HistoricPage(
+      onRefresh: _loadMovement,
+      children: [
+        _buildHeader(movement),
+        gap,
+        HistoricCard(
+          title: 'Datos del movimiento',
+          icon: Icons.description_outlined,
+          child: HistoricInfoGrid(items: _movementInfo(movement)),
+        ),
+        if (generated != null) ...[
+          gap,
+          HistoricCard(
+            title: 'Producto generado',
+            icon: Icons.precision_manufacturing_outlined,
+            child: HistoricInfoGrid(
+              items: [
+                HistoricInfo(
+                  Icons.inventory_2_outlined,
+                  'Producto',
+                  generated.productName,
+                ),
+                HistoricInfo(Icons.tag, 'Partida', generated.lotNumber),
+                HistoricInfo(
+                  Icons.scale_outlined,
+                  'Cantidad',
+                  _formatNumber(generated.quantity),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _loadMovement,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
+          ),
+        ],
+        gap,
+        HistoricCard(
+          title: 'Ítems del movimiento',
+          icon: Icons.list_alt_outlined,
+          trailing: HistoricPill(label: '${movement.details.length}'),
+          child: movement.details.isEmpty
+              ? const Text('Este movimiento no tiene ítems.')
+              : LayoutBuilder(
+                  builder: (context, constraints) => constraints.maxWidth < 1000
+                      ? _buildItemCards(movement.details)
+                      : _buildItemsTable(movement.details),
+                ),
+        ),
+      ],
+    );
+  }
+
+  // ── Cabecera ──────────────────────────────────────────────────────────────
+
+  Widget _buildHeader(MovementByIdModel movement) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final version = widget.version;
+    final eventColor = version.event.color(context);
+    final code = _voucherTypeModel?.code;
+    final user = version.user.trim();
+    final reasonUpdate = movement.reasonUpdate?.trim() ?? '';
+    final showPrice = _showPrice(movement.details);
+
+    return HistoricCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${code == null ? '' : '$code · '}'
+            '${movement.voucherType.isEmpty ? widget.voucherType : movement.voucherType}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          Text(
+            'N° ${movement.number}',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              const HistoricPill(
+                icon: Icons.lock_outline,
+                label: 'Solo lectura',
+              ),
+              HistoricPill(
+                icon: version.event.icon,
+                label:
+                    '${version.event.verb} ${formatHistoricDateTime(version.date)}'
+                    '${user.isEmpty ? '' : ' · $user'}',
+                color: eventColor,
+              ),
+              if (_voucherTypeModel != null)
+                switch (_voucherTypeModel!.voucherCategory) {
+                  VoucherCategoryEnum.income => const HistoricPill(
+                    icon: Icons.south_west,
+                    label: 'Ingreso',
+                  ),
+                  VoucherCategoryEnum.egress => const HistoricPill(
+                    icon: Icons.north_east,
+                    label: 'Salida',
+                  ),
+                  VoucherCategoryEnum.transfer => const HistoricPill(
+                    icon: Icons.swap_horiz,
+                    label: 'Traspaso',
+                  ),
+                },
+            ],
+          ),
+          const SizedBox(height: AppSpacing.base),
+          HistoricGrid(
+            minItemWidth: 130,
+            maxColumns: 4,
+            children: [
+              _Metric(label: 'Ítems', value: '${movement.details.length}'),
+              _Metric(
+                label: 'Cantidad total',
+                value: _formatNumber(_totalQuantity),
+              ),
+              if (_movMode == MovMode.rawMaterialIn)
+                _Metric(
+                  label: 'Cantidad bruta',
+                  value: _formatNumber(_totalGrossQuantity),
+                ),
+              if (showPrice)
+                _Metric(
+                  label: 'Importe total',
+                  value: CurrencyFormatter.format(_totalAmount),
+                  highlight: true,
+                ),
+            ],
+          ),
+          if (reasonUpdate.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.base),
+            HistoricNote(
+              icon: Icons.format_quote,
+              label: 'Motivo de actualización',
+              text: reasonUpdate,
+              color: HistoricEvent.updated.color(context),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildMovement(MovementByIdModel movement) {
+  List<HistoricInfo> _movementInfo(MovementByIdModel movement) {
     final code = _voucherTypeModel?.code;
-    final personLabel =
-        _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.income
-        ? 'Proveedor'
-        : 'Cliente';
-    final personValue =
-        _personName ??
-        (movement.personId == null ? '—' : 'Persona ${movement.personId}');
-    final fieldWidth = (MediaQuery.sizeOf(context).width - 80)
-        .clamp(180.0, 360.0)
-        .toDouble();
+    final withDetails = _voucherTypeModel?.withDetails == true;
+    final isSaleOrPurchase = const ['TK', 'TC'].contains(code);
+    return [
+      HistoricInfo(
+        Icons.event_outlined,
+        'Fecha del documento',
+        _formatDate(movement.documentDate),
+      ),
+      HistoricInfo(
+        Icons.warehouse_outlined,
+        'Almacén',
+        _warehouse?.name ?? 'Almacén ${movement.warehouseLocationId}',
+      ),
+      if (withDetails) ...[
+        HistoricInfo(Icons.badge_outlined, 'Empleado', movement.employee),
+        if (_isIncome || code == 'TK')
+          HistoricInfo(
+            _isIncome ? Icons.local_shipping_outlined : Icons.person_outline,
+            _isIncome ? 'Proveedor' : 'Cliente',
+            _personName ??
+                (movement.personId == null
+                    ? ''
+                    : 'Persona ${movement.personId}'),
+          ),
+        HistoricInfo(Icons.receipt_outlined, switch (code) {
+          'TC' => 'Nro. Factura',
+          'TK' => 'Nro. Pedido',
+          _ => 'Nro. Referencia',
+        }, movement.refMovement ?? ''),
+        if (isSaleOrPurchase)
+          HistoricInfo(
+            Icons.payments_outlined,
+            'Forma de pago',
+            _paymentMethod(movement.paymentMethod),
+          ),
+        if (isSaleOrPurchase && movement.paymentMethod == 'CREDITO')
+          HistoricInfo(
+            Icons.schedule,
+            'Días crédito',
+            '${movement.creditDays}',
+          ),
+      ],
+      if (const ['TK', 'TA', 'TO'].contains(code))
+        HistoricInfo(Icons.folder_outlined, 'Telonario', movement.folder ?? ''),
+      HistoricInfo(
+        Icons.currency_exchange,
+        'T. Cambio',
+        _formatNumber(movement.exchangeRate),
+      ),
+      HistoricInfo(Icons.notes, 'Descripción', movement.reason),
+    ];
+  }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+  // ── Ítems ─────────────────────────────────────────────────────────────────
+
+  /// Columnas descriptivas según el tipo de movimiento. Las comparten la tabla
+  /// (pantallas anchas) y las tarjetas (teléfono).
+  List<
+    ({String key, String label, String Function(MovementDetailByIdModel) value})
+  >
+  get _attributes {
+    final mode = _movMode;
+    final category = _warehouse?.category;
+    String orDash(String? value) =>
+        value == null || value.trim().isEmpty ? '—' : value;
+    return [
+      if (mode.hasMachine)
+        (key: 'machine', label: 'Máquina', value: (d) => orDash(d.machine)),
+      if (category == ProductCategoryEnum.finishedProduct && _isIncome)
+        (
+          key: 'typeProcess',
+          label: 'Tipo proceso',
+          value: (d) => orDash(d.typeProcess),
+        ),
+      if (category == ProductCategoryEnum.waste)
+        (key: 'quality', label: 'Calidad', value: (d) => orDash(d.quality)),
+      if (mode.hasLot)
+        (key: 'lot', label: 'Lote', value: (d) => orDash(d.lotNumber)),
+      if (mode.hasPackage)
+        (
+          key: 'package',
+          label: category == ProductCategoryEnum.rawMaterial
+              ? 'Fardo'
+              : 'Partida',
+          value: (d) => orDash(d.packageNumber),
+        ),
+    ];
+  }
+
+  String get _priceLabel => _movMode.hasCost ? _movMode.costLabel : 'Precio';
+
+  Widget _buildItemCards(List<MovementDetailByIdModel> details) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final showPrice = _showPrice(details);
+    final showGross = _movMode == MovMode.rawMaterialIn;
+
+    Widget pair(String label, String value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionCard(
-          title: 'Cabecera del movimiento',
-          icon: Icons.receipt_long_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, detail) in details.indexed) ...[
+          if (index > 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.base),
+              child: Divider(),
+            ),
+          Text(
+            '${index + 1}. ${_productName(detail)}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          HistoricGrid(
+            minItemWidth: 120,
+            maxColumns: 4,
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  _readOnlyField('Número', '${movement.number}', fieldWidth),
-                  _readOnlyField(
-                    'Tipo de movimiento',
-                    '${code == null ? '' : '$code - '}${movement.voucherType.isEmpty ? widget.voucherType : movement.voucherType}',
-                    fieldWidth,
-                  ),
-                  _readOnlyField(
-                    'Almacén',
-                    _warehouse?.name ??
-                        'Almacén ${movement.warehouseLocationId}',
-                    fieldWidth,
-                  ),
-                  if (const ['TK', 'TA', 'TO'].contains(code))
-                    _readOnlyField(
-                      'Telonario',
-                      movement.folder?.isNotEmpty == true
-                          ? movement.folder!
-                          : '—',
-                      fieldWidth,
-                    ),
-                  _readOnlyField(
-                    'T. Cambio',
-                    _formatNumber(movement.exchangeRate),
-                    fieldWidth,
-                  ),
-                  _readOnlyField(
-                    'Fecha',
-                    _formatDate(movement.documentDate),
-                    fieldWidth,
-                  ),
-                ],
+              for (final attribute in _attributes)
+                pair(attribute.label, attribute.value(detail)),
+              pair(
+                'Cantidad',
+                '${_formatNumber(detail.quantity)} ${_unitMeasure(detail).replaceAll('—', '')}'
+                    .trim(),
               ),
-              if (_voucherTypeModel?.withDetails == true) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    _readOnlyField('Empleado', movement.employee, fieldWidth),
-                    if (_voucherTypeModel?.voucherCategory ==
-                            VoucherCategoryEnum.income ||
-                        code == 'TK')
-                      _readOnlyField(personLabel, personValue, fieldWidth),
-                    _readOnlyField(
-                      switch (code) {
-                        'TC' => 'Nro. Factura',
-                        'TK' => 'Nro. Pedido',
-                        _ => 'Nro. Referencia',
-                      },
-                      movement.refMovement ?? '—',
-                      fieldWidth,
-                    ),
-                    if (const ['TK', 'TC'].contains(code))
-                      _readOnlyField(
-                        'Forma de pago',
-                        _paymentMethod(movement.paymentMethod),
-                        fieldWidth,
-                      ),
-                    if (const ['TK', 'TC'].contains(code) &&
-                        movement.paymentMethod == 'CREDITO')
-                      _readOnlyField(
-                        'Días crédito',
-                        '${movement.creditDays}',
-                        fieldWidth,
-                      ),
-                  ],
+              if (showGross)
+                pair(
+                  'Cant. Bruta',
+                  detail.quantityGross == null
+                      ? '—'
+                      : _formatNumber(detail.quantityGross!),
                 ),
-              ],
-              const SizedBox(height: 12),
-              _readOnlyField('Descripción', movement.reason, fieldWidth),
-              if (movement.reasonUpdate?.isNotEmpty == true) ...[
-                const SizedBox(height: 12),
-                _readOnlyField(
-                  'Motivo de actualización',
-                  movement.reasonUpdate!,
-                  fieldWidth,
-                ),
-              ],
-              if (movement.movementProduct != null) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    _readOnlyField(
-                      'Producto generado',
-                      movement.movementProduct!.productName,
-                      fieldWidth,
-                    ),
-                    _readOnlyField(
-                      'Partida generada',
-                      movement.movementProduct!.lotNumber,
-                      fieldWidth,
-                    ),
-                    _readOnlyField(
-                      'Cantidad generada',
-                      _formatNumber(movement.movementProduct!.quantity),
-                      fieldWidth,
-                    ),
-                  ],
-                ),
+              if (showPrice) ...[
+                pair(_priceLabel, _formatNumber(detail.amount)),
+                pair('Total', CurrencyFormatter.format(_detailTotal(detail))),
               ],
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        SectionCard(
-          title: 'Ítems del movimiento',
-          icon: Icons.list_alt_outlined,
-          child: movement.details.isEmpty
-              ? const Text('Este movimiento no tiene ítems.')
-              : _buildItemsTable(movement.details),
-        ),
+        ],
       ],
     );
   }
 
   Widget _buildItemsTable(List<MovementDetailByIdModel> details) {
-    final mode = _movMode;
-    final showTypeProcess =
-        _warehouse?.category == ProductCategoryEnum.finishedProduct &&
-        _voucherTypeModel?.voucherCategory == VoucherCategoryEnum.income;
-    final showQuality = _warehouse?.category == ProductCategoryEnum.waste;
-    final packageLabel = mode == MovMode.rawMaterialIn
-        ? 'Fardo'
-        : mode.packageLabelIsPartida
-        ? 'Partida'
-        : 'Bulto / Partida';
-    final showPrice =
-        mode.hasCost || details.any((detail) => detail.amount != 0);
-    final priceLabel = mode.hasCost ? mode.costLabel : 'Precio';
+    final showPrice = _showPrice(details);
     final rows = [
       for (var index = 0; index < details.length; index++)
         _HistoricItemRow(index: index, detail: details[index]),
-      _HistoricItemRow(index: details.length, isTotal: true),
+      _HistoricItemRow(index: details.length),
     ];
     TextStyle? totalStyle(_HistoricItemRow row) =>
         row.isTotal ? const TextStyle(fontWeight: FontWeight.w700) : null;
 
+    AsaTableColumn<_HistoricItemRow> column(
+      String key,
+      String label,
+      String Function(MovementDetailByIdModel) value, {
+      String total = '',
+      bool numeric = false,
+      double? width,
+    }) => AsaTableColumn(
+      width: width,
+      key: key,
+      label: label,
+      align: numeric ? TextAlign.right : TextAlign.left,
+      numeric: numeric,
+      valueGetter: (row) => row.isTotal ? total : value(row.detail!),
+      textStyleBuilder: totalStyle,
+    );
+
     return AsaTable<_HistoricItemRow>(
       data: rows,
       idGetter: (row) => row.index,
-      maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-      emptyWidget: const Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Este movimiento no tiene ítems.'),
-      ),
+      // La página ya tiene scroll: la tabla se muestra completa
+      maxHeight: double.infinity,
       columns: [
-        AsaTableColumn(
-          key: 'product',
-          label: 'Producto / Repuesto',
-          valueGetter: (row) =>
-              row.isTotal ? 'Totales:' : _productName(row.detail!),
-          textStyleBuilder: totalStyle,
+        column(
+          'product',
+          'Producto / Repuesto',
+          _productName,
+          total: 'Totales',
+          width: 260,
         ),
-        if (mode.hasMachine)
-          AsaTableColumn(
-            key: 'machine',
-            label: 'Máquina',
-            valueGetter: (row) => row.isTotal ? '' : row.detail!.machine ?? '—',
-            textStyleBuilder: totalStyle,
-          ),
-        if (showTypeProcess)
-          AsaTableColumn(
-            key: 'typeProcess',
-            label: 'Tipo proceso',
-            valueGetter: (row) =>
-                row.isTotal ? '' : row.detail!.typeProcess ?? '—',
-            textStyleBuilder: totalStyle,
-          ),
-        if (showQuality)
-          AsaTableColumn(
-            key: 'quality',
-            label: 'Calidad',
-            valueGetter: (row) => row.isTotal ? '' : row.detail!.quality ?? '—',
-            textStyleBuilder: totalStyle,
-          ),
-        if (mode.hasLot)
-          AsaTableColumn(
-            key: 'lot',
-            label: 'Lote',
-            valueGetter: (row) => row.isTotal
-                ? ''
-                : row.detail!.lotNumber.isEmpty
-                ? '—'
-                : row.detail!.lotNumber,
-            textStyleBuilder: totalStyle,
-          ),
-        if (mode.hasPackage)
-          AsaTableColumn(
-            key: 'package',
-            label: packageLabel,
-            valueGetter: (row) => row.isTotal
-                ? ''
-                : row.detail!.packageNumber.isEmpty
-                ? '—'
-                : row.detail!.packageNumber,
-            textStyleBuilder: totalStyle,
-          ),
-        AsaTableColumn(
-          key: 'quantity',
-          label: 'Cantidad',
-          align: TextAlign.right,
+        for (final attribute in _attributes)
+          column(attribute.key, attribute.label, attribute.value),
+        column(
+          'quantity',
+          'Cantidad',
+          (d) => _formatNumber(d.quantity),
+          total: _formatNumber(_totalQuantity),
           numeric: true,
-          valueGetter: (row) => row.isTotal
-              ? _formatNumber(_totalQuantity)
-              : _formatNumber(row.detail!.quantity),
-          textStyleBuilder: totalStyle,
         ),
-        if (mode == MovMode.rawMaterialIn)
-          AsaTableColumn(
-            key: 'quantityGross',
-            label: 'Cant. Bruta',
-            align: TextAlign.right,
+        if (_movMode == MovMode.rawMaterialIn)
+          column(
+            'quantityGross',
+            'Cant. Bruta',
+            (d) =>
+                d.quantityGross == null ? '—' : _formatNumber(d.quantityGross!),
+            total: _formatNumber(_totalGrossQuantity),
             numeric: true,
-            valueGetter: (row) => row.isTotal
-                ? _formatNumber(_totalGrossQuantity)
-                : row.detail!.quantityGross == null
-                ? '—'
-                : _formatNumber(row.detail!.quantityGross!),
-            textStyleBuilder: totalStyle,
           ),
-        AsaTableColumn(
-          key: 'unitMeasure',
-          label: 'U.M.',
-          valueGetter: (row) => row.isTotal ? '' : _unitMeasure(row.detail!),
-          textStyleBuilder: totalStyle,
-        ),
-        if (showPrice)
-          AsaTableColumn(
-            key: 'amount',
-            label: priceLabel,
-            align: TextAlign.right,
+        column('unitMeasure', 'U.M.', _unitMeasure),
+        if (showPrice) ...[
+          column(
+            'amount',
+            _priceLabel,
+            (d) => _formatNumber(d.amount),
             numeric: true,
-            valueGetter: (row) =>
-                row.isTotal ? '' : _formatNumber(row.detail!.amount),
-            textStyleBuilder: totalStyle,
           ),
-        if (showPrice)
-          AsaTableColumn(
-            key: 'total',
-            label: 'Total',
-            align: TextAlign.right,
+          column(
+            'total',
+            'Total (Bs.)',
+            (d) => _formatNumber(_detailTotal(d)),
+            total: _formatNumber(_totalAmount),
             numeric: true,
-            valueGetter: (row) => row.isTotal
-                ? _formatNumber(_totalAmount)
-                : _formatNumber(_detailTotal(row.detail!)),
-            textStyleBuilder: totalStyle,
           ),
+        ],
       ],
-    );
-  }
-
-  Widget _readOnlyField(String label, String value, double width) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: width,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          filled: true,
-          fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
-        ),
-        child: SelectableText(value.isEmpty ? '—' : value),
-      ),
     );
   }
 }
 
+/// Fila de la tabla de ítems; sin [detail] es la fila de totales.
 class _HistoricItemRow {
   final int index;
   final MovementDetailByIdModel? detail;
-  final bool isTotal;
 
-  const _HistoricItemRow({
-    required this.index,
-    this.detail,
-    this.isTotal = false,
+  const _HistoricItemRow({required this.index, this.detail});
+
+  bool get isTotal => detail == null;
+}
+
+class _Metric extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool highlight;
+
+  const _Metric({
+    required this.label,
+    required this.value,
+    this.highlight = false,
   });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final foreground = highlight ? cs.onPrimaryContainer : cs.onSurface;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: highlight ? cs.primaryContainer : cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(color: foreground),
+          ),
+          // Alto fijo: un importe largo se encoge sin achicar el recuadro
+          SizedBox(
+            height: 32,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

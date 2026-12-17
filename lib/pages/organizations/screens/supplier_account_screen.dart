@@ -1,13 +1,19 @@
+import 'package:cofigril_app/models/business/payment_document_list_model.dart';
 import 'package:cofigril_app/models/business/supplier_account_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
+import 'package:cofigril_app/pages/organizations/dialogs/generate_payment_document_dialog.dart';
 import 'package:cofigril_app/services/business/supplier_account_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/business/account_filters_bar.dart';
 import 'package:cofigril_app/widgets/business/account_summary_card.dart';
 import 'package:cofigril_app/widgets/business/account_transactions_table.dart';
+import 'package:cofigril_app/widgets/business/payment_documents_table.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/dialog/pdf_viewer_dialog.dart';
 import 'package:flutter/material.dart';
+
+enum _AccountView { transactions, documents }
 
 class SupplierAccountScreen extends StatefulWidget {
   final int supplierId;
@@ -29,6 +35,9 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
 
   SupplierAccountModel? _account;
   List<TransactionModel> _transactions = [];
+  List<PaymentDocumentModel> _documents = [];
+  bool _isLoadingList = false;
+  _AccountView _view = _AccountView.transactions;
   bool _isLoading = true;
   String? _errorMessage;
   AccountFilters _filters = const AccountFilters();
@@ -46,19 +55,10 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
     });
     try {
       final account = await _service.getAll(widget.supplierId);
-      final transactions = await _service.getTransactions(
-        account.id,
-        search: _filters.searchText,
-        type: _filters.transactionType?.value,
-        startDate: _filters.dateRange?.start,
-        endDate: _filters.dateRange?.end,
-      );
       if (mounted) {
-        setState(() {
-          _account = account;
-          _transactions = transactions;
-        });
+        setState(() => _account = account);
       }
+      await _loadList();
     } catch (e) {
       if (mounted) {
         setState(
@@ -70,36 +70,93 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
     }
   }
 
-  Future<void> _loadTransactions() async {
+  Future<void> _loadList() async {
     if (_account == null) return;
+    setState(() => _isLoadingList = true);
     try {
-      final transactions = await _service.getTransactions(
-        _account!.id,
-        search: _filters.searchText,
-        type: _filters.transactionType?.value,
-        startDate: _filters.dateRange?.start,
-        endDate: _filters.dateRange?.end,
-      );
-      if (mounted) {
-        setState(() {
-          _transactions = transactions;
-        });
+      switch (_view) {
+        case _AccountView.transactions:
+          final transactions = await _service.getTransactions(
+            _account!.id,
+            search: _filters.searchText,
+            type: _filters.transactionType?.value,
+            startDate: _filters.dateRange?.start,
+            endDate: _filters.dateRange?.end,
+          );
+          if (mounted) setState(() => _transactions = transactions);
+          break;
+        case _AccountView.documents:
+          final documents = await _service.getPaymentDocuments(
+            _account!.id,
+            search: _filters.searchText,
+            startDate: _filters.dateRange?.start,
+            endDate: _filters.dateRange?.end,
+          );
+          if (mounted) setState(() => _documents = documents);
+          break;
       }
     } catch (e) {
-      debugPrint('Error cargando transacciones: $e');
+      debugPrint('Error cargando lista: $e');
+    } finally {
+      if (mounted) setState(() => _isLoadingList = false);
     }
   }
 
-  List<TransactionModel> get _allTransactions {
-    final list = List<TransactionModel>.from(_transactions);
-    list.sort((a, b) => b.transactionDate.compareTo(a.transactionDate));
-    return list;
+  void _changeView(_AccountView view) {
+    if (view == _view) return;
+    setState(() => _view = view);
+    _loadList();
   }
 
+  /// Transacción de pago: muestra el documento de pago (con el detalle de
+  /// cuánto se aplicó a cada movimiento).
   Future<void> _viewDocument(TransactionModel transaction) async {
-    // TODO: abrir diálogo de edición del movimiento y refrescar con
-    // _loadAccount() al guardar.
+    final documentId = transaction.documentId;
+    if (documentId == null) return;
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _service.getPaymentDocumentPdf(documentId),
+      title: 'Documento de pago',
+      fileName: 'documento_pago_$documentId.pdf',
+    );
   }
+
+  Future<void> _viewPaymentDocument(PaymentDocumentModel document) async {
+    await PdfViewerDialog.show(
+      context,
+      loadPdf: () => _service.getPaymentDocumentPdf(document.id),
+      title: 'Documento de pago N° ${document.number}',
+      fileName: 'documento_pago_${document.number}.pdf',
+    );
+  }
+
+  /// Abre el diálogo en modo edición. Al guardar se recarga la cuenta para
+  /// reflejar el nuevo saldo y las transacciones recalculadas.
+  Future<void> _editPaymentDocument(PaymentDocumentModel document) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => GeneratePaymentDocumentDialog(
+        holderId: widget.supplierId,
+        accountId: _account!.id,
+        isSupplier: true,
+        documentId: document.id,
+      ),
+    );
+    if (saved == true) await _loadAccount();
+  }
+
+  Future<void> _deletePaymentDocument(PaymentDocumentModel document) async {
+    final deleted = await CofiDialog.confirmAsync(
+      context,
+      title: 'Eliminar documento',
+      subtitle: 'Se eliminará el documento N° ${document.number}.',
+      confirmText: 'Eliminar',
+      onConfirm: () => _service.delete(document.id),
+    );
+
+    if (deleted) await _loadAccount();
+  }
+
   Future<void> _viewMovement(TransactionModel transaction) async {
     await PdfViewerDialog.show(
       context,
@@ -161,11 +218,34 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
                     status: account.status,
                   ),
                   const SizedBox(height: 20),
-                  Text(
-                    'Historial de Movimientos',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _view == _AccountView.transactions
+                            ? 'Historial de Movimientos'
+                            : 'Documentos de Pago',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      SegmentedButton<_AccountView>(
+                        segments: const [
+                          ButtonSegment(
+                            value: _AccountView.transactions,
+                            label: Text('Transacciones'),
+                            icon: Icon(Icons.receipt_long_outlined),
+                          ),
+                          ButtonSegment(
+                            value: _AccountView.documents,
+                            label: Text('Documentos'),
+                            icon: Icon(Icons.description_outlined),
+                          ),
+                        ],
+                        selected: {_view},
+                        onSelectionChanged: (selection) =>
+                            _changeView(selection.first),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -173,36 +253,50 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
                     children: [
                       AccountFiltersBar(
                         initialFilters: _filters,
+                        showTypeFilter: _view == _AccountView.transactions,
                         onChanged: (filters) {
                           setState(() => _filters = filters);
-                          _loadTransactions();
+                          _loadList();
                         },
                       ),
-                      Row(
-                        children: [
-                          CofiActionButton(
-                            text: 'Agregar pago',
-                            icon: Icons.add_circle_outline,
-                            onPressed: () {},
-                          ),
-                          SizedBox(width: 15),
-                          CofiActionButton(
-                            text: 'Generar Documento',
-                            icon: Icons.receipt_long_rounded,
-                            onPressed: () {},
-                          ),
-                        ],
-                      ),
+                      if (_view == _AccountView.transactions)
+                        CofiActionButton(
+                          text: 'Generar Documento',
+                          icon: Icons.receipt_long_rounded,
+                          onPressed: () async {
+                            final saved = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => GeneratePaymentDocumentDialog(
+                                holderId: widget.supplierId,
+                                accountId: _account!.id,
+                                isSupplier: true,
+                              ),
+                            );
+                            if (saved == true) await _loadAccount();
+                          },
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 300),
-                    child: AccountTransactionsTable(
-                      transactions: _allTransactions,
-                      onViewDocument: _viewDocument,
-                      onViewMovement: _viewMovement,
-                    ),
+                    child: _isLoadingList
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 40),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : _view == _AccountView.transactions
+                        ? AccountTransactionsTable(
+                            transactions: _transactions,
+                            onViewDocument: _viewDocument,
+                            onViewMovement: _viewMovement,
+                          )
+                        : PaymentDocumentsTable(
+                            documents: _documents,
+                            onViewDocument: _viewPaymentDocument,
+                            onEditDocument: _editPaymentDocument,
+                            onDeleteDocument: _deletePaymentDocument,
+                          ),
                   ),
                   const SizedBox(height: 80), // espacio para el FAB
                 ],

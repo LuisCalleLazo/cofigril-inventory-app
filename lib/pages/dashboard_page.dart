@@ -1,6 +1,7 @@
 import 'package:cofigril_app/models/dashboard_model.dart';
 import 'package:cofigril_app/services/dashboard_service.dart';
 import 'package:cofigril_app/widgets/dashboard/dashboard_charts.dart';
+import 'package:cofigril_app/widgets/dialog/pdf_filter_viewer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -55,15 +56,75 @@ class _DashboardPageState extends State<DashboardPage> {
     _loadDashboard();
   }
 
-  Future<void> _pickCustomRange() async {
+  static Future<DateTimeRange?> _askRange(
+    BuildContext context,
+    DateTimeRange initial,
+  ) {
     final now = DateTime.now();
-    final picked = await showDateRangePicker(
+    return showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year - 10),
       lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: _range,
+      initialDateRange: initial,
     );
-    if (picked == null) return;
+  }
+
+  /// Reporte PDF: parte de los filtros de la pantalla, que se pueden cambiar
+  /// en el diálogo antes de generarlo.
+  void _showPdf() {
+    var preset = _preset;
+    var range = _range;
+    var showPurchases = _showPurchases;
+
+    PdfFilterViewerDialog.show(
+      context,
+      title: 'Resumen general',
+      fileName: 'resumen.pdf',
+      autoGenerate: false,
+      filterChild: StatefulBuilder(
+        builder: (context, setFilterState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Periodo', style: Theme.of(context).textTheme.labelMedium),
+            const SizedBox(height: 8),
+            _DateFilterBar(
+              preset: preset,
+              range: range,
+              onPreset: (value) => setFilterState(() {
+                preset = value;
+                range = _rangeFor(value);
+              }),
+              onCustom: () async {
+                final picked = await _askRange(context, range);
+                if (picked == null || !context.mounted) return;
+                setFilterState(() {
+                  preset = _RangePreset.custom;
+                  range = picked;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mostrar ingresos'),
+              subtitle: const Text('Compras en el gráfico por periodo'),
+              value: showPurchases,
+              onChanged: (value) => setFilterState(() => showPurchases = value),
+            ),
+          ],
+        ),
+      ),
+      onGeneratePdf: () => _dashboardService.getPdf(
+        startDate: range.start,
+        endDate: range.end,
+        showPurchases: showPurchases,
+      ),
+    );
+  }
+
+  Future<void> _pickCustomRange() async {
+    final picked = await _askRange(context, _range);
+    if (picked == null || !mounted) return;
     setState(() {
       _preset = _RangePreset.custom;
       _range = picked;
@@ -189,6 +250,11 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Generar PDF',
+                  onPressed: _showPdf,
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
                 ),
                 IconButton(
                   tooltip: 'Actualizar',
@@ -556,6 +622,10 @@ class _StockAlertCard extends StatelessWidget {
               'Stock de producto terminado',
               style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
+            Text(
+              'Los 10 productos con más stock',
+              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 16),
             if (products.isEmpty)
               Padding(
@@ -598,14 +668,10 @@ class _StockAlertCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: ratio,
-                          minHeight: 6,
-                          backgroundColor: cs.surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation(cs.primary),
-                        ),
+                      ProductBar(
+                        ratio: ratio,
+                        color: p.color,
+                        fallback: cs.primary,
                       ),
                     ],
                   ),
