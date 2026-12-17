@@ -37,6 +37,36 @@ class _FakeApi implements HttpClientAdapter {
     if (path == 'supplier-account/7') {
       return {'id': 70, 'currentBalance': 1100, 'status': 1, 'supplierId': 7};
     }
+    if (path == 'supplier-account/transactions/70') {
+      // 23 transacciones; sin página se devuelve la última, como en la API
+      const total = 23;
+      final size = o.queryParameters['pageSize'] as int;
+      final pages = (total / size).ceil();
+      final page = o.queryParameters['page'] as int? ?? pages;
+      return {
+        'items': [
+          for (
+            var i = (page - 1) * size + 1;
+            i <= total && i <= page * size;
+            i++
+          )
+            {
+              'id': i,
+              'transactionDate': '2026-01-${'$i'.padLeft(2, '0')}T00:00:00Z',
+              'transactionType': 3,
+              'description': 'COMPRA $i',
+              'assetAmount': 10,
+              'balanceAfter': 10 * i,
+            },
+        ],
+        'page': page,
+        'pageSize': size,
+        'totalRecords': total,
+        'totalPages': pages,
+        'hasPreviousPage': page > 1,
+        'hasNextPage': page < pages,
+      };
+    }
     if (path == 'supplier-account/payment-document/70') return [_document];
     if (path == 'supplier-account/payment-document/detail/5') return _document;
     if (path == 'movement/with-debt/supplier/list/7') {
@@ -122,6 +152,31 @@ void main() {
       api.requests.map((r) => r.path),
       contains('movement/with-debt/supplier/list/7'),
     );
+  });
+
+  testWidgets('las transacciones abren en la última página', (tester) async {
+    await openScreen(tester);
+    expect(find.text('Página 3 de 3 · 23 registros'), findsOneWidget);
+    expect(find.text('COMPRA 23'), findsOneWidget);
+    // De la más antigua a la más reciente
+    expect(
+      tester.getTopLeft(find.text('COMPRA 21')).dy,
+      lessThan(tester.getTopLeft(find.text('COMPRA 23')).dy),
+    );
+
+    await tester.ensureVisible(find.byIcon(Icons.chevron_left));
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await settle(tester);
+    expect(find.text('Página 2 de 3 · 23 registros'), findsOneWidget);
+    expect(find.text('COMPRA 11'), findsOneWidget);
+
+    // Al cambiar el tamaño vuelve a la última página
+    await tester.ensureVisible(find.byType(DropdownButton<int>).last);
+    await tester.tap(find.byType(DropdownButton<int>).last);
+    await settle(tester);
+    await tester.tap(find.text('25').last);
+    await settle(tester);
+    expect(find.text('Página 1 de 1 · 23 registros'), findsOneWidget);
   });
 
   testWidgets('editar un pago lo guarda en la cuenta del proveedor', (

@@ -1,15 +1,21 @@
 import 'package:cofigril_app/models/business/transaction.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
+import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/utils/currency_formatter.dart';
 import 'package:cofigril_app/utils/transaction_type_extension.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
 /// Tabla de movimientos de una cuenta (cliente o proveedor), construida
-/// sobre el `AsaTable<T>` existente en el proyecto. Reutilizable en ambas
-/// pantallas ya que `TransactionModel` es común a ambos tipos de cuenta.
+/// sobre el `AsaPaginatedTable<T>` existente en el proyecto. Reutilizable en
+/// ambas pantallas ya que `TransactionModel` es común a ambos tipos de cuenta.
+///
+/// Las columnas no se ordenan: el saldo es acumulado y solo se entiende por
+/// fecha, que es el orden en que las devuelve la API.
 class AccountTransactionsTable extends StatelessWidget {
-  final List<TransactionModel> transactions;
+  final PagedResult<TransactionModel>? page;
+  final ValueChanged<int> onPageChanged;
+  final ValueChanged<int> onPageSizeChanged;
 
   /// Callback para ver el documento origen (venta, compra, recibo, etc.)
   /// cuando `documentId` no es nulo.
@@ -18,19 +24,31 @@ class AccountTransactionsTable extends StatelessWidget {
 
   const AccountTransactionsTable({
     super.key,
-    required this.transactions,
+    required this.page,
+    required this.onPageChanged,
+    required this.onPageSizeChanged,
     this.onViewDocument,
     this.onViewMovement,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (transactions.isEmpty) {
+    final page = this.page;
+    if (page == null || page.items.isEmpty) {
       return const _EmptyTransactionsState();
     }
 
-    return AsaTable<TransactionModel>(
-      data: transactions,
+    return AsaPaginatedTable<TransactionModel>(
+      data: page.items,
+      rowsPerPageOptions: const [10, 25, 50, 100],
+      currentPage: page.page,
+      pageSize: page.pageSize,
+      totalRecords: page.totalRecords,
+      totalPages: page.totalPages,
+      hasPreviousPage: page.hasPreviousPage,
+      hasNextPage: page.hasNextPage,
+      onPageChanged: onPageChanged,
+      onPageSizeChanged: onPageSizeChanged,
       idGetter: (t) => t.id,
       striped: true,
       columns: [
@@ -39,7 +57,6 @@ class AccountTransactionsTable extends StatelessWidget {
           label: 'Fecha',
           align: TextAlign.center,
           valueGetter: (t) => _formatDate(t.transactionDate),
-          sortValue: (t) => t.transactionDate,
         ),
         AsaTableColumn(
           key: 'transactionType',
@@ -47,7 +64,6 @@ class AccountTransactionsTable extends StatelessWidget {
           align: TextAlign.center,
           cellBuilder: (context, t) =>
               _TransactionTypeChip(type: t.transactionType),
-          sortValue: (t) => t.transactionType.label,
           valueGetter: (t) => t.transactionType.label,
         ),
         AsaTableColumn(
@@ -63,7 +79,6 @@ class AccountTransactionsTable extends StatelessWidget {
           valueGetter: (t) => t.debitAmount == 0
               ? '-'
               : CurrencyFormatter.format(t.debitAmount),
-          sortValue: (t) => t.debitAmount,
         ),
         AsaTableColumn(
           key: 'assetAmount',
@@ -72,7 +87,6 @@ class AccountTransactionsTable extends StatelessWidget {
           valueGetter: (t) => t.assetAmount == 0
               ? '-'
               : CurrencyFormatter.format(t.assetAmount),
-          sortValue: (t) => t.assetAmount,
         ),
         AsaTableColumn(
           key: 'balanceAfter',
@@ -80,7 +94,6 @@ class AccountTransactionsTable extends StatelessWidget {
           align: TextAlign.center,
           textStyle: const TextStyle(fontWeight: FontWeight.bold),
           valueGetter: (t) => CurrencyFormatter.format(t.balanceAfter),
-          sortValue: (t) => t.balanceAfter,
         ),
       ],
       actions: [

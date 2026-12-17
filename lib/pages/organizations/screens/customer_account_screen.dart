@@ -1,6 +1,7 @@
 import 'package:cofigril_app/models/business/customer_account_model.dart';
 import 'package:cofigril_app/models/business/payment_document_list_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
+import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/generate_payment_document_dialog.dart';
 import 'package:cofigril_app/services/business/customer_account_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
@@ -36,7 +37,8 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   final _movementService = MovementService();
 
   CustomerAccountModel? _account;
-  List<TransactionModel> _transactions = [];
+  PagedResult<TransactionModel>? _transactions;
+  int _pageSize = 10;
   List<PaymentDocumentModel> _documents = [];
   bool _isLoading = true;
   bool _isLoadingList = false;
@@ -72,7 +74,8 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     }
   }
 
-  Future<void> _loadList() async {
+  /// Sin [page] se muestra la última página: las transacciones más recientes.
+  Future<void> _loadList({int? page}) async {
     if (_account == null) return;
     setState(() => _isLoadingList = true);
     try {
@@ -84,6 +87,8 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
             type: _filters.transactionType?.value,
             startDate: _filters.dateRange?.start,
             endDate: _filters.dateRange?.end,
+            page: page,
+            pageSize: _pageSize,
           );
           if (mounted) setState(() => _transactions = transactions);
           break;
@@ -409,7 +414,12 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           )
                         : _view == _AccountView.transactions
                         ? AccountTransactionsTable(
-                            transactions: _transactions,
+                            page: _transactions,
+                            onPageChanged: (page) => _loadList(page: page),
+                            onPageSizeChanged: (size) {
+                              setState(() => _pageSize = size);
+                              _loadList();
+                            },
                             onViewDocument: _viewDocument,
                             onViewMovement: _viewMovement,
                           )

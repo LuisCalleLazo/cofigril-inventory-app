@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cofigril_app/models/business/customer_account_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
+import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/services/base_service.dart';
 import 'package:cofigril_app/services/business/payment_document_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
@@ -26,14 +27,18 @@ class CustomerAccountService extends PaymentDocumentService {
     );
   }
 
-  Future<List<TransactionModel>> getTransactions(
+  /// Transacciones de la más antigua a la más reciente. Sin [page], la API
+  /// devuelve la última página.
+  Future<PagedResult<TransactionModel>> getTransactions(
     int customerAccountId, {
     String? search,
     int? type,
     DateTime? startDate,
     DateTime? endDate,
+    int? page,
+    int pageSize = 10,
   }) {
-    return _baseService.get<List<TransactionModel>>(
+    return _baseService.get<PagedResult<TransactionModel>>(
       endpoint: 'customer-account/transactions/$customerAccountId',
       queryParams: {
         if (search != null && search.isNotEmpty) 'search': search,
@@ -43,12 +48,13 @@ class CustomerAccountService extends PaymentDocumentService {
         if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
 
         if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+        'page': ?page,
+        'pageSize': pageSize,
       },
-      fromJson: (json) {
-        return (json as List)
-            .map((e) => TransactionModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-      },
+      fromJson: (json) => PagedResult.fromJson(
+        json as Map<String, dynamic>,
+        TransactionModel.fromJson,
+      ),
     );
   }
 
