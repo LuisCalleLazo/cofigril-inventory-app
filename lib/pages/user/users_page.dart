@@ -8,6 +8,9 @@ import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+final _dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
 class UsersPage extends StatefulWidget {
   static String name = 'users_page';
@@ -79,6 +82,12 @@ class _UsersPageState extends State<UsersPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              IconButton(
+                tooltip: 'Actualizar estado de sesiones',
+                onPressed: _loadUsers,
+                icon: const Icon(Icons.refresh),
+              ),
+              const SizedBox(width: 8),
               CofiActionButton(
                 text: 'Agregar usuario',
                 icon: Icons.add,
@@ -116,15 +125,25 @@ class _UsersPageState extends State<UsersPage> {
                       : u.roles.map((r) => r.name).join(', '),
                   sortValue: (u) => u.roles.length,
                 ),
-                // AsaTableColumn(
-                //   key: 'online',
-                //   label: 'Estado',
-                //   align: TextAlign.center,
-                //   valueGetter: (u) => u.online ? 'Conectado' : 'Desconectado',
-                //   backgroundColorGetter: (u) =>
-                //       u.online ? Colors.green.shade100 : Colors.grey.shade200,
-                //   sortValue: (u) => u.online.toString(),
-                // ),
+                AsaTableColumn(
+                  key: 'online',
+                  label: 'Sesión',
+                  align: TextAlign.center,
+                  valueGetter: (u) => u.online ? 'ACTIVA' : 'INACTIVA',
+                  sortValue: (u) => u.online ? 1 : 0,
+                  cellBuilder: (context, u) => _SessionChip(user: u),
+                ),
+                AsaTableColumn(
+                  key: 'lastConnection',
+                  label: 'Última conexión',
+                  align: TextAlign.center,
+                  valueGetter: (u) => u.lastConnection == null
+                      ? 'NUNCA'
+                      : _dateFormat.format(u.lastConnection!),
+                  sortValue: (u) =>
+                      u.lastConnection ??
+                      DateTime.fromMillisecondsSinceEpoch(0),
+                ),
               ],
               actions: [
                 AsaTableAction(
@@ -178,6 +197,51 @@ class _UsersPageState extends State<UsersPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Indicador de sesión: activa (JWT vigente) o inactiva (expirado, cerrado
+/// o reemplazado por otro inicio de sesión).
+class _SessionChip extends StatelessWidget {
+  final UserModel user;
+  const _SessionChip({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = user.online;
+    final color = active ? Colors.green : Colors.grey;
+    final tooltip = active && user.sessionExpiresAt != null
+        ? 'Token válido hasta ${_dateFormat.format(user.sessionExpiresAt!)}'
+        : 'Sin sesión activa';
+
+    return Center(
+      child: Tooltip(
+        message: tooltip,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.circle, size: 10, color: color),
+              const SizedBox(width: 6),
+              Text(
+                active ? 'ACTIVA' : 'INACTIVA',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: active ? Colors.green.shade800 : Colors.grey.shade700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -15,7 +15,6 @@ class _LoginPageState extends State<LoginPage>
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  final _ipCtrl = TextEditingController(text: '192.168.1.1');
   bool _obscure = true;
   bool _loading = false;
   late AnimationController _animCtrl;
@@ -42,7 +41,6 @@ class _LoginPageState extends State<LoginPage>
     _animCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
-    _ipCtrl.dispose();
     super.dispose();
   }
 
@@ -51,8 +49,8 @@ class _LoginPageState extends State<LoginPage>
     setState(() => _loading = true);
     final result = await AuthService.login(
       email: _emailCtrl.text.trim(),
-      password: _passwordCtrl.text.trim(),
-      userIp: _ipCtrl.text.trim(),
+      // La contraseña se envía tal cual (sin trim ni mayúsculas)
+      password: _passwordCtrl.text,
     );
     if (!mounted) return;
     setState(() => _loading = false);

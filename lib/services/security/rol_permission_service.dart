@@ -85,7 +85,7 @@ class RolPermissionService {
       fromJson: (_) => true,
     );
   }
-  
+
   Future<List<CofiDropdownItem>> getList() {
     return _baseService.get<List<CofiDropdownItem>>(
       endpoint: 'rol-permission/rol-list',

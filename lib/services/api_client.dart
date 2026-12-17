@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'device/client_ip_service.dart';
 import 'local_storage_service.dart';
 import 'session_service.dart';
 
@@ -77,6 +78,8 @@ class AuthInterceptor extends Interceptor {
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
     }
+    // IPv4 local del dispositivo para auditoría (IpAction en la API)
+    options.headers.addAll(await ClientIpService.headers());
     handler.next(options);
   }
 
@@ -158,6 +161,7 @@ class AuthInterceptor extends Interceptor {
       final response = await _refreshDio.post(
         'auth/refresh',
         data: {'accessToken': accessToken, 'refreshToken': refreshToken},
+        options: Options(headers: await ClientIpService.headers()),
       );
 
       if (response.statusCode == 200) {

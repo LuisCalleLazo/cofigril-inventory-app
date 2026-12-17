@@ -34,6 +34,7 @@ class CofiTextInput extends StatelessWidget {
     this.borderRadius,
     this.filled = true,
     this.inputFormatters,
+    this.upperCase = true,
   });
 
   final TextEditingController? controller;
@@ -61,6 +62,10 @@ class CofiTextInput extends StatelessWidget {
   final double? borderRadius;
   final bool filled;
   final List<TextInputFormatter>? inputFormatters;
+
+  /// Convierte el texto a mayúsculas. Nunca se aplica a campos de contraseña
+  /// (`obscureText: true`), que deben guardarse tal cual se escriben.
+  final bool upperCase;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +108,10 @@ class CofiTextInput extends StatelessWidget {
       maxLines: obscureText ? 1 : maxLines,
       minLines: minLines,
       maxLength: maxLength,
-      inputFormatters: [UpperCaseTextFormatter(), ...?inputFormatters],
+      inputFormatters: [
+        if (upperCase && !obscureText) UpperCaseTextFormatter(),
+        ...?inputFormatters,
+      ],
       style: theme.textTheme.bodyLarge?.copyWith(
         color: enabled ? colorScheme.onSurface : theme.disabledColor,
       ),

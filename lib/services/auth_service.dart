@@ -1,3 +1,4 @@
+import 'package:cofigril_app/services/device/client_ip_service.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -20,14 +21,16 @@ class AuthService {
   static Future<AuthResult> login({
     required String email,
     required String password,
-    required String userIp,
   }) async {
     try {
       final url = Uri.parse('${_baseUrl}auth/login');
 
       final response = await http.post(
         url,
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          ...await ClientIpService.headers(),
+        },
         body: jsonEncode({'username': email, 'password': password}),
       );
 
@@ -89,7 +92,10 @@ class AuthService {
 
       final response = await http.post(
         url,
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          ...await ClientIpService.headers(),
+        },
         body: jsonEncode({
           'name': name,
           'lastName': lastName,
@@ -149,7 +155,10 @@ class AuthService {
 
       final response = await http.post(
         url,
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          ...await ClientIpService.headers(),
+        },
         body: jsonEncode({
           'accessToken': accessToken,
           'refreshToken': refreshToken,
@@ -193,6 +202,7 @@ class AuthService {
           headers: {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $accessToken',
+            ...await ClientIpService.headers(),
           },
         );
       }

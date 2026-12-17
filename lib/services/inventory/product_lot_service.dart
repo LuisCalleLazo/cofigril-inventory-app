@@ -117,14 +117,14 @@ class ProductLotService {
           ProductPackageModel.fromJson(json as Map<String, dynamic>),
     );
   }
-  
+
   Future<double> getProductLotStock(int lotId) {
     return _baseService.get<double>(
       endpoint: 'product-lot/lot-stock/$lotId',
       fromJson: (json) => (json as num).toDouble(),
     );
   }
-  
+
   Future<double> getProductLotCost(int lotId) {
     return _baseService.get<double>(
       endpoint: 'product-lot/lot-cost/$lotId',
