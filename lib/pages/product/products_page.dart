@@ -510,6 +510,7 @@ class _ProductsPageState extends State<ProductsPage> {
                 unitMeasureId: p.unitMeasure.id,
                 feature: p.feature,
                 category: p.category,
+                stockAlert: p.stockAlert,
               ),
             );
           },

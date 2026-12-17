@@ -12,6 +12,9 @@ class ProductModel {
   final ProductCategoryEnum category;
   final double stock;
 
+  /// Stock mínimo para notificar (null = sin alerta).
+  final double? stockAlert;
+
   ProductModel({
     required this.id,
     required this.code,
@@ -22,6 +25,7 @@ class ProductModel {
     required this.stock,
     required this.category,
     this.feature,
+    this.stockAlert,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -37,6 +41,7 @@ class ProductModel {
         json['unitMeasure'] as Map<String, dynamic>,
       ),
       stock: (json['stock'] as num).toDouble(),
+      stockAlert: (json['stockAlert'] as num?)?.toDouble(),
     );
   }
 }

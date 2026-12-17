@@ -74,4 +74,39 @@ class LocalStorageService {
     if (lastActivity == null) return false;
     return DateTime.now().difference(lastActivity) > timeout;
   }
+
+  // ── Notificaciones (estado local por usuario) ────────────────────────────
+  //
+  // El "leído" no se guarda en la base de datos: se guarda aquí la lista de
+  // Ids leídos. Además, la primera vez que el usuario usa la bandeja se guarda
+  // el Id de la última notificación existente como punto de partida: todo lo
+  // anterior no se le muestra (notificaciones pasadas no cuentan).
+
+  static String _notifSinceKey(String user) => 'asa_notif_since_$user';
+  static String _notifReadKey(String user) => 'asa_notif_read_$user';
+
+  /// Id desde el cual se muestran notificaciones. `null` = primera vez.
+  static Future<int?> getNotificationSinceId(String user) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_notifSinceKey(user));
+  }
+
+  static Future<void> saveNotificationSinceId(String user, int id) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_notifSinceKey(user), id);
+  }
+
+  static Future<Set<int>> getReadNotificationIds(String user) async {
+    final prefs = await SharedPreferences.getInstance();
+    final list = prefs.getStringList(_notifReadKey(user)) ?? const [];
+    return list.map(int.tryParse).whereType<int>().toSet();
+  }
+
+  static Future<void> saveReadNotificationIds(String user, Set<int> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _notifReadKey(user),
+      ids.map((e) => '$e').toList(),
+    );
+  }
 }

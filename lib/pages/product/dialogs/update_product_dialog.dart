@@ -2,6 +2,7 @@ import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
+import 'package:cofigril_app/utils/stock_alert_helper.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -9,6 +10,7 @@ import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class UpdateProductDialog extends StatefulWidget {
   final int id;
@@ -19,6 +21,7 @@ class UpdateProductDialog extends StatefulWidget {
   final int unitMeasureId;
   final String? feature;
   final ProductCategoryEnum category;
+  final double? stockAlert;
 
   const UpdateProductDialog({
     super.key,
@@ -30,6 +33,7 @@ class UpdateProductDialog extends StatefulWidget {
     required this.unitMeasureId,
     this.feature,
     required this.category,
+    this.stockAlert,
   });
 
   @override
@@ -45,6 +49,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
 
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
+  final _stockAlertController = TextEditingController();
 
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
@@ -68,6 +73,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
     // Valores iniciales
     _codeController.text = widget.code;
     _nameController.text = widget.name;
+    _stockAlertController.text = StockAlertHelper.format(widget.stockAlert);
     _selectedDescription = widget.description;
     _selectedFeature = widget.feature;
     _selectedColor = widget.color;
@@ -83,6 +89,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
   void dispose() {
     _codeController.dispose();
     _nameController.dispose();
+    _stockAlertController.dispose();
     super.dispose();
   }
 
@@ -165,6 +172,7 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
         color: colorToHex(_selectedColor!),
         baseUnitId: _selectedUnitMeasureId!,
         feature: _selectedFeature,
+        stockAlert: StockAlertHelper.parse(_stockAlertController.text),
       );
 
       if (!mounted) return;
@@ -288,6 +296,24 @@ class _UpdateProductDialogState extends State<UpdateProductDialog> {
                     _selectedUnitMeasureId = id;
                   });
                 },
+              ),
+
+              // STOCK DE ALERTA
+              _spacing(),
+
+              CofiTextInput(
+                labelText: "Stock de alerta (Opcional)",
+                hintText: "Avisar cuando el stock llegue a...",
+                prefixIcon: Icons.notification_important_outlined,
+                controller: _stockAlertController,
+                upperCase: false,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+                validator: StockAlertHelper.validate,
               ),
 
               // COLOR

@@ -2,6 +2,7 @@ import 'package:cofigril_app/services/inventory/product_service.dart';
 import 'package:cofigril_app/services/inventory/unit_measure_service.dart';
 import 'package:cofigril_app/utils/color_from_hex.dart';
 import 'package:cofigril_app/utils/inventory_category.dart';
+import 'package:cofigril_app/utils/stock_alert_helper.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
 import 'package:cofigril_app/widgets/input/cofi_color_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
@@ -9,6 +10,7 @@ import 'package:cofigril_app/widgets/input/cofi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_dropdown_text_input.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class CreateProductDialog extends StatefulWidget {
   const CreateProductDialog({super.key});
@@ -25,6 +27,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
 
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
+  final _stockAlertController = TextEditingController();
 
   int? _selectedUnitMeasureId;
   String? _selectedFeature;
@@ -55,6 +58,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
   void dispose() {
     _codeController.dispose();
     _nameController.dispose();
+    _stockAlertController.dispose();
     super.dispose();
   }
 
@@ -147,6 +151,7 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
         baseUnitId: _selectedUnitMeasureId!,
         feature: _selectedFeature,
         warehouses: warehouseIds,
+        stockAlert: StockAlertHelper.parse(_stockAlertController.text),
         category: _selectedCategory!,
       );
 
@@ -271,6 +276,24 @@ class _CreateProductDialogState extends State<CreateProductDialog> {
                     _selectedUnitMeasureId = id;
                   });
                 },
+              ),
+
+              // STOCK DE ALERTA
+              _spacing(),
+
+              CofiTextInput(
+                labelText: "Stock de alerta (Opcional)",
+                hintText: "Avisar cuando el stock llegue a...",
+                prefixIcon: Icons.notification_important_outlined,
+                controller: _stockAlertController,
+                upperCase: false,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+                validator: StockAlertHelper.validate,
               ),
 
               _spacing(),

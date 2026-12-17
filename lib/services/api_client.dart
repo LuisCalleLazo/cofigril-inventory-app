@@ -9,6 +9,13 @@ import 'session_service.dart';
 class ApiClient {
   ApiClient._();
 
+  /// Clave de `Options.extra`: si es `true` la respuesta no cuenta como
+  /// actividad del usuario (no reinicia el timer de inactividad).
+  static const String skipActivityKey = 'skipActivity';
+
+  /// URL base de la API (termina en `api/`). La usa también SignalR.
+  static String get baseUrl => _baseUrl;
+
   static String get _baseUrl {
     if (kIsWeb) {
       return const String.fromEnvironment(
@@ -87,8 +94,12 @@ class AuthInterceptor extends Interceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) async {
-    // Registrar actividad en cada respuesta exitosa del servidor
-    await SessionService.instance.recordActivity();
+    // Registrar actividad en cada respuesta exitosa del servidor, salvo las
+    // peticiones automáticas (p. ej. el sondeo de notificaciones), que no son
+    // actividad del usuario y no deben evitar el cierre por inactividad.
+    if (response.requestOptions.extra[ApiClient.skipActivityKey] != true) {
+      await SessionService.instance.recordActivity();
+    }
     handler.next(response);
   }
 
