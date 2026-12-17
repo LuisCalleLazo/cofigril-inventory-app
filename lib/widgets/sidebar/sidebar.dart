@@ -58,6 +58,9 @@ class Sidebar extends StatefulWidget {
   /// Subtítulo (versión, rol, etc.).
   final String? subtitle;
 
+  /// Alto del logo cuando se muestra solo (sin título), a todo el ancho.
+  final double logoHeight;
+
   /// Posición del sidebar.
   final SidebarPosition position;
 
@@ -109,6 +112,7 @@ class Sidebar extends StatefulWidget {
     this.fallbackLogoIcon = Icons.dashboard_rounded,
     this.title,
     this.subtitle,
+    this.logoHeight = 90,
     this.position = SidebarPosition.left,
     this.expandedWidth = 260,
     this.collapsedWidth = 64,
@@ -212,6 +216,8 @@ class _SidebarState extends State<Sidebar> {
               title: widget.title,
               subtitle: widget.subtitle,
               collapsed: _collapsed,
+              fullLogoHeight: widget.logoHeight,
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
               onTap: widget.onLogoTap,
             ),
 

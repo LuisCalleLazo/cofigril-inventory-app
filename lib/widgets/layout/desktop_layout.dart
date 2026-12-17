@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cofigril_app/widgets/layout/user_layout.dart';
 import 'package:cofigril_app/widgets/sidebar/sidebar.dart';
 import 'package:cofigril_app/widgets/sidebar/sidebar_item.dart';
@@ -12,10 +14,17 @@ class DesktopLayout extends StatefulWidget {
   final IconData fallbackLogoIcon;
   final String? titleLayout;
   final String? sidebarSubtitle;
+  /// Si el sidebar muestra [titleLayout] / [sidebarSubtitle] junto al logo.
+  /// En false se muestra solo el logo, grande y a todo el ancho.
+  final bool sidebarShowTitle;
+  /// Alto del logo cuando se muestra solo (sin título).
+  final double sidebarLogoHeight;
   final SidebarPosition sidebarPosition;
   final double sidebarExpandedWidth;
   final double sidebarCollapsedWidth;
   final bool sidebarInitiallyCollapsed;
+  /// Si los grupos del menú (ítems con hijos) inician desplegados.
+  final bool sidebarInitiallyExpandAll;
   final bool sidebarCollapsible;
   final Widget? sidebarFooter;
   final Widget? sidebarHeader;
@@ -27,6 +36,12 @@ class DesktopLayout extends StatefulWidget {
   // ── Responsive ────────────────────────────────────────────────────
   /// Por debajo de este ancho el sidebar se convierte en overlay lateral.
   final double mobileBreakpoint;
+
+  /// En mobile, porcentaje del ancho de pantalla que ocupa el sidebar (0-1).
+  final double mobileSidebarWidthFactor;
+
+  /// En mobile, ancho máximo del sidebar en píxeles.
+  final double mobileSidebarMaxWidth;
 
   // ── AppBar ────────────────────────────────────────────────────────
   final String? appBarTitle;
@@ -64,10 +79,13 @@ class DesktopLayout extends StatefulWidget {
     this.fallbackLogoIcon = Icons.dashboard_rounded,
     this.titleLayout,
     this.sidebarSubtitle,
+    this.sidebarShowTitle = true,
+    this.sidebarLogoHeight = 90,
     this.sidebarPosition = SidebarPosition.left,
     this.sidebarExpandedWidth = 260,
     this.sidebarCollapsedWidth = 64,
     this.sidebarInitiallyCollapsed = false,
+    this.sidebarInitiallyExpandAll = false,
     this.sidebarCollapsible = true,
     this.sidebarFooter,
     this.sidebarHeader,
@@ -76,6 +94,8 @@ class DesktopLayout extends StatefulWidget {
     this.onNavigate,
     this.onSidebarCollapsedChanged,
     this.mobileBreakpoint = 768,
+    this.mobileSidebarWidthFactor = 0.82,
+    this.mobileSidebarMaxWidth = 320,
     this.appBarTitle,
     this.appBarTitleBuilder,
     this.appBarActions,
@@ -114,6 +134,8 @@ class _DesktopLayoutState extends State<DesktopLayout>
     super.initState();
     _expandedIds = widget.expandedIds != null
         ? Set.from(widget.expandedIds!)
+        : widget.sidebarInitiallyExpandAll
+        ? _collectGroupIds(widget.menuItems)
         : {};
 
     _drawerAnimController = AnimationController(
@@ -130,6 +152,24 @@ class _DesktopLayoutState extends State<DesktopLayout>
       curve: Curves.easeOut,
     );
   }
+
+  /// IDs de todos los ítems con hijos (para desplegar todo el menú).
+  static Set<String> _collectGroupIds(List<SidebarItem> items) {
+    final ids = <String>{};
+    for (final item in items) {
+      if (item.hasChildren) {
+        ids.add(item.id);
+        ids.addAll(_collectGroupIds(item.children));
+      }
+    }
+    return ids;
+  }
+
+  /// Ancho del sidebar en mobile: % de la pantalla con un máximo.
+  double _mobileSidebarWidth(double screenWidth) => math.min(
+    screenWidth * widget.mobileSidebarWidthFactor,
+    widget.mobileSidebarMaxWidth,
+  );
 
   @override
   void didUpdateWidget(DesktopLayout oldWidget) {
@@ -186,17 +226,21 @@ class _DesktopLayoutState extends State<DesktopLayout>
     }
   }
 
-  Sidebar _buildSidebarWidget({required bool forOverlay}) {
+  Sidebar _buildSidebarWidget({
+    required bool forOverlay,
+    double? width,
+  }) {
     return Sidebar(
       items: widget.menuItems,
       activeRoute: widget.activeRoute,
       logoUrl: widget.logoUrl,
       logoWidget: widget.logoWidget,
       fallbackLogoIcon: widget.fallbackLogoIcon,
-      title: widget.titleLayout,
-      subtitle: widget.sidebarSubtitle,
+      title: widget.sidebarShowTitle ? widget.titleLayout : null,
+      subtitle: widget.sidebarShowTitle ? widget.sidebarSubtitle : null,
+      logoHeight: widget.sidebarLogoHeight,
       position: widget.sidebarPosition,
-      expandedWidth: widget.sidebarExpandedWidth,
+      expandedWidth: width ?? widget.sidebarExpandedWidth,
       collapsedWidth: widget.sidebarCollapsedWidth,
       initiallyCollapsed: forOverlay ? false : widget.sidebarInitiallyCollapsed,
       collapsible: forOverlay ? false : widget.sidebarCollapsible,
@@ -218,7 +262,7 @@ class _DesktopLayoutState extends State<DesktopLayout>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isMobile = screenWidth < widget.mobileBreakpoint;
 
-    return isMobile ? _buildMobile() : _buildDesktop();
+    return isMobile ? _buildMobile(screenWidth) : _buildDesktop();
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -270,8 +314,9 @@ class _DesktopLayoutState extends State<DesktopLayout>
   // ─────────────────────────────────────────────────────────────────
   // Mobile: overlay animado con backdrop
   // ─────────────────────────────────────────────────────────────────
-  Widget _buildMobile() {
+  Widget _buildMobile(double screenWidth) {
     final isRight = widget.sidebarPosition == SidebarPosition.right;
+    final drawerWidth = _mobileSidebarWidth(screenWidth);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -316,9 +361,7 @@ class _DesktopLayoutState extends State<DesktopLayout>
               animation: _drawerSlide,
               builder: (context, child) {
                 final slideValue = _drawerSlide.value;
-                final hiddenOffset = isRight
-                    ? widget.sidebarExpandedWidth
-                    : -widget.sidebarExpandedWidth;
+                final hiddenOffset = isRight ? drawerWidth : -drawerWidth;
                 final offset = hiddenOffset * (1 - slideValue);
 
                 return Positioned(
@@ -336,8 +379,11 @@ class _DesktopLayoutState extends State<DesktopLayout>
                 elevation: 16,
                 shadowColor: colorScheme.shadow.withValues(alpha: 0.3),
                 child: SizedBox(
-                  width: widget.sidebarExpandedWidth,
-                  child: _buildSidebarWidget(forOverlay: true),
+                  width: drawerWidth,
+                  child: _buildSidebarWidget(
+                    forOverlay: true,
+                    width: drawerWidth,
+                  ),
                 ),
               ),
             ),

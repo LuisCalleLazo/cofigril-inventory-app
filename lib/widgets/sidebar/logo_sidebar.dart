@@ -19,8 +19,13 @@ class LogoSidebar extends StatelessWidget {
   /// Subtítulo opcional (versión, slogan, etc.).
   final String? subtitle;
 
-  /// Tamaño del logo en píxeles.
+  /// Tamaño del logo en píxeles (cuadrado, se usa con texto o colapsado).
   final double logoSize;
+
+  /// Alto del logo cuando se muestra solo (sin título ni subtítulo) y el
+  /// sidebar está expandido. Ocupa todo el ancho disponible, ideal para
+  /// logos horizontales.
+  final double fullLogoHeight;
 
   /// Si el sidebar está colapsado (solo muestra el logo/ícono, sin texto).
   final bool collapsed;
@@ -39,6 +44,7 @@ class LogoSidebar extends StatelessWidget {
     this.title,
     this.subtitle,
     this.logoSize = 36,
+    this.fullLogoHeight = 90,
     this.collapsed = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
     this.onTap,
@@ -50,8 +56,16 @@ class LogoSidebar extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     Widget logoContent = _buildLogo(colorScheme);
+    final hasText = title != null || subtitle != null;
 
-    if (!collapsed && (title != null || subtitle != null)) {
+    if (!collapsed && !hasText && (logoUrl != null || logoWidget != null)) {
+      // Solo logo: grande, a todo el ancho del sidebar
+      logoContent = SizedBox(
+        width: double.infinity,
+        height: fullLogoHeight,
+        child: _buildLogo(colorScheme, fill: true),
+      );
+    } else if (!collapsed && hasText) {
       logoContent = Row(
         children: [
           _buildLogo(colorScheme),
@@ -96,10 +110,15 @@ class LogoSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildLogo(ColorScheme colorScheme) {
+  /// [fill] = true: el logo ocupa todo el espacio del padre (manteniendo
+  /// proporción) en vez del cuadrado de [logoSize].
+  Widget _buildLogo(ColorScheme colorScheme, {bool fill = false}) {
+    final width = fill ? double.infinity : logoSize;
+    final height = fill ? double.infinity : logoSize;
+
     // Widget personalizado tiene máxima prioridad
     if (logoWidget != null) {
-      return SizedBox(width: logoSize, height: logoSize, child: logoWidget!);
+      return SizedBox(width: width, height: height, child: logoWidget!);
     }
 
     // URL provista
@@ -110,15 +129,15 @@ class LogoSidebar extends StatelessWidget {
         child: isAsset
             ? Image.asset(
                 logoUrl!,
-                width: logoSize,
-                height: logoSize,
+                width: width,
+                height: height,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => _buildFallback(colorScheme),
               )
             : Image.network(
                 logoUrl!,
-                width: logoSize,
-                height: logoSize,
+                width: width,
+                height: height,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => _buildFallback(colorScheme),
                 loadingBuilder: (context, child, loadingProgress) {

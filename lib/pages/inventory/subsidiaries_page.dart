@@ -63,12 +63,11 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                 text: "Agregar sucursal",
                 icon: Icons.add,
                 onPressed: () async {
-                  await showDialog(
+                  final created = await showDialog<bool>(
                     context: context,
                     builder: (_) => const CreateSubsidiaryDialog(),
                   );
-
-                  await _loadSubsidiaries();
+                  if (created == true) await _loadSubsidiaries();
                 },
               ),
             ],
@@ -93,8 +92,8 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                   key: 'city',
                   label: 'Ciudad',
                   align: TextAlign.center,
-                  valueGetter: (p) => p.city,
-                  sortValue: (p) => p.city,
+                  valueGetter: (p) => p.cityName,
+                  sortValue: (p) => p.cityName,
                 ),
                 AsaTableColumn(
                   key: 'country',
@@ -111,16 +110,18 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                   label: 'Editar',
                   icon: Icons.edit,
                   onPressed: (p) async {
-                    await showDialog(
+                    final updated = await showDialog<bool>(
                       context: context,
                       builder: (_) => UpdateSubsidiaryDialog(
                         id: p.id,
                         address: p.address ?? "",
                         country: LocationHelper.getCountryId(p.country) ?? 1,
                         city: LocationHelper.getDepartmentId(p.city) ?? 1,
+                        latitude: p.latitude,
+                        longitude: p.longitude,
                       ),
                     );
-                    await _loadSubsidiaries();
+                    if (updated == true) await _loadSubsidiaries();
                   },
                 ),
                 AsaTableAction(
@@ -133,10 +134,13 @@ class _SubsidiariesPageState extends State<SubsidiariesPage> {
                       subtitle: "Se eliminara la sucursal: ${p.address}",
                     );
 
-                    if (delete) {
+                    if (!delete) return;
+                    try {
                       await _subsidiaryService.delete(p.id);
+                      await _loadSubsidiaries();
+                    } catch (_) {
+                      // El error (ej. tiene almacenes activos) ya se muestra con un toast
                     }
-                    await _loadSubsidiaries();
                   },
                 ),
                 // AsaTableAction(

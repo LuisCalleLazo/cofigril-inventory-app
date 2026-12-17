@@ -66,8 +66,12 @@ class _WarehouseListScreenState extends State<WarehouseListScreen> {
       subtitle: 'Se eliminará el almacén: ${warehouse.name}',
     );
     if (!confirm) return;
-    await _warehouseService.delete(warehouse.id);
-    _loadWarehouses();
+    try {
+      await _warehouseService.delete(warehouse.id);
+      _loadWarehouses();
+    } catch (_) {
+      // El error (ej. tiene sub almacenes activos) ya se muestra con un toast
+    }
   }
 
   @override
@@ -100,7 +104,7 @@ class _WarehouseListScreenState extends State<WarehouseListScreen> {
                   await showDialog(
                     context: context,
                     builder: (_) => CreateWarehouseDialog(
-                      subsidiaryId: widget.subsidiaryId ?? 1,
+                      subsidiaryId: widget.subsidiaryId,
                       onCreated: _loadWarehouses,
                     ),
                   );
@@ -267,6 +271,29 @@ class _WarehouseCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (warehouse.subsidiaryName != null) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.store_outlined,
+                            size: 12,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              warehouse.subsidiaryName!,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.primary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

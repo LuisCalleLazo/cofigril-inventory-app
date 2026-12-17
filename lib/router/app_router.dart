@@ -71,8 +71,10 @@ final appRouter = GoRouter(
       builder: (context, state, child) {
         return Consumer(
           builder: (context, ref, _) {
+            // Desktop: 18% de la pantalla, entre 240 y 320 px.
+            // En mobile el layout usa su propio ancho (82% de la pantalla, máx. 320 px).
             final width = MediaQuery.sizeOf(context).width;
-            final sidebarWidth = width * 0.18;
+            final sidebarWidth = (width * 0.18).clamp(240.0, 320.0);
 
             return FutureBuilder<String>(
               future: LocalStorageService.getUserDisplayName(),
@@ -81,8 +83,12 @@ final appRouter = GoRouter(
                 return DesktopLayout(
                   menuItems: sidebarMenu,
                   sidebarExpandedWidth: sidebarWidth,
-                  logoUrl: 'logo.png',
+                  logoUrl: 'assets/logo.png',
+                  sidebarShowTitle: false,
+                  sidebarLogoHeight: 90,
                   sidebarCollapsible: false,
+                  sidebarInitiallyCollapsed: false,
+                  sidebarInitiallyExpandAll: true,
                   activeRoute: state.uri.toString(),
                   titleLayout: 'Cofigril .Ltda',
                   userDisplayName: displayName,

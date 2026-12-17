@@ -1,3 +1,4 @@
+import 'package:cofigril_app/pages/inventory/dialog/subsidiary_dropdown.dart';
 import 'package:cofigril_app/services/inventory/warehouse_service.dart';
 import 'package:cofigril_app/utils/cofi_validators.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
@@ -29,11 +30,13 @@ class _UpdateWarehouseDialogState extends State<UpdateWarehouseDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
+  int? _subsidiaryId;
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
+    _subsidiaryId = widget.subsidiaryId > 0 ? widget.subsidiaryId : null;
     _nameController.text = widget.name;
     _descriptionController.text = widget.description;
   }
@@ -54,10 +57,12 @@ class _UpdateWarehouseDialogState extends State<UpdateWarehouseDialog> {
         id: widget.id,
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
-        subsidiaryId: widget.subsidiaryId,
+        subsidiaryId: _subsidiaryId!,
       );
       widget.onUpdated?.call();
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      // El error ya se muestra con un toast desde BaseService
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -76,6 +81,11 @@ class _UpdateWarehouseDialogState extends State<UpdateWarehouseDialog> {
         key: _formKey,
         child: Column(
           children: [
+            SubsidiaryDropdown(
+              initialValue: _subsidiaryId,
+              onChanged: (id) => _subsidiaryId = id,
+            ),
+            const SizedBox(height: 16),
             CofiTextInput(
               labelText: 'Nombre',
               hintText: 'Ej: Almacén Central',
@@ -85,7 +95,7 @@ class _UpdateWarehouseDialogState extends State<UpdateWarehouseDialog> {
               validator: (v) => CofiValidators.compose(v, [
                 CofiValidators.required,
                 (v) => CofiValidators.minLength(v, 2),
-                (v) => CofiValidators.maxLength(v, 100),
+                (v) => CofiValidators.maxLength(v, 150),
               ]),
             ),
             const SizedBox(height: 16),
@@ -97,7 +107,7 @@ class _UpdateWarehouseDialogState extends State<UpdateWarehouseDialog> {
               textInputAction: TextInputAction.done,
               validator: (v) => CofiValidators.compose(v, [
                 CofiValidators.required,
-                (v) => CofiValidators.maxLength(v, 200),
+                (v) => CofiValidators.maxLength(v, 500),
               ]),
             ),
           ],

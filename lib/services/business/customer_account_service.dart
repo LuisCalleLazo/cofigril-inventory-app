@@ -62,6 +62,21 @@ class CustomerAccountService {
     );
   }
 
+  /// Reporte de pagos por movimiento de un cliente: total, pagado y saldo de cada uno.
+  Future<Uint8List> getTransactionsReportPdf(
+    int customerId, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _baseService.getPdf(
+      endpoint: 'customer-account/transactions/pdf/$customerId',
+      queryParams: {
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
+    );
+  }
+
   Map<String, dynamic> _documentPaymentBody({
     required int customerAccountId,
     required int paymentMethod,
