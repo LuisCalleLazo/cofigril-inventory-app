@@ -1,15 +1,12 @@
 // lib/services/note_service.dart
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'api_config.dart';
 
 class NoteService {
-  static String get _baseUrl =>
-      dotenv.env['API_URL'] ?? 'http://localhost:5023/api/';
-
-  static final Dio _dio = Dio(
+  static Dio get _dio => Dio(
     BaseOptions(
-      baseUrl: _baseUrl,
+      baseUrl: ApiConfig.baseUrl,
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
       responseType: ResponseType.bytes,

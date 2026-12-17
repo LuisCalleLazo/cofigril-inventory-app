@@ -11,6 +11,7 @@ import 'package:cofigril_app/router/users_routes.dart';
 import 'package:cofigril_app/services/local_storage_service.dart';
 import 'package:cofigril_app/services/session_service.dart';
 import 'package:cofigril_app/widgets/dialog/backup_dialog.dart';
+import 'package:cofigril_app/widgets/dialog/server_config_dialog.dart';
 import 'package:cofigril_app/widgets/layout/desktop_layout.dart';
 import 'package:cofigril_app/widgets/layout/notification_inbox.dart';
 import 'package:flutter/material.dart';
@@ -116,6 +117,13 @@ final appRouter = GoRouter(
                         return const BackupDialog();
                       },
                     );
+                  },
+                  onSettings: () async {
+                    final changed = await ServerConfigDialog.show(context);
+                    // Reconecta las notificaciones a la nueva dirección
+                    if (changed && context.mounted) {
+                      ref.invalidate(notificationProvider);
+                    }
                   },
                   onNavigate: (route) => context.go(route),
                   child: child,

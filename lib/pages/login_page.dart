@@ -1,4 +1,5 @@
 import 'package:cofigril_app/services/auth_service.dart';
+import 'package:cofigril_app/widgets/dialog/server_config_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -230,7 +231,15 @@ class _LoginPageState extends State<LoginPage>
                               ],
                             ),
                           ),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 16),
+                          TextButton.icon(
+                            onPressed: _loading
+                                ? null
+                                : () => ServerConfigDialog.show(context),
+                            icon: const Icon(Icons.dns_outlined, size: 18),
+                            label: const Text('Configurar servidor'),
+                          ),
+                          const SizedBox(height: 16),
                           Text(
                             '© 2026 ASA Platform. Todos los derechos reservados.',
                             style: tt.labelSmall?.copyWith(

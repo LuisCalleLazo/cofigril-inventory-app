@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// Muestra el avatar del usuario y un menú con opciones:
 /// - Notificaciones
 /// - Sacar Backup
-/// - Ajustes
+/// - Configurar servidor
 /// - Cambiar tema claro/oscuro
 /// - Cerrar sesión
 ///
@@ -43,7 +43,7 @@ class UserLayout extends StatelessWidget {
   final VoidCallback? onToggleTheme;
   final VoidCallback? onLogout;
 
-  /// Si muestra la opción de ajustes en el menú.
+  /// Si muestra la opción de configurar el servidor en el menú.
   final bool showSettings;
 
   /// Radio del avatar.
@@ -254,13 +254,13 @@ class _UserMenuButton extends StatelessWidget {
           label: 'Sacar Backup',
         ),
 
-        // ── Ajustes ───────────────────────────────────────────
+        // ── Configurar servidor ───────────────────────────────
         if (showSettings)
           _buildMenuItem(
             context,
             action: _UserMenuAction.settings,
-            icon: Icons.settings_outlined,
-            label: 'Ajustes',
+            icon: Icons.dns_outlined,
+            label: 'Configurar servidor',
           ),
 
         // ── Cambiar tema ──────────────────────────────────────

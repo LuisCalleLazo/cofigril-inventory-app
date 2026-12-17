@@ -2,20 +2,11 @@ import 'package:cofigril_app/services/device/client_ip_service.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'api_config.dart';
 import 'local_storage_service.dart';
 
 class AuthService {
-  static String get _baseUrl {
-    if (kIsWeb) {
-      return const String.fromEnvironment(
-        'API_URL',
-        defaultValue: 'https://cofigril.duckdns.org/api/',
-      );
-    }
-
-    return dotenv.env['API_URL']!;
-  }
+  static String get _baseUrl => ApiConfig.baseUrl;
 
   /// Login con la API real
   static Future<AuthResult> login({

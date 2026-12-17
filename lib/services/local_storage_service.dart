@@ -5,6 +5,26 @@ class LocalStorageService {
   static const _kRefreshToken = 'asa_refresh_token';
   static const _kUserJson = 'asa_user';
   static const _kLastActivity = 'asa_last_activity';
+  static const _kApiUrl = 'asa_api_url';
+
+  // ── Servidor ──────────────────────────────────────────────────────────────
+  //
+  // Es del dispositivo, no de la sesión: [clearSession] no la borra.
+
+  static Future<String?> getApiUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kApiUrl);
+  }
+
+  static Future<void> saveApiUrl(String url) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kApiUrl, url);
+  }
+
+  static Future<void> clearApiUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kApiUrl);
+  }
 
   // ── Auth ──────────────────────────────────────────────────────────────────
 

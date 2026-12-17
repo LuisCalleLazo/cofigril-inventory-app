@@ -14,15 +14,18 @@ class DesktopLayout extends StatefulWidget {
   final IconData fallbackLogoIcon;
   final String? titleLayout;
   final String? sidebarSubtitle;
+
   /// Si el sidebar muestra [titleLayout] / [sidebarSubtitle] junto al logo.
   /// En false se muestra solo el logo, grande y a todo el ancho.
   final bool sidebarShowTitle;
+
   /// Alto del logo cuando se muestra solo (sin título).
   final double sidebarLogoHeight;
   final SidebarPosition sidebarPosition;
   final double sidebarExpandedWidth;
   final double sidebarCollapsedWidth;
   final bool sidebarInitiallyCollapsed;
+
   /// Si los grupos del menú (ítems con hijos) inician desplegados.
   final bool sidebarInitiallyExpandAll;
   final bool sidebarCollapsible;
@@ -226,10 +229,7 @@ class _DesktopLayoutState extends State<DesktopLayout>
     }
   }
 
-  Sidebar _buildSidebarWidget({
-    required bool forOverlay,
-    double? width,
-  }) {
+  Sidebar _buildSidebarWidget({required bool forOverlay, double? width}) {
     return Sidebar(
       items: widget.menuItems,
       activeRoute: widget.activeRoute,
@@ -431,7 +431,7 @@ class _DesktopLayoutState extends State<DesktopLayout>
           ),
         ...?widget.appBarActions,
         UserLayout(
-          showSettings: false,
+          showSettings: widget.onSettings != null,
           displayName: widget.userDisplayName,
           email: widget.userEmail,
           avatarUrl: widget.userAvatarUrl,
@@ -439,6 +439,7 @@ class _DesktopLayoutState extends State<DesktopLayout>
           isDarkMode: widget.isDarkMode,
           onViewNotifications: widget.onViewNotifications,
           onViewProfile: widget.onViewProfile,
+          onSettings: widget.onSettings,
           onToggleTheme: widget.onToggleTheme,
           onLogout: widget.onLogout,
         ),

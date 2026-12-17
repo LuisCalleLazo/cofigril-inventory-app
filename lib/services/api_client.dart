@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'api_config.dart';
 import 'device/client_ip_service.dart';
 import 'local_storage_service.dart';
 import 'session_service.dart';
@@ -14,22 +14,12 @@ class ApiClient {
   static const String skipActivityKey = 'skipActivity';
 
   /// URL base de la API (termina en `api/`). La usa también SignalR.
-  static String get baseUrl => _baseUrl;
-
-  static String get _baseUrl {
-    if (kIsWeb) {
-      return const String.fromEnvironment(
-        'API_URL',
-        defaultValue: 'https://cofigril.duckdns.org/api/',
-      );
-    }
-    return dotenv.env['API_URL']!;
-  }
+  static String get baseUrl => ApiConfig.baseUrl;
 
   static final Dio dio =
       Dio(
           BaseOptions(
-            baseUrl: _baseUrl,
+            baseUrl: baseUrl,
             connectTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 15),
             sendTimeout: const Duration(seconds: 15),
@@ -39,7 +29,7 @@ class ApiClient {
             },
           ),
         )
-        ..interceptors.add(AuthInterceptor(baseUrl: _baseUrl))
+        ..interceptors.add(AuthInterceptor())
         ..interceptors.add(
           LogInterceptor(requestBody: true, responseBody: true),
         );
@@ -51,10 +41,6 @@ class ApiClient {
 /// - Refrescar automáticamente el access token cuando el servidor retorna 401
 /// - Cerrar sesión y notificar al SessionService si el refresh falla
 class AuthInterceptor extends Interceptor {
-  AuthInterceptor({required this.baseUrl});
-
-  final String baseUrl;
-
   /// Indica si ya hay un refresh en curso para evitar refreshes simultáneos.
   bool _isRefreshing = false;
 
@@ -64,7 +50,6 @@ class AuthInterceptor extends Interceptor {
   /// Dio interno sin interceptors para hacer el refresh sin entrar en loop infinito.
   late final Dio _refreshDio = Dio(
     BaseOptions(
-      baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
       headers: {
@@ -81,6 +66,9 @@ class AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    // La dirección puede cambiar con la app abierta (ver [ApiConfig])
+    options.baseUrl = ApiConfig.baseUrl;
+
     final token = await LocalStorageService.getAccessToken();
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
@@ -169,6 +157,7 @@ class AuthInterceptor extends Interceptor {
 
       if (accessToken == null || refreshToken == null) return false;
 
+      _refreshDio.options.baseUrl = ApiConfig.baseUrl;
       final response = await _refreshDio.post(
         'auth/refresh',
         data: {'accessToken': accessToken, 'refreshToken': refreshToken},
