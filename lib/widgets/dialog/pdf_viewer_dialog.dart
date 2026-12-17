@@ -181,7 +181,9 @@ class _PdfViewerDialogState extends State<PdfViewerDialog> {
                       ),
                     )
                   : PdfPreview(
-                      build: (format) async => _bytes!,
+                      // Una copia: en web, pdf.js se queda con los bytes que recibe
+                      // y los deja vacíos para la descarga y para volver a dibujar
+                      build: (format) async => Uint8List.fromList(_bytes!),
                       canChangeOrientation: false,
                       canChangePageFormat: false,
                       canDebug: false,

@@ -6,10 +6,21 @@ import 'package:cofigril_app/services/api_client.dart';
 import 'package:cofigril_app/services/api_config.dart';
 import 'package:cofigril_app/widgets/input/cofi_text_input.dart';
 import 'package:dio/dio.dart';
+import 'package:excel_plus/excel_plus.dart'
+    show CellIndex, Excel, TextCellValue;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+Uint8List _excel() {
+  final excel = Excel.createExcel();
+  excel['Sheet1'].updateCell(
+    CellIndex.indexByString('A1'),
+    TextCellValue('COMPRA EN EXCEL'),
+  );
+  return Uint8List.fromList(excel.encode()!);
+}
 
 /// API falsa: responde por ruta y guarda las peticiones recibidas.
 class _FakeApi implements HttpClientAdapter {
@@ -85,6 +96,9 @@ class _FakeApi implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    if (options.path == 'supplier-account/transactions/excel') {
+      return ResponseBody.fromBytes(_excel(), 200);
+    }
     return ResponseBody.fromString(
       jsonEncode({'success': true, 'message': '', 'data': _data(options)}),
       200,
@@ -177,6 +191,34 @@ void main() {
     await tester.tap(find.text('25').last);
     await settle(tester);
     expect(find.text('Página 1 de 1 · 23 registros'), findsOneWidget);
+  });
+
+  testWidgets('exporta el debe y haber después de elegir los filtros', (
+    tester,
+  ) async {
+    const path = 'supplier-account/transactions/excel';
+    await openScreen(tester);
+    await tester.tap(find.byTooltip('Exportar debe y haber a Excel'));
+    await settle(tester);
+
+    // Primero los filtros: no pide nada ni deja descargar
+    expect(api.requests.map((r) => r.path), isNot(contains(path)));
+    IconButton download() => tester.widget(
+      find.ancestor(
+        of: find.byIcon(Icons.download_outlined),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(download().onPressed, isNull);
+
+    await tester.tap(find.text('Visualizar'));
+    await settle(tester);
+    final request = api.requests.singleWhere((r) => r.path == path);
+    expect(request.queryParameters, {
+      'suppliersId': [7],
+    });
+    expect(find.text('COMPRA EN EXCEL'), findsOneWidget);
+    expect(download().onPressed, isNotNull);
   });
 
   testWidgets('editar un pago lo guarda en la cuenta del proveedor', (

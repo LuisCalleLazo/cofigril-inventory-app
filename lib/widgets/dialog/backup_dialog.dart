@@ -1,10 +1,9 @@
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'package:cofigril_app/services/system_service.dart';
+import 'package:cofigril_app/utils/file_saver.dart';
 
 class BackupDialog extends StatefulWidget {
   const BackupDialog({super.key});
@@ -63,11 +62,13 @@ class _BackupDialogState extends State<BackupDialog> {
         _saving = true;
       });
 
-      final directory = await getDirectoryPath(
-        confirmButtonText: 'Seleccionar carpeta',
+      final message = await saveFile(
+        bytes: _backup!,
+        fileName: _fileName!,
+        mimeType: 'application/octet-stream',
       );
 
-      if (directory == null) {
+      if (message == null) {
         if (!mounted) return;
 
         setState(() {
@@ -77,17 +78,13 @@ class _BackupDialogState extends State<BackupDialog> {
         return;
       }
 
-      final file = File('$directory/${_fileName!}');
-
-      await file.writeAsBytes(_backup!);
-
       if (!mounted) return;
 
       Navigator.of(context).pop();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Backup guardado correctamente')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (!mounted) return;
 

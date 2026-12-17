@@ -92,4 +92,22 @@ class CustomerAccountService extends PaymentDocumentService {
   Future<Uint8List> getAccountBalancePdf() {
     return _baseService.getPdf(endpoint: 'customer-account/balance/pdf');
   }
+
+  /// Excel con el debe y haber. Sin [customersId], el de todas las cuentas.
+  Future<Uint8List> getTransactionsExcel(
+    List<int>? customersId, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final file = await _baseService.getFile(
+      endpoint: 'customer-account/transactions/excel',
+      queryParams: {
+        if (customersId != null && customersId.isNotEmpty)
+          'customersId': customersId,
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
+    );
+    return file.bytes;
+  }
 }

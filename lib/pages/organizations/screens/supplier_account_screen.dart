@@ -3,6 +3,7 @@ import 'package:cofigril_app/models/business/supplier_account_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
 import 'package:cofigril_app/models/paged_result.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/generate_payment_document_dialog.dart';
+import 'package:cofigril_app/pages/organizations/dialogs/ledger_excel_dialog.dart';
 import 'package:cofigril_app/services/business/supplier_account_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
 import 'package:cofigril_app/widgets/business/account_filters_bar.dart';
@@ -170,12 +171,29 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
     );
   }
 
+  Future<void> _showLedgerExcelDialog() => showLedgerExcelDialog(
+    context,
+    title: 'Debe y haber - ${widget.supplierName}',
+    fileName: 'debe_haber_${widget.supplierId}.xlsx',
+    initialDateRange: _filters.dateRange,
+    onGenerate: (_, {startDate, endDate}) => _service.getTransactionsExcel(
+      [widget.supplierId],
+      startDate: startDate,
+      endDate: endDate,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text('Cuenta de ${widget.supplierName}'),
         actions: [
+          IconButton(
+            tooltip: 'Exportar debe y haber a Excel',
+            onPressed: _showLedgerExcelDialog,
+            icon: const Icon(Icons.table_view_outlined),
+          ),
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _loadAccount,

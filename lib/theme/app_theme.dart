@@ -74,7 +74,7 @@ class AppTheme {
     chipTheme: ChipThemeData(
       backgroundColor: colors.surfaceContainerLow,
       selectedColor: colors.primaryContainer,
-      labelStyle: AppTypography.labelMedium,
+      labelStyle: AppTypography.labelMedium.copyWith(color: colors.onSurface),
       side: BorderSide(color: colors.outlineVariant),
       shape: const StadiumBorder(),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

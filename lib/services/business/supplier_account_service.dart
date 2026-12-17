@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cofigril_app/models/business/supplier_account_model.dart';
 import 'package:cofigril_app/models/business/transaction_model.dart';
 import 'package:cofigril_app/models/inventory/movement_with_debt.dart';
@@ -51,5 +53,23 @@ class SupplierAccountService extends PaymentDocumentService {
         TransactionModel.fromJson,
       ),
     );
+  }
+
+  /// Excel con el debe y haber. Sin [suppliersId], el de todas las cuentas.
+  Future<Uint8List> getTransactionsExcel(
+    List<int>? suppliersId, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final file = await _baseService.getFile(
+      endpoint: 'supplier-account/transactions/excel',
+      queryParams: {
+        if (suppliersId != null && suppliersId.isNotEmpty)
+          'suppliersId': suppliersId,
+        if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+        if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
+      },
+    );
+    return file.bytes;
   }
 }

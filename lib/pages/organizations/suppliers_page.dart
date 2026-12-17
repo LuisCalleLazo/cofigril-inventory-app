@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'package:cofigril_app/models/business/supplier_model.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/create_supplier_dialog.dart';
+import 'package:cofigril_app/pages/organizations/dialogs/ledger_excel_dialog.dart';
 import 'package:cofigril_app/pages/organizations/dialogs/update_supplier_dialog.dart';
 import 'package:cofigril_app/pages/organizations/screens/supplier_account_screen.dart';
+import 'package:cofigril_app/services/business/supplier_account_service.dart';
 import 'package:cofigril_app/services/business/supplier_service.dart';
 import 'package:cofigril_app/widgets/button/cofi_action_button.dart';
+import 'package:cofigril_app/widgets/button/cofi_action_outline_button.dart';
 import 'package:cofigril_app/widgets/dialog/cofi_dialog.dart';
+import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
@@ -19,6 +23,7 @@ class SuppliersPage extends StatefulWidget {
 
 class _SuppliersPageState extends State<SuppliersPage> {
   final SupplierService _supplierService = SupplierService();
+  final _supplierAccountService = SupplierAccountService();
   final _codeOrNameController = TextEditingController();
   List<SupplierModel> _suppliers = [];
   bool _isLoading = true;
@@ -65,6 +70,18 @@ class _SuppliersPageState extends State<SuppliersPage> {
       _loadSuppliers();
     }
   }
+
+  Future<void> _showLedgerExcelDialog() => showLedgerExcelDialog(
+    context,
+    title: 'Debe y haber - Proveedores',
+    fileName: 'debe_haber_proveedores.xlsx',
+    holdersLabel: 'Proveedores',
+    holders: [
+      for (final s in _suppliers)
+        CofiDropdownItem(id: s.id, label: '${s.supplierCode} - ${s.name}'),
+    ],
+    onGenerate: _supplierAccountService.getTransactionsExcel,
+  );
 
   @override
   void dispose() {
@@ -131,6 +148,11 @@ class _SuppliersPageState extends State<SuppliersPage> {
                 spacing: 20,
                 runSpacing: 10,
                 children: [
+                  CofiActionOutlineButton(
+                    text: "Debe y haber",
+                    icon: Icons.table_view_outlined,
+                    onPressed: _showLedgerExcelDialog,
+                  ),
                   CofiActionButton(
                     text: "Nuevo Proveedor",
                     icon: Icons.add,
