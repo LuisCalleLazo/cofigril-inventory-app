@@ -238,6 +238,133 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
   // ── Fila 1: Número | Tipo | Almacén | T.Cambio | Fecha ──────────────────
   Widget _buildRow1(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final isNarrow = width < 700;
+
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: CofiTextInput(
+              controller: widget.numberController,
+              labelText: 'Número',
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: (v) {
+                final required = CofiValidators.required(v);
+                if (required != null) return required;
+                return null;
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          CofiObjectDropdownInput<VoucherTypeModel>(
+            items: CofiObjectDropdownItem.fromObjectList<VoucherTypeModel>(
+              widget.voucherTypes,
+              idSelector: (p) => p.id,
+              labelSelector: (p) => "${p.code} - ${p.name}",
+              subtitleSelector: (p) =>
+                  p.voucherCategory == VoucherCategoryEnum.income
+                  ? "INGRESO"
+                  : "SALIDA",
+            ),
+            label: 'Tipo de movimiento *',
+            initialValue: widget.voucherTypeSelected == null
+                ? null
+                : CofiObjectDropdownItem.fromObject<VoucherTypeModel>(
+                    widget.voucherTypeSelected!,
+                    idSelector: (p) => p.id,
+                    labelSelector: (p) => "${p.code} - ${p.name}",
+                    subtitleSelector: (p) =>
+                        p.voucherCategory == VoucherCategoryEnum.income
+                        ? "INGRESO"
+                        : "SALIDA",
+                  ),
+            isLoading: widget.isInitLoading,
+            onChanged: (item) => widget.onVoucherTypeChanged(item?.object),
+          ),
+          const SizedBox(height: 10),
+          CofiObjectDropdownInput<WarehouseLocationsListModel>(
+            items:
+                CofiObjectDropdownItem.fromObjectList<
+                  WarehouseLocationsListModel
+                >(
+                  widget.warehouses,
+                  idSelector: (p) => p.id,
+                  labelSelector: (p) => p.name,
+                ),
+            label: 'Almacén *',
+            initialValue: widget.warehouseSelected == null
+                ? null
+                : CofiObjectDropdownItem.fromObject<
+                    WarehouseLocationsListModel
+                  >(
+                    widget.warehouseSelected!,
+                    idSelector: (p) => p.id,
+                    labelSelector: (p) => p.name,
+                  ),
+            isLoading: widget.isLoadingWarehouse,
+            onChanged: (item) => widget.onWarehouseChanged(item?.object),
+          ),
+          if (widget.voucherTypeSelected?.code == 'TK' ||
+              widget.voucherTypeSelected?.code == 'TA' ||
+              widget.voucherTypeSelected?.code == 'TO') ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: CofiTextInput(
+                controller: widget.folderController,
+                labelText: 'Telonario',
+                keyboardType: TextInputType.text,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: CofiTextInput(
+              controller: widget.exchangeRateController,
+              labelText: 'T. Cambio',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: InkWell(
+              onTap: widget.onSelectDate,
+              borderRadius: BorderRadius.circular(12),
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Fecha',
+                  prefixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  filled: true,
+                  fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.4),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                ),
+                child: Text(
+                  '${widget.date.day.toString().padLeft(2, '0')}/'
+                  '${widget.date.month.toString().padLeft(2, '0')}/'
+                  '${widget.date.year}',
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -375,6 +502,79 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
       'TK' => 'Nro. Pedido',
       _ => 'Nro. Referencia',
     };
+    final width = MediaQuery.sizeOf(context).width;
+    final isNarrow = width < 700;
+
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CofiDropdownInput(
+            isLoading: widget.isInitLoading,
+            items: widget.employees,
+            label: 'Empleado',
+            prefixIcon: Icons.store_mall_directory,
+            initialValue: widget.employeeId,
+            onChanged: widget.onEmployeeChanged,
+          ),
+          if (widget.isIncome) ...[
+            const SizedBox(height: 10),
+            CofiDropdownInput(
+              isLoading: widget.isInitLoading,
+              items: widget.suppliers,
+              label: 'Proveedor',
+              prefixIcon: Icons.store_outlined,
+              initialValue: widget.supplierId,
+              onChanged: widget.onSupplierChanged,
+            ),
+          ],
+          if (widget.voucherTypeSelected?.code == 'TK') ...[
+            const SizedBox(height: 10),
+            CofiDropdownInput(
+              isLoading: widget.isInitLoading,
+              items: widget.customers,
+              label: 'Cliente',
+              prefixIcon: Icons.person_outline,
+              initialValue: widget.customerId,
+              onChanged: widget.onCustomerChanged,
+            ),
+          ],
+          const SizedBox(height: 10),
+          CofiTextInput(
+            controller: widget.refMovController,
+            labelText: referenceLabel,
+            prefixIcon: Icons.receipt_outlined,
+          ),
+          if (widget.voucherTypeSelected?.code == 'TK' ||
+              widget.voucherTypeSelected?.code == 'TC') ...[
+            const SizedBox(height: 10),
+            CofiDropdownInput(
+              items: widget.paymentOptions,
+              label: 'Forma de pago',
+              prefixIcon: Icons.payments_outlined,
+              initialValue: widget.paymentTypeId,
+              onChanged: widget.onPaymentTypeChanged,
+            ),
+            if (widget.paymentTypeId == 2) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: CofiTextInput(
+                  controller: widget.creditDaysController,
+                  labelText: 'Días crédito',
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  prefixIcon: Icons.calendar_month_outlined,
+                ),
+              ),
+            ],
+          ],
+        ],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -468,6 +668,51 @@ class _MovHeaderFormState extends State<MovHeaderForm> {
 
   // ── Fila 2: campos condicionales según tipo ──────────────────────────────
   Widget _buildGenerateProductRow(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isNarrow = width < 700;
+
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CofiDropdownInput(
+            isLoading: widget.isInitLoading,
+            items: widget.finishedProducts,
+            label: 'PRODUCTO TERMINADO *',
+            prefixIcon: Icons.inventory_2_outlined,
+            initialValue: widget.finishProductId,
+            onChanged: widget.onProductChanged,
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: CofiTextInput(
+              labelText: "Partida",
+              prefixIcon: Icons.qr_code_2_outlined,
+              controller: widget.lotController,
+
+              validator: CofiValidators.required,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: CofiTextInput(
+              labelText: "Cantidad [Madejas]",
+              prefixIcon: Icons.numbers_outlined,
+              controller: widget.amountController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textInputAction: TextInputAction.done,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
+              validator: CofiValidators.numeric,
+            ),
+          ),
+        ],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

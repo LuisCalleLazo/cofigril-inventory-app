@@ -1088,6 +1088,11 @@ class _UpdateMovScreenState extends State<UpdateMovScreen> {
           : null,
       'employee': employeeLabel.isEmpty ? null : employeeLabel,
       'person': personLabel?.isEmpty ?? true ? null : personLabel,
+      'personId': _isIncome
+          ? _supplierId
+          : _isEgress
+          ? _customerId
+          : null,
       'generateProduct': generateProduct,
       'details': details,
     };

@@ -35,6 +35,9 @@ const _movementCategories = [
   CofiDropdownItem(id: 4, label: 'COLORES Y AUXILIARES'),
 ];
 
+/// Acciones del menú de más opciones (usado en el header compacto de móvil).
+enum _MovAction { detailMov, detailFinishedProduct, historic }
+
 class WarehousesMovPage extends StatefulWidget {
   static String name = 'warehouse_mov_page';
 
@@ -50,6 +53,15 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
   static const double _kTwoColumnsMin = 620; // 2 filtros por fila
   static const double _kFilterSpacing = 10;
   static const double _kFieldHeight = 48;
+
+  // ── Breakpoint móvil (misma lógica que products_page) ────────────────────
+  static const double _narrowBreakpoint = 900; // < 900 -> móvil/compacto
+
+  // Keys para conservar el estado de cada filtro al cambiar de layout
+  // (ej. al girar la tablet o redimensionar la ventana).
+  final List<GlobalKey> _filterKeys = List.generate(7, (_) => GlobalKey());
+
+  bool _showFilters = false; // solo aplica en móvil
 
   // ── Servicios ────────────────────────────────────────────────────────────
   final _movementService = MovementService();
@@ -920,22 +932,121 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
 
   // ── Barra de filtros responsive ──────────────────────────────────────────
   //
-  // Fila 1: búsqueda + botón agregar.
-  // Fila 2: filtros en cuadrícula (4 / 2 / 1 columnas según ancho disponible).
+  // Mobile (_narrowBreakpoint): búsqueda + botón filtro (abre panel colapsable
+  // con AnimatedSize) + botón agregar + más acciones en PopupMenu.
+  // Tablet / Escritorio: filtros en cuadrícula (4 / 2 / 1 columnas) y acciones
+  // en una fila (o Wrap si no entran).
   //
-  // Se usa el ancho REAL disponible (constraints.maxWidth), que ya descuenta
-  // el menú lateral, así que funciona igual en 1366x768 que en pantallas
-  // grandes, sin depender del zoom del navegador.
+  // Se usa el ancho REAL disponible (constraints.maxWidth).
   Widget _buildFilterBar(ColorScheme cs) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+
+        // ── Mobile: búsqueda + botones al lado (misma fila) ─────
+        if (width < _narrowBreakpoint) {
+          final activeCount = _activeFiltersCount;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: _filterKeys[0],
+                      child: _searchField(),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filledTonal(
+                    tooltip: _showFilters
+                        ? 'Ocultar filtros'
+                        : 'Mostrar filtros',
+                    onPressed: () =>
+                        setState(() => _showFilters = !_showFilters),
+                    icon: Badge(
+                      isLabelVisible: activeCount > 0,
+                      label: Text('$activeCount'),
+                      child: Icon(
+                        _showFilters
+                            ? Icons.filter_list_off
+                            : Icons.filter_list,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    tooltip: 'Agregar',
+                    icon: const Icon(Icons.add),
+                    onPressed: () async {
+                      final result = await Navigator.of(
+                        context,
+                      ).push<bool>(_slideRoute(const GenerateMovScreen()));
+                      if (result == true) {
+                        _loadMovements(resetPage: true);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  PopupMenuButton<_MovAction>(
+                    tooltip: 'Más acciones',
+                    icon: const Icon(Icons.more_vert),
+                    onSelected: (action) => _runMovAction(context, action),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: _MovAction.detailMov,
+                        child: ListTile(
+                          leading: Icon(Icons.picture_as_pdf),
+                          title: Text('Detalle Mov.'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: _MovAction.detailFinishedProduct,
+                        child: ListTile(
+                          leading: Icon(Icons.picture_as_pdf),
+                          title: Text('Producto Term.'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: _MovAction.historic,
+                        child: ListTile(
+                          leading: Icon(Icons.history),
+                          title: Text('Historicos'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // Panel de filtros colapsable (mantiene estado al ocultarse)
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: Visibility(
+                  visible: _showFilters,
+                  maintainState: true,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: _buildFiltersGrid(width, columns: 1, cs: cs),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        // ── Tablet / Escritorio ───────────────────────────────────────────
         final columns = width >= _kFourColumnsMin
             ? 4
             : width >= _kTwoColumnsMin
             ? 2
             : 1;
-        final compact = width < _kTwoColumnsMin;
         final itemWidth = (width - _kFilterSpacing * (columns - 1)) / columns;
 
         final filters = <Widget>[
@@ -950,42 +1061,80 @@ class _WarehousesMovPageState extends State<WarehousesMovPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (compact) ...[
-              _searchField(),
-              const SizedBox(height: _kFilterSpacing),
-              _addButton(),
-              const SizedBox(height: _kFilterSpacing),
-              _addReportDetailMov(),
-              const SizedBox(height: _kFilterSpacing),
-              _addReportDetailMovFinishedProduct(),
-              const SizedBox(height: _kFilterSpacing),
-              _addReportMovementHistoric(),
-            ] else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: _searchField()),
-                  const SizedBox(width: _kFilterSpacing),
-                  _addButton(),
-                  const SizedBox(width: _kFilterSpacing),
-                  _addReportDetailMov(),
-                  const SizedBox(height: _kFilterSpacing),
-                  _addReportDetailMovFinishedProduct(),
-                  const SizedBox(height: _kFilterSpacing),
-                  _addReportMovementHistoric(),
-                ],
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: _searchField()),
+                const SizedBox(width: _kFilterSpacing),
+                _addButton(),
+                const SizedBox(width: _kFilterSpacing),
+                _addReportDetailMov(),
+                const SizedBox(width: _kFilterSpacing),
+                _addReportDetailMovFinishedProduct(),
+                const SizedBox(width: _kFilterSpacing),
+                _addReportMovementHistoric(),
+              ],
+            ),
             const SizedBox(height: _kFilterSpacing),
             Wrap(
               spacing: _kFilterSpacing,
               runSpacing: _kFilterSpacing,
               children: [
-                for (final f in filters) SizedBox(width: itemWidth, child: f),
+                for (final f in filters)
+                  SizedBox(width: itemWidth, child: f),
               ],
             ),
           ],
         );
       },
+    );
+  }
+
+  // ── Acciones de reporte para móvil ───────────────────────────────────────
+  void _runMovAction(BuildContext context, _MovAction action) {
+    switch (action) {
+      case _MovAction.detailMov:
+        _showMovementDetails(context);
+      case _MovAction.detailFinishedProduct:
+        _showMovementDetailsFinishedProduct(context);
+      case _MovAction.historic:
+        _showMovementHistoric(context);
+    }
+  }
+
+  int get _activeFiltersCount => [
+    _selectedEmployeeId != null,
+    _selectedCategory != null,
+    _selectedIsActive != null,
+    _selectedVoucherId != 1,
+    _fromDate != null,
+  ].where((active) => active).length;
+
+  /// Grilla de filtros: reparte el ancho disponible en N columnas iguales.
+  Widget _buildFiltersGrid(
+    double width, {
+    required int columns,
+    required ColorScheme cs,
+  }) {
+    const spacing = 12.0;
+    final itemWidth = ((width - spacing * (columns - 1)) / columns)
+        .floorToDouble();
+
+    final filters = <Widget>[
+      _voucherTypeDropdown(),
+      _warehouseDropdown(),
+      _categoryDropdown(),
+      _dateRangeChip(cs),
+      _employeeDropdown(),
+      _isActiveDropdown(),
+    ];
+
+    return Wrap(
+      spacing: spacing,
+      runSpacing: 10,
+      children: [
+        for (final f in filters) SizedBox(width: itemWidth, child: f),
+      ],
     );
   }
 

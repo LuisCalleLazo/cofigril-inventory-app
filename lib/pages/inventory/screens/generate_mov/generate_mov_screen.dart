@@ -103,6 +103,10 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       _selectedVoucherType?.voucherCategory == VoucherCategoryEnum.egress;
   bool get _withDetails => _selectedVoucherType?.withDetails ?? false;
 
+  bool get _showTypeProcess =>
+      _selectedWarehouse?.category == ProductCategoryEnum.finishedProduct &&
+      _selectedVoucherType?.voucherCategory == VoucherCategoryEnum.income;
+
   MovMode get _movMode {
     final category = _selectedWarehouse?.category;
     final voucherType = _selectedVoucherType;
@@ -1208,6 +1212,7 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
       movMode: _movMode,
       products: _products,
       productService: _productService,
+      showTypeProcess: _showTypeProcess,
     );
     if (result == null || !mounted) return;
 
@@ -1674,6 +1679,11 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
           : null,
       'employee': employeeLabel.isEmpty ? null : employeeLabel,
       'person': personLabel?.isEmpty ?? true ? null : personLabel,
+      'personId': _isIncome
+          ? _supplierId
+          : _isEgress
+          ? _customerId
+          : null,
       'generateProduct': generateProduct,
       'details': details,
     };
@@ -1722,6 +1732,23 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
     }
   }
 
+  // ── Botón limpiar formulario (reutilizable) ─────────────────────────────
+  Widget _buildCleanButton(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: (_isSubmitting || _isPreviewing)
+          ? null
+          : _confirmClearDraft,
+      icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+      label: const Text('Limpiar'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.error,
+        side: BorderSide(
+          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.5),
+        ),
+      ),
+    );
+  }
+
   // ── BUILD ──────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -1757,23 +1784,12 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
                     ),
                   ),
                 ),
-              // Botón Limpiar formulario
-              OutlinedButton.icon(
-                onPressed: (_isSubmitting || _isPreviewing)
-                    ? null
-                    : _confirmClearDraft,
-                icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-                label: const Text('Limpiar'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                  side: BorderSide(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.error.withValues(alpha: 0.5),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
+              // En pantallas pequeñas (< 500px) el botón Limpiar se mueve al body
+              // para no desbordar el AppBar junto con Vista previa y Registrar.
+              if (MediaQuery.sizeOf(context).width >= 500) ...[
+                _buildCleanButton(context),
+                const SizedBox(width: 8),
+              ],
               OutlinedButton.icon(
                 onPressed: (_isSubmitting || _isPreviewing) ? null : _preview,
                 icon: _isPreviewing
@@ -1805,6 +1821,15 @@ class _GenerateMovScreenState extends State<GenerateMovScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // ── Botón Limpiar en mobile (arriba, antes de la cabecera) ──
+                if (MediaQuery.sizeOf(context).width < 500) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: _buildCleanButton(context),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
                 // ── Cabecera ────────────────────────────────────────────────
                 SectionCard(
                   title: 'Cabecera del movimiento',

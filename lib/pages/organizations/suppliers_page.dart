@@ -13,6 +13,9 @@ import 'package:cofigril_app/widgets/input/cofi_dropdown_base.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
+/// Acciones del menú de más opciones (usado en el header compacto de móvil).
+enum _SupplierAction { ledger, add }
+
 class SuppliersPage extends StatefulWidget {
   static String name = 'supplier_page';
   const SuppliersPage({super.key});
@@ -22,6 +25,14 @@ class SuppliersPage extends StatefulWidget {
 }
 
 class _SuppliersPageState extends State<SuppliersPage> {
+  // ── Breakpoint móvil (misma lógica que products_page) ────────────────────
+  static const double _narrowBreakpoint = 900; // < 900 -> móvil/compacto
+
+  // Keys para conservar el estado de cada filtro al cambiar de layout.
+  final List<GlobalKey> _filterKeys = List.generate(1, (_) => GlobalKey());
+
+  bool _showFilters = false; // solo aplica en móvil
+
   final SupplierService _supplierService = SupplierService();
   final _supplierAccountService = SupplierAccountService();
   final _codeOrNameController = TextEditingController();
@@ -114,31 +125,92 @@ class _SuppliersPageState extends State<SuppliersPage> {
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 768;
+              final width = constraints.maxWidth;
 
+              // ── Mobile: búsqueda + botones al lado (misma fila) ─────
+              if (width < _narrowBreakpoint) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: _filterKeys[0],
+                            child: _buildSearchField(),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          tooltip: _showFilters
+                              ? 'Ocultar filtros'
+                              : 'Mostrar filtros',
+                          onPressed: () =>
+                              setState(() => _showFilters = !_showFilters),
+                          icon: Icon(
+                            _showFilters
+                                ? Icons.filter_list_off
+                                : Icons.filter_list,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filled(
+                          tooltip: 'Nuevo Proveedor',
+                          icon: const Icon(Icons.add),
+                          onPressed: () async {
+                            await showDialog(
+                              context: context,
+                              builder: (_) =>
+                                  CreateSupplierDialog(onCreated: _loadSuppliers),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                        PopupMenuButton<_SupplierAction>(
+                          tooltip: 'Más acciones',
+                          icon: const Icon(Icons.more_vert),
+                          onSelected: (action) =>
+                              _runSupplierAction(context, action),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: _SupplierAction.ledger,
+                              child: ListTile(
+                                leading: Icon(Icons.table_view_outlined),
+                                title: Text('Debe y haber'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    // Panel de filtros colapsable (solo el search en mobile)
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeInOut,
+                      alignment: Alignment.topCenter,
+                      child: Visibility(
+                        visible: _showFilters,
+                        maintainState: true,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: _buildSearchField(),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              // ── Tablet / Escritorio ───────────────────────────────────────
               final filters = Wrap(
                 spacing: 20,
                 runSpacing: 10,
                 children: [
                   SizedBox(
-                    width: isNarrow ? double.infinity : 300,
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: 'Buscar proveedores...',
-                        prefixIcon: Icon(Icons.search, size: 20),
-                        isDense: true,
-                      ),
-                      onChanged: (v) {
-                        _codeOrNameController.text = v;
-                        if (_debounce?.isActive ?? false) _debounce!.cancel();
-                        _debounce = Timer(
-                          const Duration(milliseconds: 400),
-                          () {
-                            _loadSuppliers();
-                          },
-                        );
-                      },
-                    ),
+                    width: 300,
+                    child: _buildSearchField(),
                   ),
                 ],
               );
@@ -166,13 +238,6 @@ class _SuppliersPageState extends State<SuppliersPage> {
                   ),
                 ],
               );
-
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [filters, const SizedBox(height: 10), actions],
-                );
-              }
 
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -300,5 +365,40 @@ class _SuppliersPageState extends State<SuppliersPage> {
               ),
       ],
     );
+  }
+
+  /// Campo de búsqueda reutilizable (mobile y desktop).
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _codeOrNameController,
+      decoration: const InputDecoration(
+        hintText: 'Buscar proveedores...',
+        prefixIcon: Icon(Icons.search, size: 20),
+        isDense: true,
+      ),
+      onChanged: (v) {
+        _codeOrNameController.text = v;
+        if (_debounce?.isActive ?? false) _debounce!.cancel();
+        _debounce = Timer(
+          const Duration(milliseconds: 400),
+          () {
+            _loadSuppliers();
+          },
+        );
+      },
+    );
+  }
+
+  /// Ejecuta la acción seleccionada del menú popup (móvil).
+  void _runSupplierAction(BuildContext context, _SupplierAction action) {
+    switch (action) {
+      case _SupplierAction.ledger:
+        _showLedgerExcelDialog();
+      case _SupplierAction.add:
+        showDialog(
+          context: context,
+          builder: (_) => CreateSupplierDialog(onCreated: _loadSuppliers),
+        );
+    }
   }
 }

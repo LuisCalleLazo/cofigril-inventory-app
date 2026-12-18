@@ -25,6 +25,7 @@ class BulkPackageInsertDialog extends StatefulWidget {
   final List<CofiDropdownItem> products;
   final ProductService productService;
   final int? warehouseId;
+  final bool showTypeProcess;
 
   const BulkPackageInsertDialog({
     super.key,
@@ -32,6 +33,7 @@ class BulkPackageInsertDialog extends StatefulWidget {
     required this.products,
     required this.productService,
     this.warehouseId,
+    this.showTypeProcess = false,
   });
 
   /// Abre el dialog y devuelve [BulkInsertResult] o `null` si se cancela.
@@ -40,6 +42,8 @@ class BulkPackageInsertDialog extends StatefulWidget {
     required MovMode movMode,
     required List<CofiDropdownItem> products,
     required ProductService productService,
+    int? warehouseId,
+    bool showTypeProcess = false,
   }) {
     return showDialog<BulkInsertResult>(
       context: context,
@@ -48,6 +52,8 @@ class BulkPackageInsertDialog extends StatefulWidget {
         movMode: movMode,
         products: products,
         productService: productService,
+        warehouseId: warehouseId,
+        showTypeProcess: showTypeProcess,
       ),
     );
   }
@@ -62,8 +68,11 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
 
   // ── Estado compartido ───────────────────────────────────────────────
   int? _productId;
+  String? _typeProcess;
   String? _errorMessage;
   bool _isLoading = false;
+
+  static const _typeProcesses = ['SUAVIZADO', 'TEÑIDO', 'VAPORIZADO'];
 
   // ── Estado modo free-text ───────────────────────────────────────────
   final _lotCtrl = TextEditingController();
@@ -184,6 +193,7 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
       for (int pkg = from; pkg <= to; pkg++) {
         final item = MovItem();
         item.productId = _productId;
+        item.typeProcess = _typeProcess;
         item.lotNumberController.text = lot;
         item.packageNumberController.text = '$pkg';
         item.quantityController.text = qty;
@@ -215,6 +225,7 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
         final pkg = lotPkgs[i];
         final item = MovItem();
         item.productId = _productId;
+        item.typeProcess = _typeProcess;
         item.lotId = pkg.lotId;
         item.lotNumber = pkg.lotNumber;
         item.packageId = pkg.packageId;
@@ -334,6 +345,38 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
                   ),
                   const SizedBox(height: 12),
 
+                  // ── Tipo proceso (si aplica) ────────────────────────────
+                  if (widget.showTypeProcess) ...[
+                    const SizedBox(height: 8),
+                    CofiDropdownInput(
+                      items: List.generate(
+                        _typeProcesses.length,
+                        (index) => CofiDropdownItem(
+                          id: index + 1,
+                          label: _typeProcesses[index],
+                        ),
+                      ),
+                      label: 'Tipo proceso',
+                      initialValue: _typeProcess == null
+                          ? null
+                          : _typeProcesses.indexOf(_typeProcess!) + 1,
+                      isLoading: _isInserting || _isLoading,
+                      onChanged: (_isInserting || _isLoading)
+                          ? null
+                          : (v) {
+                              setState(() {
+                                _typeProcess = v == null
+                                    ? null
+                                    : _typeProcesses[v - 1];
+                              });
+                            },
+                      validator: widget.showTypeProcess
+                          ? (v) =>
+                                v == null ? 'Selecciona el tipo proceso' : null
+                          : null,
+                    ),
+                  ],
+
                   // ── Campos según modo ─────────────────────────────────
                   if (_isFreeText) ..._buildFreeTextFields(cs, theme),
                   if (!_isFreeText) ..._buildDropdownFields(cs, theme),
@@ -435,6 +478,7 @@ class _BulkPackageInsertDialogState extends State<BulkPackageInsertDialog> {
   // ── Campos modo texto libre ────────────────────────────────────────────────
   List<Widget> _buildFreeTextFields(ColorScheme cs, ThemeData theme) {
     return [
+      const SizedBox(height: 12),
       CofiTextInput(
         controller: _lotCtrl,
         labelText: 'Número de lote',

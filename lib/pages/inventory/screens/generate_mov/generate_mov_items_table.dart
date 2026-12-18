@@ -115,30 +115,68 @@ class MovItemsTable extends StatelessWidget {
               ),
               border: Border(bottom: BorderSide(color: cs.outlineVariant)),
             ),
-            child: Row(
-              children: [
-                Icon(Icons.list_alt_outlined, size: 18, color: cs.primary),
-                const SizedBox(width: 8),
-                Text(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 600;
+
+                final icon = Icon(Icons.list_alt_outlined, size: 18, color: cs.primary);
+                final title = Text(
                   'Ítems del movimiento',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: cs.onSurface,
                   ),
-                ),
-                const Spacer(),
-                if (movMode.hasPackage && onBulkInsert != null)
+                );
+
+                final buttons = <Widget>[];
+                if (movMode.hasPackage && onBulkInsert != null) {
+                  buttons.add(
+                    TextButton.icon(
+                      onPressed: onBulkInsert,
+                      icon: const Icon(Icons.playlist_add, size: 18),
+                      label: const Text('Insertar rango'),
+                    ),
+                  );
+                }
+                buttons.add(
                   TextButton.icon(
-                    onPressed: onBulkInsert,
-                    icon: const Icon(Icons.playlist_add, size: 18),
-                    label: const Text('Insertar rango'),
+                    onPressed: onAddItem,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Agregar ítem'),
                   ),
-                TextButton.icon(
-                  onPressed: onAddItem,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Agregar ítem'),
-                ),
-              ],
+                );
+
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          icon,
+                          const SizedBox(width: 8),
+                          Expanded(child: title),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: buttons,
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: 8),
+                    title,
+                    const Spacer(),
+                    ...buttons,
+                  ],
+                );
+              },
             ),
           ),
           Padding(
@@ -165,7 +203,7 @@ class MovItemsTable extends StatelessWidget {
                     ),
                   ),
                 ),
-                _buildTotalFooter(cs, theme),
+                _buildTotalFooter(context, cs, theme),
               ],
             ),
           ),
@@ -417,279 +455,599 @@ class MovItemsTable extends StatelessWidget {
     ThemeData theme,
   ) {
     final item = items[idx];
+    final width = MediaQuery.sizeOf(context).width;
+    final isNarrow = width < 700;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Contador
-          SizedBox(
-            width: 30,
-            child: Text(
-              '${idx + 1}',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // Producto / Repuesto
-          Expanded(flex: 3, child: _buildProductField(context, idx, item)),
-
-          if (_showTypeProcess) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: CofiDropdownInput(
-                items: List.generate(
-                  _typeProcesses.length,
-                  (index) => CofiDropdownItem(
-                    id: index + 1,
-                    label: _typeProcesses[index],
-                  ),
-                ),
-                label: 'Tipo proceso',
-                initialValue: _typeProcesses.contains(item.typeProcess)
-                    ? _typeProcesses.indexOf(item.typeProcess!) + 1
-                    : null,
-                validator: isUpdateMode
-                    ? null
-                    : (value) => value == null ? 'Campo requerido' : null,
-                onChanged: (value) {
-                  item.typeProcess = value == null
-                      ? null
-                      : _typeProcesses[value - 1];
-                  onItemChanged();
-                },
-              ),
-            ),
-          ],
-
-          // Máquina (solo repuestos)
-          if (movMode.hasMachine) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: CofiDropdownInput(
-                isLoading: isInitLoading,
-                items: machines,
-                label: 'Máquina',
-                initialValue: item.machineId,
-                onChanged: (v) => onMachineChanged(idx, v),
-              ),
-            ),
-          ],
-
-          // Lote
-          if (movMode.hasLot) ...[
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: _buildLotField(context, idx, item)),
-          ],
-
-          if (_hasQuality) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: CofiDropdownInput(
-                items: List.generate(
-                  _qualities.length,
-                  (index) =>
-                      CofiDropdownItem(id: index + 1, label: _qualities[index]),
-                ),
-                label: 'Calidad',
-                initialValue:
-                    item.quality == null || !_qualities.contains(item.quality)
-                    ? null
-                    : _qualities.indexOf(item.quality!) + 1,
-                validator: (value) => value == null ? 'Requerido' : null,
-                onChanged: (value) {
-                  item.quality = value == null ? null : _qualities[value - 1];
-                  onItemChanged();
-                },
-              ),
-            ),
-          ],
-
-          // Bulto / Partida
-          if (movMode.hasPackage) ...[
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: _buildPackageField(context, idx, item)),
-          ],
-
-          const SizedBox(width: 8),
-
-          // Cantidad
-          Expanded(
-            flex: 1,
-            child: CofiTextInput(
-              controller: item.quantityController,
-              focusNode: item.quantityFocusNode,
-              labelText: 'Cantidad',
-              keyboardType: TextInputType.number,
-              textInputAction: movMode.hasCost
-                  ? TextInputAction.next
-                  : TextInputAction.done,
-              enabled: movMode == MovMode.spareIn || item.unitMeasure != null,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                if (movMode.limitStock && item.availableStock != null)
-                  _MaxQuantityFormatter(item.availableStock!),
-              ],
-              onChanged: (_) => onItemChanged(),
-              onSubmitted: (_) {
-                if (!movMode.hasCost) {
-                  onAddItem();
-                }
-              },
-              validator: (v) {
-                if (movMode != MovMode.spareIn && item.unitMeasure == null) {
-                  return null;
-                }
-                final required = CofiValidators.required(v);
-                if (required != null) return required;
-                if (movMode.limitStock && item.availableStock != null) {
-                  final entered = double.tryParse(v!.replaceAll(',', '.')) ?? 0;
-                  if (entered > item.availableStock!) {
-                    return 'Máx: ${item.availableStock!.toStringAsFixed(2)}';
-                  }
-                }
-                return null;
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // Cantidad Bruta (solo rawMaterialIn)
-          if (movMode == MovMode.rawMaterialIn) ...[
-            Expanded(
-              flex: 1,
-              child: CofiTextInput(
-                controller: item.quantityGrossController,
-                labelText: 'Cant. Bruta',
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textInputAction: TextInputAction.next,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                ],
-                onChanged: (_) => onItemChanged(),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-
-          // U.M.
-          Expanded(
-            flex: 1,
-            child: Align(
-              alignment: AlignmentGeometry.directional(-1, 1),
-              child: Chip(
-                avatar: Icon(
-                  Icons.straighten,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                label: Text(
-                  item.unitMeasure ??
-                      (movMode == MovMode.spareIn ? 'U' : 'Sin unidad'),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ),
-
-          // Costo / Precio
-          if (movMode.hasCost) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 1,
-              child: CofiTextInput(
-                controller: item.costController,
-                labelText: movMode.costLabel,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textInputAction: TextInputAction.done,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                ],
-                onChanged: (_) => onItemChanged(),
-                onSubmitted: (_) => onAddItem(),
-                validator: (v) {
-                  return CofiValidators.compose(v, [
-                    CofiValidators.required,
-                    CofiValidators.numeric,
-                  ]);
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // Total por fila
-            Expanded(
-              flex: 1,
-              child: item.total > 0
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: cs.primary.withValues(alpha: 0.2),
-                        ),
-                      ),
+      child: isNarrow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Contador + eliminar en fila superior
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    SizedBox(
+                      width: 30,
                       child: Text(
-                        item.total.toStringAsFixed(2),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: cs.primary,
-                        ),
+                        '${idx + 1}',
                         textAlign: TextAlign.center,
-                      ),
-                    )
-                  : Text(
-                      '—',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-            ),
-          ],
+                    SizedBox(
+                      width: 40,
+                      child: IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.remove_circle_outline,
+                          size: 20,
+                          color: cs.error,
+                        ),
+                        tooltip: 'Eliminar ítem',
+                        onPressed:
+                            items.length > 1 ? () => onRemoveItem(idx) : null,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Producto / Repuesto (ancho completo)
+                SizedBox(
+                  width: double.infinity,
+                  child: _buildProductField(context, idx, item),
+                ),
+                if (_showTypeProcess) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CofiDropdownInput(
+                      items: List.generate(
+                        _typeProcesses.length,
+                        (index) => CofiDropdownItem(
+                          id: index + 1,
+                          label: _typeProcesses[index],
+                        ),
+                      ),
+                      label: 'Tipo proceso',
+                      initialValue: _typeProcesses.contains(item.typeProcess)
+                          ? _typeProcesses.indexOf(item.typeProcess!) + 1
+                          : null,
+                      validator: isUpdateMode
+                          ? null
+                          : (value) => value == null ? 'Campo requerido' : null,
+                      onChanged: (value) {
+                        item.typeProcess = value == null
+                            ? null
+                            : _typeProcesses[value - 1];
+                        onItemChanged();
+                      },
+                    ),
+                  ),
+                ],
+                // Máquina (solo repuestos)
+                if (movMode.hasMachine) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CofiDropdownInput(
+                      isLoading: isInitLoading,
+                      items: machines,
+                      label: 'Máquina',
+                      initialValue: item.machineId,
+                      onChanged: (v) => onMachineChanged(idx, v),
+                    ),
+                  ),
+                ],
+                // Lote
+                if (movMode.hasLot) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: _buildLotField(context, idx, item),
+                  ),
+                ],
+                if (_hasQuality) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CofiDropdownInput(
+                      items: List.generate(
+                        _qualities.length,
+                        (index) =>
+                            CofiDropdownItem(id: index + 1, label: _qualities[index]),
+                      ),
+                      label: 'Calidad',
+                      initialValue:
+                          item.quality == null || !_qualities.contains(item.quality)
+                          ? null
+                          : _qualities.indexOf(item.quality!) + 1,
+                      validator: (value) => value == null ? 'Requerido' : null,
+                      onChanged: (value) {
+                        item.quality = value == null ? null : _qualities[value - 1];
+                        onItemChanged();
+                      },
+                    ),
+                  ),
+                ],
+                // Bulto / Partida
+                if (movMode.hasPackage) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: _buildPackageField(context, idx, item),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                // Cantidad
+                SizedBox(
+                  width: double.infinity,
+                  child: CofiTextInput(
+                    controller: item.quantityController,
+                    focusNode: item.quantityFocusNode,
+                    labelText: 'Cantidad',
+                    keyboardType: TextInputType.number,
+                    textInputAction: movMode.hasCost
+                        ? TextInputAction.next
+                        : TextInputAction.done,
+                    enabled: movMode == MovMode.spareIn || item.unitMeasure != null,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                      if (movMode.limitStock && item.availableStock != null)
+                        _MaxQuantityFormatter(item.availableStock!),
+                    ],
+                    onChanged: (_) => onItemChanged(),
+                    onSubmitted: (_) {
+                      if (!movMode.hasCost) {
+                        onAddItem();
+                      }
+                    },
+                    validator: (v) {
+                      if (movMode != MovMode.spareIn && item.unitMeasure == null) {
+                        return null;
+                      }
+                      final required = CofiValidators.required(v);
+                      if (required != null) return required;
+                      if (movMode.limitStock && item.availableStock != null) {
+                        final entered =
+                            double.tryParse(v!.replaceAll(',', '.')) ?? 0;
+                        if (entered > item.availableStock!) {
+                          return 'Máx: ${item.availableStock!.toStringAsFixed(2)}';
+                        }
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Cantidad Bruta (solo rawMaterialIn)
+                if (movMode == MovMode.rawMaterialIn) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: CofiTextInput(
+                      controller: item.quantityGrossController,
+                      labelText: 'Cant. Bruta',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                      ],
+                      onChanged: (_) => onItemChanged(),
+                    ),
+                  ),
+                ],
+                // U.M.
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: Align(
+                    alignment: AlignmentGeometry.directional(-1, 1),
+                    child: Chip(
+                      avatar: Icon(
+                        Icons.straighten,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      label: Text(
+                        item.unitMeasure ??
+                            (movMode == MovMode.spareIn ? 'U' : 'Sin unidad'),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+                // Costo / Precio
+                if (movMode.hasCost) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CofiTextInput(
+                      controller: item.costController,
+                      labelText: movMode.costLabel,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                      ],
+                      onChanged: (_) => onItemChanged(),
+                      onSubmitted: (_) => onAddItem(),
+                      validator: (v) {
+                        return CofiValidators.compose(v, [
+                          CofiValidators.required,
+                          CofiValidators.numeric,
+                        ]);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Total por fila
+                  SizedBox(
+                    width: double.infinity,
+                    child: item.total > 0
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primaryContainer.withValues(alpha: 0.3),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: cs.primary.withValues(alpha: 0.2),
+                              ),
+                            ),
+                            child: Text(
+                              item.total.toStringAsFixed(2),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: cs.primary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : Text(
+                            '—',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                ],
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Contador
+                SizedBox(
+                  width: 30,
+                  child: Text(
+                    '${idx + 1}',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
 
-          // Eliminar fila
-          SizedBox(
-            width: 40,
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.remove_circle_outline,
-                size: 20,
-                color: cs.error,
-              ),
-              tooltip: 'Eliminar ítem',
-              onPressed: items.length > 1 ? () => onRemoveItem(idx) : null,
+                // Producto / Repuesto
+                Expanded(flex: 3, child: _buildProductField(context, idx, item)),
+
+                if (_showTypeProcess) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: CofiDropdownInput(
+                      items: List.generate(
+                        _typeProcesses.length,
+                        (index) => CofiDropdownItem(
+                          id: index + 1,
+                          label: _typeProcesses[index],
+                        ),
+                      ),
+                      label: 'Tipo proceso',
+                      initialValue: _typeProcesses.contains(item.typeProcess)
+                          ? _typeProcesses.indexOf(item.typeProcess!) + 1
+                          : null,
+                      validator: isUpdateMode
+                          ? null
+                          : (value) => value == null ? 'Campo requerido' : null,
+                      onChanged: (value) {
+                        item.typeProcess = value == null
+                            ? null
+                            : _typeProcesses[value - 1];
+                        onItemChanged();
+                      },
+                    ),
+                  ),
+                ],
+
+                // Máquina (solo repuestos)
+                if (movMode.hasMachine) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: CofiDropdownInput(
+                      isLoading: isInitLoading,
+                      items: machines,
+                      label: 'Máquina',
+                      initialValue: item.machineId,
+                      onChanged: (v) => onMachineChanged(idx, v),
+                    ),
+                  ),
+                ],
+
+                // Lote
+                if (movMode.hasLot) ...[
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: _buildLotField(context, idx, item)),
+                ],
+
+                if (_hasQuality) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: CofiDropdownInput(
+                      items: List.generate(
+                        _qualities.length,
+                        (index) =>
+                            CofiDropdownItem(id: index + 1, label: _qualities[index]),
+                      ),
+                      label: 'Calidad',
+                      initialValue:
+                          item.quality == null || !_qualities.contains(item.quality)
+                          ? null
+                          : _qualities.indexOf(item.quality!) + 1,
+                      validator: (value) => value == null ? 'Requerido' : null,
+                      onChanged: (value) {
+                        item.quality = value == null ? null : _qualities[value - 1];
+                        onItemChanged();
+                      },
+                    ),
+                  ),
+                ],
+
+                // Bulto / Partida
+                if (movMode.hasPackage) ...[
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: _buildPackageField(context, idx, item)),
+                ],
+
+                const SizedBox(width: 8),
+
+                // Cantidad
+                Expanded(
+                  flex: 1,
+                  child: CofiTextInput(
+                    controller: item.quantityController,
+                    focusNode: item.quantityFocusNode,
+                    labelText: 'Cantidad',
+                    keyboardType: TextInputType.number,
+                    textInputAction: movMode.hasCost
+                        ? TextInputAction.next
+                        : TextInputAction.done,
+                    enabled: movMode == MovMode.spareIn || item.unitMeasure != null,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                      if (movMode.limitStock && item.availableStock != null)
+                        _MaxQuantityFormatter(item.availableStock!),
+                    ],
+                    onChanged: (_) => onItemChanged(),
+                    onSubmitted: (_) {
+                      if (!movMode.hasCost) {
+                        onAddItem();
+                      }
+                    },
+                    validator: (v) {
+                      if (movMode != MovMode.spareIn && item.unitMeasure == null) {
+                        return null;
+                      }
+                      final required = CofiValidators.required(v);
+                      if (required != null) return required;
+                      if (movMode.limitStock && item.availableStock != null) {
+                        final entered =
+                            double.tryParse(v!.replaceAll(',', '.')) ?? 0;
+                        if (entered > item.availableStock!) {
+                          return 'Máx: ${item.availableStock!.toStringAsFixed(2)}';
+                        }
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // Cantidad Bruta (solo rawMaterialIn)
+                if (movMode == MovMode.rawMaterialIn) ...[
+                  Expanded(
+                    flex: 1,
+                    child: CofiTextInput(
+                      controller: item.quantityGrossController,
+                      labelText: 'Cant. Bruta',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                      ],
+                      onChanged: (_) => onItemChanged(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+
+                // U.M.
+                Expanded(
+                  flex: 1,
+                  child: Align(
+                    alignment: AlignmentGeometry.directional(-1, 1),
+                    child: Chip(
+                      avatar: Icon(
+                        Icons.straighten,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      label: Text(
+                        item.unitMeasure ??
+                            (movMode == MovMode.spareIn ? 'U' : 'Sin unidad'),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Costo / Precio
+                if (movMode.hasCost) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 1,
+                    child: CofiTextInput(
+                      controller: item.costController,
+                      labelText: movMode.costLabel,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                      ],
+                      onChanged: (_) => onItemChanged(),
+                      onSubmitted: (_) => onAddItem(),
+                      validator: (v) {
+                        return CofiValidators.compose(v, [
+                          CofiValidators.required,
+                          CofiValidators.numeric,
+                        ]);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Total por fila
+                  Expanded(
+                    flex: 1,
+                    child: item.total > 0
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primaryContainer.withValues(alpha: 0.3),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: cs.primary.withValues(alpha: 0.2),
+                              ),
+                            ),
+                            child: Text(
+                              item.total.toStringAsFixed(2),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: cs.primary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : Text(
+                            '—',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                ],
+
+                // Eliminar fila
+                SizedBox(
+                  width: 40,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.remove_circle_outline,
+                      size: 20,
+                      color: cs.error,
+                    ),
+                    tooltip: 'Eliminar ítem',
+                    onPressed:
+                        items.length > 1 ? () => onRemoveItem(idx) : null,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
   // ── Pie con total general ──────────────────────────────────────────────
-  Widget _buildTotalFooter(ColorScheme cs, ThemeData theme) {
+  Widget _buildTotalFooter(BuildContext context, ColorScheme cs, ThemeData theme) {
     final totalQuantity = items.fold(0.0, (sum, item) => sum + item.quantity);
     final firstUM = items.isNotEmpty
         ? (items.first.unitMeasure ?? (movMode == MovMode.spareIn ? 'U' : ''))
         : '';
+    final width = MediaQuery.sizeOf(context).width;
+    final isNarrow = width < 600;
+
+    if (isNarrow) {
+      return Container(
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHigh,
+          border: Border(top: BorderSide(color: cs.outlineVariant)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Totales:',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  '${totalQuantity.toStringAsFixed(2)} $firstUM',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: cs.primary,
+                  ),
+                ),
+              ],
+            ),
+            if (movMode.hasCost) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const SizedBox.shrink(),
+                  Text(
+                    '${_grandTotal.toStringAsFixed(2)} Bs',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: cs.primary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -767,6 +1125,7 @@ class MovItemsTable extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: cs.primary,
                 ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

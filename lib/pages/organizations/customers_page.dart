@@ -18,6 +18,9 @@ import 'package:cofigril_app/widgets/input/cofi_multi_dropdown_input.dart';
 import 'package:cofigril_app/widgets/table/asa_table.dart';
 import 'package:flutter/material.dart';
 
+/// Acciones del menú de más opciones (usado en el header compacto de móvil).
+enum _CustomerAction { ledger, balance, accountState, add }
+
 class CustomersPage extends StatefulWidget {
   static String name = "customers_page";
   const CustomersPage({super.key});
@@ -27,6 +30,14 @@ class CustomersPage extends StatefulWidget {
 }
 
 class _CustomersPageState extends State<CustomersPage> {
+  // ── Breakpoint móvil (misma lógica que products_page) ────────────────────
+  static const double _narrowBreakpoint = 900; // < 900 -> móvil/compacto
+
+  // Keys para conservar el estado de cada filtro al cambiar de layout.
+  final List<GlobalKey> _filterKeys = List.generate(1, (_) => GlobalKey());
+
+  bool _showFilters = false; // solo aplica en móvil
+
   final CustomerService _customerService = CustomerService();
   final _customerAccountService = CustomerAccountService();
   final _codeOrNameController = TextEditingController();
@@ -207,31 +218,108 @@ class _CustomersPageState extends State<CustomersPage> {
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 768;
+              final width = constraints.maxWidth;
 
+              // ── Mobile: búsqueda + botones al lado (misma fila) ─────
+              if (width < _narrowBreakpoint) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: _filterKeys[0],
+                            child: _buildSearchField(),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          tooltip: _showFilters
+                              ? 'Ocultar filtros'
+                              : 'Mostrar filtros',
+                          onPressed: () =>
+                              setState(() => _showFilters = !_showFilters),
+                          icon: Icon(
+                            _showFilters
+                                ? Icons.filter_list_off
+                                : Icons.filter_list,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filled(
+                          tooltip: 'Nuevo Cliente',
+                          icon: const Icon(Icons.add),
+                          onPressed: () async {
+                            await showDialog(
+                              context: context,
+                              builder: (_) =>
+                                  CreateCustomerDialog(onCreated: _loadCustomers),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                        PopupMenuButton<_CustomerAction>(
+                          tooltip: 'Más acciones',
+                          icon: const Icon(Icons.more_vert),
+                          onSelected: (action) =>
+                              _runCustomerAction(context, action),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: _CustomerAction.ledger,
+                              child: ListTile(
+                                leading: Icon(Icons.table_view_outlined),
+                                title: Text('Debe y haber'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: _CustomerAction.balance,
+                              child: ListTile(
+                                leading: Icon(Icons.picture_as_pdf),
+                                title: Text('Balance de cuentas'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: _CustomerAction.accountState,
+                              child: ListTile(
+                                leading: Icon(Icons.picture_as_pdf),
+                                title: Text('Estado de cuenta'),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    // Panel de filtros colapsable (solo el search en mobile)
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeInOut,
+                      alignment: Alignment.topCenter,
+                      child: Visibility(
+                        visible: _showFilters,
+                        maintainState: true,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: _buildSearchField(),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              // ── Tablet / Escritorio ───────────────────────────────────────
               final filters = Wrap(
                 spacing: 20,
                 runSpacing: 10,
                 children: [
                   SizedBox(
-                    width: isNarrow ? double.infinity : 300,
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: 'Buscar clientes...',
-                        prefixIcon: Icon(Icons.search, size: 20),
-                        isDense: true,
-                      ),
-                      onChanged: (v) {
-                        _codeOrNameController.text = v;
-                        if (_debounce?.isActive ?? false) _debounce!.cancel();
-                        _debounce = Timer(
-                          const Duration(milliseconds: 400),
-                          () {
-                            _loadCustomers();
-                          },
-                        );
-                      },
-                    ),
+                    width: 300,
+                    child: _buildSearchField(),
                   ),
                 ],
               );
@@ -271,13 +359,6 @@ class _CustomersPageState extends State<CustomersPage> {
                   ),
                 ],
               );
-
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [filters, const SizedBox(height: 10), actions],
-                );
-              }
 
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -412,5 +493,44 @@ class _CustomersPageState extends State<CustomersPage> {
               ),
       ],
     );
+  }
+
+  /// Campo de búsqueda reutilizable (mobile y desktop).
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _codeOrNameController,
+      decoration: const InputDecoration(
+        hintText: 'Buscar clientes...',
+        prefixIcon: Icon(Icons.search, size: 20),
+        isDense: true,
+      ),
+      onChanged: (v) {
+        _codeOrNameController.text = v;
+        if (_debounce?.isActive ?? false) _debounce!.cancel();
+        _debounce = Timer(
+          const Duration(milliseconds: 400),
+          () {
+            _loadCustomers();
+          },
+        );
+      },
+    );
+  }
+
+  /// Ejecuta la acción seleccionada del menú popup (móvil).
+  void _runCustomerAction(BuildContext context, _CustomerAction action) {
+    switch (action) {
+      case _CustomerAction.ledger:
+        _showLedgerExcelDialog();
+      case _CustomerAction.balance:
+        _showAccountBalancePdfDialog(context);
+      case _CustomerAction.accountState:
+        _showAccountStatePdfDialog(context);
+      case _CustomerAction.add:
+        showDialog(
+          context: context,
+          builder: (_) => CreateCustomerDialog(onCreated: _loadCustomers),
+        );
+    }
   }
 }
