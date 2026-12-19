@@ -51,16 +51,26 @@ class AccountTransactionsTable extends StatelessWidget {
       onPageSizeChanged: onPageSizeChanged,
       idGetter: (t) => t.id,
       striped: true,
+      // Con menos ancho las seis columnas no entran sin cortar los montos
+      cardBreakpoint: 1040,
+      cardsScroll: false,
+      cardBuilder: (context, t, actions) => _TransactionCard(
+        transaction: t,
+        date: _formatDate(t.transactionDate),
+        actions: actions,
+      ),
       columns: [
         AsaTableColumn(
           key: 'transactionDate',
           label: 'Fecha',
+          width: 125,
           align: TextAlign.center,
           valueGetter: (t) => _formatDate(t.transactionDate),
         ),
         AsaTableColumn(
           key: 'transactionType',
           label: 'Tipo',
+          width: 180,
           align: TextAlign.center,
           cellBuilder: (context, t) =>
               _TransactionTypeChip(type: t.transactionType),
@@ -75,6 +85,7 @@ class AccountTransactionsTable extends StatelessWidget {
         AsaTableColumn(
           key: 'debitAmount',
           label: 'Debe',
+          width: 165,
           align: TextAlign.center,
           valueGetter: (t) => t.debitAmount == 0
               ? '-'
@@ -83,6 +94,7 @@ class AccountTransactionsTable extends StatelessWidget {
         AsaTableColumn(
           key: 'assetAmount',
           label: 'Haber',
+          width: 165,
           align: TextAlign.center,
           valueGetter: (t) => t.assetAmount == 0
               ? '-'
@@ -91,6 +103,7 @@ class AccountTransactionsTable extends StatelessWidget {
         AsaTableColumn(
           key: 'balanceAfter',
           label: 'Saldo',
+          width: 165,
           align: TextAlign.center,
           textStyle: const TextStyle(fontWeight: FontWeight.bold),
           valueGetter: (t) => CurrencyFormatter.format(t.balanceAfter),
@@ -125,6 +138,78 @@ class AccountTransactionsTable extends StatelessWidget {
   }
 }
 
+/// Transacción en pantallas angostas: los mismos datos de la tabla.
+class _TransactionCard extends StatelessWidget {
+  final TransactionModel transaction;
+  final String date;
+  final Widget actions;
+
+  const _TransactionCard({
+    required this.transaction,
+    required this.date,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final t = transaction;
+
+    Widget amount(String label, double value, {bool bold = false}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: muted),
+        Text(
+          CurrencyFormatter.format(value),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: bold ? FontWeight.bold : null,
+          ),
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _TransactionTypeChip(type: t.transactionType),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(date, style: muted),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(t.description ?? '-', style: theme.textTheme.bodyMedium),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 24,
+                runSpacing: 8,
+                children: [
+                  if (t.debitAmount != 0) amount('Debe', t.debitAmount),
+                  if (t.assetAmount != 0) amount('Haber', t.assetAmount),
+                  amount('Saldo', t.balanceAfter, bold: true),
+                ],
+              ),
+            ),
+            actions,
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _TransactionTypeChip extends StatelessWidget {
   final TransactionEnum type;
   const _TransactionTypeChip({required this.type});
@@ -143,12 +228,15 @@ class _TransactionTypeChip extends StatelessWidget {
         children: [
           Icon(type.icon, size: 14, color: color),
           const SizedBox(width: 4),
-          Text(
-            type.label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
+          Flexible(
+            child: Text(
+              type.label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
             ),
           ),
         ],

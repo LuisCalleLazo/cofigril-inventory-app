@@ -6,6 +6,7 @@ import 'package:cofigril_app/pages/organizations/dialogs/generate_payment_docume
 import 'package:cofigril_app/pages/organizations/dialogs/ledger_excel_dialog.dart';
 import 'package:cofigril_app/services/business/supplier_account_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
+import 'package:cofigril_app/widgets/business/account_controls_bar.dart';
 import 'package:cofigril_app/widgets/business/account_filters_bar.dart';
 import 'package:cofigril_app/widgets/business/account_summary_card.dart';
 import 'package:cofigril_app/widgets/business/account_transactions_table.dart';
@@ -32,6 +33,9 @@ class SupplierAccountScreen extends StatefulWidget {
 }
 
 class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
+  /// Ancho por debajo del cual los controles se apilan (teléfono).
+  static const _narrowWidth = 600.0;
+
   final _service = SupplierAccountService();
   final _movementService = MovementService();
 
@@ -225,13 +229,14 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
       onRefresh: _loadAccount,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < _narrowWidth;
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isNarrow ? 12 : 20),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AccountSummaryCard(
                     accountHolderName: widget.supplierName,
@@ -241,8 +246,8 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
                     status: account.status,
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  AccountControlsBar(
+                    stacked: isNarrow,
                     children: [
                       Text(
                         _view == _AccountView.transactions
@@ -271,8 +276,8 @@ class _SupplierAccountScreenState extends State<SupplierAccountScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  AccountControlsBar(
+                    stacked: isNarrow,
                     children: [
                       AccountFiltersBar(
                         initialFilters: _filters,

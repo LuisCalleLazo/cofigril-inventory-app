@@ -25,6 +25,8 @@ class PaymentDocumentsTable extends StatelessWidget {
     return AsaPaginatedTable<PaymentDocumentModel>(
       data: documents,
       maxHeight: 800,
+      cardBreakpoint: 800,
+      cardsScroll: false,
       idGetter: (d) => d.id,
       columns: [
         AsaTableColumn(

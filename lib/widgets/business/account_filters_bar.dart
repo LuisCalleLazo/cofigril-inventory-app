@@ -147,82 +147,93 @@ class _AccountFiltersBarState extends State<AccountFiltersBar> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: colorScheme.outlineVariant),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SizedBox(
-            width: 240,
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                hintText: 'Buscar en la descripción...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // En teléfono cada filtro ocupa todo el ancho
+          final fullWidth = constraints.maxWidth < 440
+              ? constraints.maxWidth
+              : null;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: fullWidth ?? 240,
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    hintText: 'Buscar en la descripción...',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    _emit(_filters.copyWith(searchText: value));
+                  },
                 ),
               ),
-              onChanged: (value) {
-                _emit(_filters.copyWith(searchText: value));
-              },
-            ),
-          ),
-          // if (widget.showTypeFilter)
-          //   SizedBox(
-          //     width: 220,
-          //     child: DropdownButtonFormField<TransactionEnum?>(
-          //       initialValue: _filters.transactionType,
-          //       isExpanded: true,
-          //       decoration: InputDecoration(
-          //         isDense: true,
-          //         labelText: 'Tipo de movimiento',
-          //         border: OutlineInputBorder(
-          //           borderRadius: BorderRadius.circular(10),
-          //         ),
-          //       ),
-          //       items: [
-          //         const DropdownMenuItem<TransactionEnum?>(
-          //           value: null,
-          //           child: Text('Todos'),
-          //         ),
-          //         ...TransactionEnum.values.map(
-          //           (type) => DropdownMenuItem<TransactionEnum?>(
-          //             value: type,
-          //             child: Text(type.label),
-          //           ),
-          //         ),
-          //       ],
-          //       onChanged: (value) {
-          //         if (value == null) {
-          //           _emit(_filters.copyWith(clearType: true));
-          //         } else {
-          //           _emit(_filters.copyWith(transactionType: value));
-          //         }
-          //       },
-          //     ),
-          //   ),
-          OutlinedButton.icon(
-            onPressed: _pickDateRange,
-            icon: const Icon(Icons.date_range, size: 18),
-            label: Text(
-              _filters.dateRange == null
-                  ? 'Rango de fechas'
-                  : '${_formatShort(_filters.dateRange!.start)} - ${_formatShort(_filters.dateRange!.end)}',
-            ),
-          ),
-          if (!_filters.isEmpty)
-            TextButton.icon(
-              onPressed: () {
-                _searchController.clear();
-                _emit(const AccountFilters());
-              },
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('Limpiar filtros'),
-            ),
-          // Espacio reservado para futuros filtros (monto, documento, etc.)
-        ],
+              // if (widget.showTypeFilter)
+              //   SizedBox(
+              //     width: 220,
+              //     child: DropdownButtonFormField<TransactionEnum?>(
+              //       initialValue: _filters.transactionType,
+              //       isExpanded: true,
+              //       decoration: InputDecoration(
+              //         isDense: true,
+              //         labelText: 'Tipo de movimiento',
+              //         border: OutlineInputBorder(
+              //           borderRadius: BorderRadius.circular(10),
+              //         ),
+              //       ),
+              //       items: [
+              //         const DropdownMenuItem<TransactionEnum?>(
+              //           value: null,
+              //           child: Text('Todos'),
+              //         ),
+              //         ...TransactionEnum.values.map(
+              //           (type) => DropdownMenuItem<TransactionEnum?>(
+              //             value: type,
+              //             child: Text(type.label),
+              //           ),
+              //         ),
+              //       ],
+              //       onChanged: (value) {
+              //         if (value == null) {
+              //           _emit(_filters.copyWith(clearType: true));
+              //         } else {
+              //           _emit(_filters.copyWith(transactionType: value));
+              //         }
+              //       },
+              //     ),
+              //   ),
+              SizedBox(
+                width: fullWidth,
+                child: OutlinedButton.icon(
+                  onPressed: _pickDateRange,
+                  icon: const Icon(Icons.date_range, size: 18),
+                  label: Text(
+                    _filters.dateRange == null
+                        ? 'Rango de fechas'
+                        : '${_formatShort(_filters.dateRange!.start)} - ${_formatShort(_filters.dateRange!.end)}',
+                  ),
+                ),
+              ),
+              if (!_filters.isEmpty)
+                TextButton.icon(
+                  onPressed: () {
+                    _searchController.clear();
+                    _emit(const AccountFilters());
+                  },
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('Limpiar filtros'),
+                ),
+              // Espacio reservado para futuros filtros (monto, documento, etc.)
+            ],
+          );
+        },
       ),
     );
   }

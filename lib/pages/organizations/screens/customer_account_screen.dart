@@ -6,6 +6,7 @@ import 'package:cofigril_app/pages/organizations/dialogs/generate_payment_docume
 import 'package:cofigril_app/pages/organizations/dialogs/ledger_excel_dialog.dart';
 import 'package:cofigril_app/services/business/customer_account_service.dart';
 import 'package:cofigril_app/services/inventory/movement_service.dart';
+import 'package:cofigril_app/widgets/business/account_controls_bar.dart';
 import 'package:cofigril_app/widgets/business/account_filters_bar.dart';
 import 'package:cofigril_app/widgets/business/account_summary_card.dart';
 import 'package:cofigril_app/widgets/business/account_transactions_table.dart';
@@ -34,6 +35,9 @@ class CustomerAccountScreen extends StatefulWidget {
 }
 
 class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
+  /// Ancho por debajo del cual los controles se apilan (teléfono).
+  static const _narrowWidth = 600.0;
+
   final _service = CustomerAccountService();
   final _movementService = MovementService();
 
@@ -298,33 +302,76 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     ),
   );
 
+  Future<void> _generateDocument() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => GeneratePaymentDocumentDialog(
+        holderId: widget.customerId,
+        accountId: _account!.id,
+      ),
+    );
+    if (saved == true) await _loadAccount();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Cuenta de ${widget.customerName}'),
-        actions: [
-          IconButton(
-            tooltip: 'Exportar debe y haber a Excel',
-            onPressed: _showLedgerExcelDialog,
-            icon: const Icon(Icons.table_view_outlined),
+    // El ancho disponible no es el de la pantalla: en escritorio el menú
+    // lateral ocupa una parte.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < _narrowWidth;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text('Cuenta de ${widget.customerName}'),
+            actions: [
+              IconButton(
+                tooltip: 'Exportar debe y haber a Excel',
+                onPressed: _showLedgerExcelDialog,
+                icon: const Icon(Icons.table_view_outlined),
+              ),
+              if (isNarrow)
+                IconButton(
+                  tooltip: 'Obtener estado de cuenta',
+                  onPressed: () => _showAccountStatePdfDialog(context),
+                  icon: const Icon(Icons.picture_as_pdf),
+                )
+              else ...[
+                TextButton.icon(
+                  onPressed: () => _showAccountStatePdfDialog(context),
+                  icon: const Icon(Icons.picture_as_pdf, size: 18),
+                  label: const Text('Obtener estado de cuenta'),
+                ),
+                const SizedBox(width: 8),
+              ],
+              IconButton(
+                tooltip: 'Actualizar',
+                onPressed: _loadAccount,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
           ),
-          TextButton.icon(
-            onPressed: () => _showAccountStatePdfDialog(context),
-            icon: const Icon(Icons.picture_as_pdf, size: 18),
-            label: const Text('Obtener estado de cuenta'),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: _loadAccount,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: _buildBody(context),
+          body: _buildBody(context),
+        );
+      },
     );
   }
+
+  Widget _buildViewSelector() => SegmentedButton<_AccountView>(
+    segments: const [
+      ButtonSegment(
+        value: _AccountView.transactions,
+        label: Text('Transacciones'),
+        icon: Icon(Icons.receipt_long_outlined),
+      ),
+      ButtonSegment(
+        value: _AccountView.documents,
+        label: Text('Documentos'),
+        icon: Icon(Icons.description_outlined),
+      ),
+    ],
+    selected: {_view},
+    onSelectionChanged: (selection) => _changeView(selection.first),
+  );
 
   Widget _buildBody(BuildContext context) {
     if (_isLoading) {
@@ -346,13 +393,14 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
       onRefresh: _loadAccount,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < _narrowWidth;
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isNarrow ? 12 : 20),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AccountSummaryCard(
                     accountHolderName: account.customerName,
@@ -364,8 +412,8 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                     lastMovementDate: account.lastMovementDate,
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  AccountControlsBar(
+                    stacked: isNarrow,
                     children: [
                       Text(
                         _view == _AccountView.transactions
@@ -374,28 +422,12 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                      SegmentedButton<_AccountView>(
-                        segments: const [
-                          ButtonSegment(
-                            value: _AccountView.transactions,
-                            label: Text('Transacciones'),
-                            icon: Icon(Icons.receipt_long_outlined),
-                          ),
-                          ButtonSegment(
-                            value: _AccountView.documents,
-                            label: Text('Documentos'),
-                            icon: Icon(Icons.description_outlined),
-                          ),
-                        ],
-                        selected: {_view},
-                        onSelectionChanged: (selection) =>
-                            _changeView(selection.first),
-                      ),
+                      _buildViewSelector(),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  AccountControlsBar(
+                    stacked: isNarrow,
                     children: [
                       AccountFiltersBar(
                         initialFilters: _filters,
@@ -409,16 +441,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         CofiActionButton(
                           text: 'Generar Documento',
                           icon: Icons.receipt_long_rounded,
-                          onPressed: () async {
-                            final saved = await showDialog<bool>(
-                              context: context,
-                              builder: (_) => GeneratePaymentDocumentDialog(
-                                holderId: widget.customerId,
-                                accountId: _account!.id,
-                              ),
-                            );
-                            if (saved == true) await _loadAccount();
-                          },
+                          onPressed: _generateDocument,
                         ),
                     ],
                   ),

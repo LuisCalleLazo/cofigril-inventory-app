@@ -135,8 +135,8 @@ void main() {
     }
   }
 
-  Future<void> openScreen(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1600, 1200);
+  Future<void> openScreen(WidgetTester tester, {double width = 1600}) async {
+    tester.view.physicalSize = Size(width, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -256,4 +256,24 @@ void main() {
       {'movementId': 9, 'amount': 600.0},
     ]);
   });
+
+  // Un desborde (RenderFlex overflowed) hace fallar el test por sí solo
+  for (final width in [320.0, 360.0, 600.0, 768.0, 1024.0, 1100.0]) {
+    testWidgets('la cuenta del proveedor entra en $width px', (tester) async {
+      await openScreen(tester, width: width);
+      final button = find.text('Generar Documento');
+      expect(tester.getRect(button).right, lessThanOrEqualTo(width));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await settle(tester);
+      expect(find.text('Generar Documento de pago'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await settle(tester);
+
+      await tester.ensureVisible(find.text('Documentos'));
+      await tester.tap(find.text('Documentos'));
+      await settle(tester);
+      expect(find.text('Documentos de Pago'), findsOneWidget);
+    });
+  }
 }

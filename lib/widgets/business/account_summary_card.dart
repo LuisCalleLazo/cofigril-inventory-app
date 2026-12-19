@@ -39,140 +39,148 @@ class AccountSummaryCard extends StatelessWidget {
         creditLimit! > 0 &&
         currentBalance > creditLimit!;
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 560;
-            final header = Row(
-              children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: colorScheme.primaryContainer,
-                  child: Text(
-                    accountHolderName.isNotEmpty
-                        ? accountHolderName[0].toUpperCase()
-                        : '?',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        accountHolderLabel,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        accountHolderName,
-                        style: theme.textTheme.titleLarge?.copyWith(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 560;
+        return Card(
+          elevation: 0,
+          color: colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: colorScheme.outlineVariant),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(isNarrow ? 16 : 20),
+            child: Builder(
+              builder: (context) {
+                final header = Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: colorScheme.primaryContainer,
+                      child: Text(
+                        accountHolderName.isNotEmpty
+                            ? accountHolderName[0].toUpperCase()
+                            : '?',
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                          color: colorScheme.onPrimaryContainer,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                  ),
-                ),
-                AccountStatusBadge(status: status),
-              ],
-            );
-
-            final metrics = Wrap(
-              spacing: 32,
-              runSpacing: 16,
-              children: [
-                _MetricTile(
-                  label: balanceLabel,
-                  value: CurrencyFormatter.format(currentBalance),
-                  valueColor: isOverLimit ? colorScheme.error : null,
-                  emphasize: true,
-                ),
-                // if (creditLimit != null)
-                //   _MetricTile(
-                //     label: 'Límite de Crédito',
-                //     value: CurrencyFormatter.format(creditLimit!),
-                //   ),
-
-                // if (creditLimit != null)
-                //   _MetricTile(
-                //     label: 'Disponible',
-                //     value: CurrencyFormatter.format(
-                //       (creditLimit! - currentBalance).clamp(
-                //         double.negativeInfinity,
-                //         creditLimit!,
-                //       ),
-                //     ),
-                //     valueColor: isOverLimit ? colorScheme.error : null,
-                //   ),
-                if (lastMovementDate != null)
-                  _MetricTile(
-                    label: 'Último Movimiento',
-                    value: _formatDate(lastMovementDate!),
-                  ),
-              ],
-            );
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                header,
-                const SizedBox(height: 20),
-                Divider(color: colorScheme.outlineVariant, height: 1),
-                const SizedBox(height: 20),
-                metrics,
-                if (isOverLimit) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
                     ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 18,
-                          color: colorScheme.onErrorContainer,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'El saldo actual supera el límite de crédito asignado.',
-                            style: TextStyle(
-                              color: colorScheme.onErrorContainer,
-                              fontSize: 13,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            accountHolderLabel,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        ),
-                      ],
+                          Text(
+                            accountHolderName,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: isNarrow ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (isNarrow) ...[
+                            const SizedBox(height: 6),
+                            AccountStatusBadge(status: status, compact: true),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-                if (isNarrow) const SizedBox.shrink(),
-              ],
-            );
-          },
-        ),
-      ),
+                    if (!isNarrow) AccountStatusBadge(status: status),
+                  ],
+                );
+
+                final metrics = Wrap(
+                  spacing: 32,
+                  runSpacing: 16,
+                  children: [
+                    _MetricTile(
+                      label: balanceLabel,
+                      value: CurrencyFormatter.format(currentBalance),
+                      valueColor: isOverLimit ? colorScheme.error : null,
+                      emphasize: true,
+                    ),
+                    // if (creditLimit != null)
+                    //   _MetricTile(
+                    //     label: 'Límite de Crédito',
+                    //     value: CurrencyFormatter.format(creditLimit!),
+                    //   ),
+
+                    // if (creditLimit != null)
+                    //   _MetricTile(
+                    //     label: 'Disponible',
+                    //     value: CurrencyFormatter.format(
+                    //       (creditLimit! - currentBalance).clamp(
+                    //         double.negativeInfinity,
+                    //         creditLimit!,
+                    //       ),
+                    //     ),
+                    //     valueColor: isOverLimit ? colorScheme.error : null,
+                    //   ),
+                    if (lastMovementDate != null)
+                      _MetricTile(
+                        label: 'Último Movimiento',
+                        value: _formatDate(lastMovementDate!),
+                      ),
+                  ],
+                );
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    header,
+                    SizedBox(height: isNarrow ? 14 : 20),
+                    Divider(color: colorScheme.outlineVariant, height: 1),
+                    SizedBox(height: isNarrow ? 14 : 20),
+                    metrics,
+                    if (isOverLimit) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 18,
+                              color: colorScheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'El saldo actual supera el límite de crédito asignado.',
+                                style: TextStyle(
+                                  color: colorScheme.onErrorContainer,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -201,8 +209,8 @@ class _MetricTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return SizedBox(
-      width: 180,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 180),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

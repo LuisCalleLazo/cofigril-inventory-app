@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 // ============================================================
@@ -103,6 +105,15 @@ class AsaTable<T> extends StatefulWidget {
   /// como tabla.
   final double cardBreakpoint;
 
+  /// Contenido propio de cada tarjeta en modo tarjeta. Recibe las acciones
+  /// de la fila ya armadas. Si es null se listan las columnas.
+  final Widget Function(BuildContext context, T item, Widget actions)?
+  cardBuilder;
+
+  /// Si las tarjetas tienen su propio scroll (limitado por [maxHeight]). Con
+  /// `false` ocupan todo su alto, para pantallas que ya hacen scroll.
+  final bool cardsScroll;
+
   final String actionsLabel;
 
   /// Si hay más acciones que este número, se agrupan en un menú (⋮).
@@ -132,6 +143,8 @@ class AsaTable<T> extends StatefulWidget {
     required this.columns,
     this.actions = const [],
     this.cardBreakpoint = 600,
+    this.cardBuilder,
+    this.cardsScroll = true,
     this.actionsLabel = 'Acciones',
     this.inlineActionsThreshold = 2,
     this.emptyWidget,
@@ -535,6 +548,73 @@ class _AsaTableState<T> extends State<AsaTable<T>> {
     final colorScheme = theme.colorScheme;
     final visibleColumns = widget.columns.where((c) => c.showOnMobile).toList();
 
+    Widget buildCard(T item) => Card(
+      key: ValueKey(widget.idGetter(item)),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child:
+            widget.cardBuilder?.call(
+              context,
+              item,
+              _buildActions(context, item),
+            ) ??
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final col in visibleColumns)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          child: Text(
+                            col.label,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Align(
+                            alignment: _alignmentFromTextAlign(col.align),
+                            child: _buildCellValue(
+                              context,
+                              col,
+                              item,
+                              baseStyle: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (widget.actions.isNotEmpty) ...[
+                  Divider(height: 20, color: colorScheme.outlineVariant),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _buildActions(context, item),
+                  ),
+                ],
+              ],
+            ),
+      ),
+    );
+
+    if (!widget.cardsScroll) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [for (final item in data) buildCard(item)],
+      );
+    }
+
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Scrollbar(
@@ -543,60 +623,7 @@ class _AsaTableState<T> extends State<AsaTable<T>> {
           controller: _mobileListController,
           itemCount: data.length,
           separatorBuilder: (_, _) => const SizedBox(height: 8),
-          itemBuilder: (context, index) {
-            final item = data[index];
-            return Card(
-              key: ValueKey(widget.idGetter(item)),
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final col in visibleColumns)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 120,
-                              child: Text(
-                                col.label,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Align(
-                                alignment: _alignmentFromTextAlign(col.align),
-                                child: _buildCellValue(
-                                  context,
-                                  col,
-                                  item,
-                                  baseStyle: theme.textTheme.bodyMedium
-                                      ?.copyWith(color: colorScheme.onSurface),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (widget.actions.isNotEmpty) ...[
-                      Divider(height: 20, color: colorScheme.outlineVariant),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: _buildActions(context, item),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
+          itemBuilder: (context, index) => buildCard(data[index]),
         ),
       ),
     );
@@ -661,6 +688,16 @@ class AsaPaginatedTable<T> extends StatefulWidget {
   final List<AsaTableColumn<T>> columns;
   final List<AsaTableAction<T>> actions;
   final double cardBreakpoint;
+
+  /// Contenido propio de cada tarjeta en modo tarjeta. Recibe las acciones
+  /// de la fila ya armadas. Si es null se listan las columnas.
+  final Widget Function(BuildContext context, T item, Widget actions)?
+  cardBuilder;
+
+  /// Si las tarjetas tienen su propio scroll (limitado por [maxHeight]). Con
+  /// `false` ocupan todo su alto, para pantallas que ya hacen scroll.
+  final bool cardsScroll;
+
   final String actionsLabel;
   final int inlineActionsThreshold;
   final Widget? emptyWidget;
@@ -692,6 +729,8 @@ class AsaPaginatedTable<T> extends StatefulWidget {
     required this.columns,
     this.actions = const [],
     this.cardBreakpoint = 600,
+    this.cardBuilder,
+    this.cardsScroll = true,
     this.actionsLabel = 'Acciones',
     this.inlineActionsThreshold = 2,
     this.emptyWidget,
@@ -796,6 +835,8 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
           columns: widget.columns,
           actions: widget.actions,
           cardBreakpoint: widget.cardBreakpoint,
+          cardBuilder: widget.cardBuilder,
+          cardsScroll: widget.cardsScroll,
           actionsLabel: widget.actionsLabel,
           inlineActionsThreshold: widget.inlineActionsThreshold,
           emptyWidget: widget.emptyWidget,
@@ -812,14 +853,16 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, constraints) {
-            final isCardMode = constraints.maxWidth < widget.cardBreakpoint;
+            // En teléfono se oculta; en tablet se muestra aunque haya tarjetas
+            final showPageSize =
+                constraints.maxWidth >= math.min(widget.cardBreakpoint, 600);
             return Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 12,
               runSpacing: 8,
               children: [
-                if (!isCardMode)
+                if (showPageSize)
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -855,14 +898,16 @@ class _AsaPaginatedTableState<T> extends State<AsaPaginatedTable<T>> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      serverPaginated
-                          ? 'Página $page de $totalPages · $total registros'
-                          : total == 0
-                          ? '0 de 0'
-                          : '$start–$end de $total',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        serverPaginated
+                            ? 'Página $page de $totalPages · $total registros'
+                            : total == 0
+                            ? '0 de 0'
+                            : '$start–$end de $total',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     IconButton(
